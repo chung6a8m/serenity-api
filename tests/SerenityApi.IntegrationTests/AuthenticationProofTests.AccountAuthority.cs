@@ -23,7 +23,7 @@ public sealed partial class AuthenticationProofTests
         using var anonymous = await List(api, null);
         await AssertBearerChallenge(anonymous);
 
-        await RenameUsersAsync("dbo.Users", "UnavailableAccountAuthority");
+        await RenameSqlObjectAsync("dbo.Users", "UnavailableAccountAuthority");
         try
         {
             using var unavailable = await List(api, accessToken);
@@ -48,7 +48,7 @@ public sealed partial class AuthenticationProofTests
         }
         finally
         {
-            await RenameUsersAsync("dbo.UnavailableAccountAuthority", "Users");
+            await RenameSqlObjectAsync("dbo.UnavailableAccountAuthority", "Users");
         }
 
         using var restored = await Refresh(api, refreshToken, WebProbeId);
@@ -58,7 +58,7 @@ public sealed partial class AuthenticationProofTests
         await AssertWarehouseResult(result, user);
     }
 
-    private async Task RenameUsersAsync(string currentName, string newName)
+    private async Task RenameSqlObjectAsync(string currentName, string newName)
     {
         await using var connection = await OpenSql();
         using var command = connection.CreateCommand();

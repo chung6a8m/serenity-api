@@ -97,7 +97,7 @@ public sealed class AuthorizationController(
     }
 
     [HttpPost("/connect/token")]
-    [EnableCors(ProofAuthentication.WebProbeCorsPolicy)]
+    [EnableCors(ProofAuthentication.TokenCorsPolicy)]
     [IgnoreAntiforgeryToken]
     public async Task<IActionResult> Exchange(CancellationToken cancellationToken)
     {
