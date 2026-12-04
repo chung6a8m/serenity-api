@@ -13,11 +13,12 @@ public sealed partial class AuthenticationProofTests
         var user = await CreateUser("sdk-sessions", allowRead: true);
         using var firstLogin = fixture.CreateClient();
         using var secondLogin = fixture.CreateClient();
-        using var connection = fixture.CreateClient();
         var firstToken = await GrantAccessToken(firstLogin, user);
         var secondToken = await GrantAccessToken(secondLogin, user);
-        var first = new ApiClient(new ApiTransport(connection, _ => ValueTask.FromResult(firstToken)));
-        var second = new ApiClient(new ApiTransport(connection, _ => ValueTask.FromResult(secondToken)));
+        using var firstTransport = new ApiTransport(fixture.CreateClient(), _ => ValueTask.FromResult(firstToken));
+        using var secondTransport = new ApiTransport(fixture.CreateClient(), _ => ValueTask.FromResult(secondToken));
+        var first = new ApiClient(firstTransport);
+        var second = new ApiClient(secondTransport);
 
         var profile = await first.GetMeAsync(Cancellation);
         Assert.Equal(user.Id.ToString(CultureInfo.InvariantCulture), profile.Subject);

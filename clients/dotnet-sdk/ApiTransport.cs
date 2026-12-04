@@ -20,16 +20,58 @@ public sealed class ApiError(HttpStatusCode status, ApiServiceError? serviceErro
 public sealed class ApiProtocolError(string message) : Exception(message);
 
 /// <summary>
-/// Sends bearer-authenticated requests through a client configured with a base address.
-/// Configure its HTTP handler with UseCookies and AllowAutoRedirect set to false.
+/// Sends bearer-authenticated requests to an HTTPS API with cookies and redirects disabled.
+/// Dispose the transport when the client no longer needs it.
 /// </summary>
-public sealed class ApiTransport(HttpClient client, Func<CancellationToken, ValueTask<string>> accessToken)
+public sealed class ApiTransport : IDisposable
 {
+    private readonly HttpClient client;
+    private readonly Uri baseAddress;
+    private readonly Func<CancellationToken, ValueTask<string>> accessToken;
+
+    public ApiTransport(Uri baseAddress, Func<CancellationToken, ValueTask<string>> accessToken,
+        TimeSpan? timeout = null)
+        : this(CreateClient(baseAddress, timeout), accessToken)
+    {
+    }
+
+    internal ApiTransport(HttpClient client, Func<CancellationToken, ValueTask<string>> accessToken)
+    {
+        baseAddress = RequireHttps(client.BaseAddress, nameof(client));
+        this.client = client;
+        this.accessToken = accessToken;
+    }
+
+    public void Dispose() => client.Dispose();
+
+    internal static HttpClient CreateClient(Uri baseAddress, TimeSpan? timeout, HttpClientHandler? handler = null)
+    {
+        RequireHttps(baseAddress, nameof(baseAddress));
+        handler ??= new HttpClientHandler();
+        handler.AllowAutoRedirect = false;
+        handler.UseCookies = false;
+        var client = new HttpClient(handler) { BaseAddress = baseAddress };
+        try
+        {
+            if (timeout.HasValue)
+                client.Timeout = timeout.Value;
+            return client;
+        }
+        catch
+        {
+            client.Dispose();
+            throw;
+        }
+    }
+
+    private static Uri RequireHttps(Uri? address, string parameterName) =>
+        address is { IsAbsoluteUri: true, Scheme: "https", UserInfo.Length: 0, Host.Length: > 0 }
+            ? address
+            : throw new ArgumentException("Expected an HTTPS API base address without credentials.", parameterName);
+
     public async Task<T> SendAsync<T>(string method, string path, object? body = null,
         CancellationToken cancellationToken = default)
     {
-        if (client.BaseAddress is not { Scheme: "http" or "https", UserInfo.Length: 0 } baseAddress)
-            throw new InvalidOperationException("Expected an HTTP(S) API base address");
         if (!path.StartsWith('/') || path.StartsWith("//", StringComparison.Ordinal) ||
             path.Contains('\\') || path.Contains('#'))
             throw new ArgumentException("Expected an origin-relative API path", nameof(path));

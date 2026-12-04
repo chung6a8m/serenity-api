@@ -58,7 +58,8 @@ try
             ClientCredentialStyle = ClientCredentialStyle.PostBody,
             RefreshToken = previousRefresh
         })));
-    var api = new ApiClient(new ApiTransport(http, session.GetAccessTokenAsync));
+    using var transport = new ApiTransport(authority, session.GetAccessTokenAsync, TimeSpan.FromSeconds(10));
+    var api = new ApiClient(transport);
 
     var isReader = args[0] == "reader";
     var forceRefresh = args.Length == 2;

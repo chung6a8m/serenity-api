@@ -55,8 +55,8 @@ export class ApiTransport {
     private readonly fetcher: typeof fetch = globalThis.fetch.bind(globalThis),
   ) {
     this.baseUrl = new URL(baseUrl);
-    if (!['https:', 'http:'].includes(this.baseUrl.protocol) || this.baseUrl.username || this.baseUrl.password) {
-      throw new TypeError('Expected an HTTP(S) API base URL');
+    if (this.baseUrl.protocol !== 'https:' || this.baseUrl.username || this.baseUrl.password) {
+      throw new TypeError('Expected an HTTPS API base URL without embedded credentials');
     }
   }
 

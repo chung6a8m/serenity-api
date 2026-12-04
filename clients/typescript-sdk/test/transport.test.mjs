@@ -80,6 +80,25 @@ test('does not forward a bearer to another origin or send an already-cancelled r
   assert.equal(asks, 0);
 });
 
+for (const origin of ['http://example.test', 'http://127.0.0.1:5050']) {
+  test(`rejects ${origin} before obtaining a bearer or sending a request`, async () => {
+    let tokenRequests = 0;
+    let sends = 0;
+    await assert.rejects(async () => {
+      const transport = new ApiTransport(origin, () => {
+        tokenRequests++;
+        return getAccessToken();
+      }, async () => {
+        sends++;
+        return json({});
+      });
+      await transport.send('GET', '/api/v1/me');
+    }, TypeError);
+    assert.equal(tokenRequests, 0);
+    assert.equal(sends, 0);
+  });
+}
+
 test('keeps the exact spelling of precision numbers and the string arm of an Int64 union', async () => {
   const raw = '{"Entity":{"Sequence":9007199254740992,"Amount":12345678901234567890.123456780,'
     + '"EarlierSequence":"-9223372036854775808","Ordinary":4}}';

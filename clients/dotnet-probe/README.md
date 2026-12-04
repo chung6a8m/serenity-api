@@ -17,7 +17,7 @@ dotnet run --project clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --no-bu
 dotnet run --project clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --no-build -- denied
 ```
 
-Với mỗi lệnh `run`, đăng nhập tài khoản synthetic tương ứng trong browser và xác nhận **Allow**. Dùng phiên riêng hoặc xóa cookie của authority trước lượt tiếp theo nếu browser giữ phiên đăng nhập trước đó. Probe chờ callback tối đa năm phút. `HttpClient` gửi access token trong header Bearer, tắt cookie và chế độ tự động theo redirect. Token và code chỉ ở bộ nhớ.
+Với mỗi lệnh `run`, đăng nhập tài khoản synthetic tương ứng trong browser và xác nhận **Allow**. Dùng phiên riêng hoặc xóa cookie của authority trước lượt tiếp theo nếu browser giữ phiên đăng nhập trước đó. Probe chờ callback tối đa năm phút. Transport SDK gửi access token trong header Bearer qua HTTPS. Transport sở hữu handler với cookie và redirect tự động bị tắt. Token và code chỉ ở bộ nhớ.
 
 Kỳ vọng `reader` đọc đúng fixture bằng List/Retrieve và xác nhận field selection. `reader --refresh` yêu cầu hai lần lấy access token đồng thời, chờ cùng một lần xoay refresh token rồi kiểm tra kết quả đọc. Kỳ vọng `denied` nhận 403 và `AccessDenied` từ cả hai action. Xem [web probe](../web-probe/README.md#chạy-lại-cả-hai-probe-qua-chrome) để chạy cả hai tự động, gồm ca callback sai state.
 

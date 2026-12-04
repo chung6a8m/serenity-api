@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../docs/contracts/serialization-fixture.json" CopyToOutputDirectory="PreserveNewest" Link="serialization-fixture.json" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="../../clients/dotnet-sdk/SerenityApi.Sdk.csproj" />
   </ItemGroup>

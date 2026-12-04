@@ -141,7 +141,9 @@ node scripts/api-contract.mjs generate
 node scripts/api-contract.mjs check
 ```
 
-Endpoint Development `GET /openapi/api-v1.json` trả cùng artifact. Các probe gọi List/Retrieve, `/me` và session list bằng SDK. Xem [lệnh chạy hai probe](../operations/bootstrap.md#chạy-proof-sapi-00c). Project SDK .NET chỉ dùng .NET 10. SDK TypeScript dùng Fetch và các API JSON hiện đại để giữ nguyên token số của những field chính xác được khai báo. JSON số Int64 dùng `bigint` ở nhánh number và giữ chuỗi ở nhánh string. Decimal dùng text bên trong `DecimalNumber` với serializer ghi lại JSON number. Giá trị lịch và timestamp là chuỗi ở TypeScript. Probe .NET cấu hình `HttpClient` tắt cookie và tự theo redirect.
+Endpoint Development `GET /openapi/api-v1.json` trả cùng artifact. Các probe gọi List/Retrieve, `/me` và session list bằng SDK. Xem [lệnh chạy hai probe](../operations/bootstrap.md#chạy-proof-sapi-00c). Project SDK .NET chỉ dùng .NET 10. SDK TypeScript dùng Fetch và các API JSON hiện đại để giữ nguyên token số của những field chính xác được khai báo. JSON số Int64 dùng `bigint` ở nhánh number và giữ chuỗi ở nhánh string. Decimal dùng text bên trong `DecimalNumber` với serializer ghi lại JSON number. Giá trị lịch và timestamp là chuỗi ở TypeScript.
+
+Cả hai SDK yêu cầu địa chỉ HTTPS ngay khi tạo transport, kể cả loopback. Transport .NET sở hữu `HttpClient` với cookie và redirect tự động bị tắt. Ứng dụng truyền `Uri` và hàm cấp token, rồi dispose transport sau khi dùng xong.
 
 Client cung cấp access token hoặc một `RefreshSession` cho transport. Mỗi `RefreshSession` phối hợp một family và xóa trạng thái khi kết quả refresh không xác định. Transport gửi mỗi operation một lần. `ApiError` giữ status, lỗi dịch vụ, Bearer challenge và Retry-After để ứng dụng quyết định cách hiển thị hoặc đăng nhập lại.
 
