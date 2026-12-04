@@ -26,8 +26,115 @@ public sealed class AuthenticationProofTests(AuthenticationFixture fixture) : IC
     private const string WarehouseList = "/api/v1/Warehouse/List";
     private const string ClientId = "sapi-proof";
     private const string RedirectUri = "https://client.example.test/callback";
+    private const string WebProbeId = "sapi-web-probe";
+    private const string WebProbeOrigin = "http://127.0.0.1:4173";
+    private const string WebProbeCallback = WebProbeOrigin + "/callback";
+    private const string DotNetProbeId = "sapi-dotnet-probe";
+    private const string DotNetProbeCallback = "http://127.0.0.1:4174/callback";
     private const string AntiforgeryField = "__RequestVerificationToken";
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(WebProbeId, WebProbeCallback)]
+    [InlineData(DotNetProbeId, DotNetProbeCallback)]
+    public async Task RegisteredProbesCanExchangeCodeWithoutClientSecret(string clientId, string callback)
+    {
+        var reader = await CreateUser("probe", allowRead: true);
+        using var browser = fixture.CreateClient();
+        using var api = fixture.CreateClient();
+        var request = AuthorizationRequest.Create(clientId: clientId, redirectUri: callback);
+        var code = await GrantCode(browser, reader, request);
+        using var exchange = await ExchangeCode(api, code, request.Verifier, clientId, callback);
+        Assert.Equal(HttpStatusCode.OK, exchange.StatusCode);
+        using var response = await List(api, await ReadAccessToken(exchange));
+        await AssertWarehouseResult(response, reader);
+    }
+
+    [Theory]
+    [InlineData(WebProbeId, DotNetProbeCallback)]
+    [InlineData(DotNetProbeId, WebProbeCallback)]
+    [InlineData(DotNetProbeId, "http://127.0.0.1:4175/callback")]
+    [InlineData(WebProbeId, WebProbeOrigin + "/other")]
+    public async Task AuthorizationDoesNotRedirectToAnUnregisteredCallback(string clientId, string callback)
+    {
+        using var client = fixture.CreateClient();
+        var request = AuthorizationRequest.Create(clientId: clientId, redirectUri: callback);
+        using var response = await client.GetAsync(request.Path, Cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(response.Headers.Contains("Location"));
+        var body = await response.Content.ReadAsStringAsync(Cancellation);
+        Assert.Contains("error:invalid_request", body.Split('\n', StringSplitOptions.TrimEntries));
+    }
+
+    [Theory]
+    [InlineData(DotNetProbeId, DotNetProbeCallback, false)]
+    [InlineData(WebProbeId, WebProbeOrigin + "/other", false)]
+    [InlineData(WebProbeId, WebProbeCallback, true)]
+    public async Task ProbeExchangeRequiresTheOriginalClientRedirectAndVerifier(string clientId, string callback,
+        bool useOtherVerifier)
+    {
+        var reader = await CreateUser("probe-binding", allowRead: true);
+        using var browser = fixture.CreateClient();
+        using var api = fixture.CreateClient();
+        var request = AuthorizationRequest.Create(clientId: WebProbeId, redirectUri: WebProbeCallback);
+        var code = await GrantCode(browser, reader, request);
+        using var response = await ExchangeCode(api, code, useOtherVerifier ? RandomProof() : request.Verifier,
+            clientId, callback);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var body = await ReadJson(response);
+        Assert.Equal("invalid_grant", body.RootElement.GetProperty("error").GetString());
+        Assert.False(body.RootElement.TryGetProperty("access_token", out _));
+    }
+
+    [Theory]
+    [InlineData(TokenPath, "content-type", WebProbeOrigin, true)]
+    [InlineData(TokenPath, "content-type", "http://127.0.0.1:4174", false)]
+    [InlineData(WarehouseList, "authorization,content-type", WebProbeOrigin, true)]
+    [InlineData(WarehouseList, "authorization,content-type", "https://other.example.test", false)]
+    [InlineData("/api/v1/Warehouse/Retrieve", "authorization,content-type", WebProbeOrigin, true)]
+    public async Task BrowserProbeCorsAllowsOnlyItsOriginWithoutCredentials(string path, string headers,
+        string origin, bool allowed)
+    {
+        using var client = fixture.CreateClient();
+        using var preflight = new HttpRequestMessage(HttpMethod.Options, path);
+        preflight.Headers.Add("Origin", origin);
+        preflight.Headers.Add("Access-Control-Request-Method", "POST");
+        preflight.Headers.Add("Access-Control-Request-Headers", headers);
+
+        using var response = await client.SendAsync(preflight, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
+        if (allowed)
+        {
+            Assert.Equal(origin, Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
+            Assert.Equal("POST", Assert.Single(response.Headers.GetValues("Access-Control-Allow-Methods")));
+            var allowedHeaders = Assert.Single(response.Headers.GetValues("Access-Control-Allow-Headers"))
+                .Split(',', StringSplitOptions.TrimEntries);
+            Assert.Equal(2, allowedHeaders.Length);
+            Assert.Contains("Authorization", allowedHeaders, StringComparer.OrdinalIgnoreCase);
+            Assert.Contains("Content-Type", allowedHeaders, StringComparer.OrdinalIgnoreCase);
+        }
+        else
+        {
+            Assert.False(response.Headers.Contains("Access-Control-Allow-Origin"));
+        }
+    }
+
+    [Fact]
+    public async Task BrowserProbeCanReadBearerChallengeWithoutCookies()
+    {
+        using var client = fixture.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, WarehouseList)
+        {
+            Content = JsonContent.Create(new { })
+        };
+        request.Headers.Add("Origin", WebProbeOrigin);
+
+        using var response = await client.SendAsync(request, Cancellation);
+        await AssertBearerChallenge(response);
+        Assert.Equal(WebProbeOrigin, Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
+    }
 
     [Fact]
     public async Task ProofClientWorksWithoutAdminRoutes()
@@ -331,7 +438,7 @@ public sealed class AuthenticationProofTests(AuthenticationFixture fixture) : IC
         await AssertWarehouseResult(response, reader);
     }
 
-    private static async Task<string> GrantAccessToken(HttpClient client, FixtureUser user)
+    internal static async Task<string> GrantAccessToken(HttpClient client, FixtureUser user)
     {
         var request = AuthorizationRequest.Create();
         var code = await GrantCode(client, user, request);
@@ -401,12 +508,13 @@ public sealed class AuthenticationProofTests(AuthenticationFixture fixture) : IC
         return PostForm(client, AuthorizePath, fields, AntiforgeryField, csrf);
     }
 
-    private static Task<HttpResponseMessage> ExchangeCode(HttpClient client, string code, string? verifier) =>
+    private static Task<HttpResponseMessage> ExchangeCode(HttpClient client, string code, string? verifier,
+        string clientId = ClientId, string redirectUri = RedirectUri) =>
         PostForm(client, TokenPath, new Dictionary<string, string>
         {
             ["grant_type"] = "authorization_code",
-            ["client_id"] = ClientId,
-            ["redirect_uri"] = RedirectUri,
+            ["client_id"] = clientId,
+            ["redirect_uri"] = redirectUri,
             ["code"] = code
         }, "code_verifier", verifier);
 
@@ -431,9 +539,10 @@ public sealed class AuthenticationProofTests(AuthenticationFixture fixture) : IC
     {
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         var callback = Assert.IsType<Uri>(response.Headers.Location);
-        Assert.Equal(RedirectUri, callback.GetLeftPart(UriPartial.Path));
+        Assert.Equal(request.RedirectUri, callback.GetLeftPart(UriPartial.Path));
         var query = QueryHelpers.ParseQuery(callback.Query);
-        Assert.Equal(request.State, query["state"].ToString());
+        Assert.True(string.Equals(request.State, query["state"], StringComparison.Ordinal),
+            "The authorize callback did not preserve state.");
         Assert.False(query.ContainsKey("error"), "The authorize callback contained an OAuth error.");
         var code = query["code"].ToString();
         Assert.True(!string.IsNullOrWhiteSpace(code), "Expected an authorization code.");
@@ -489,7 +598,9 @@ public sealed class AuthenticationProofTests(AuthenticationFixture fixture) : IC
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync(Cancellation));
     }
 
-    private async Task<SqlConnection> OpenSql()
+    private Task<SqlConnection> OpenSql() => OpenSql(fixture);
+
+    private static async Task<SqlConnection> OpenSql(AuthenticationFixture fixture)
     {
         var connection = new SqlConnection(fixture.ConnectionString);
         try
@@ -504,14 +615,18 @@ public sealed class AuthenticationProofTests(AuthenticationFixture fixture) : IC
         }
     }
 
-    private async Task<FixtureUser> CreateUser(string name, bool allowRead, bool exactUsername = false)
+    private Task<FixtureUser> CreateUser(string name, bool allowRead, bool exactUsername = false) =>
+        CreateUser(fixture, name, allowRead, exactUsername);
+
+    internal static async Task<FixtureUser> CreateUser(AuthenticationFixture fixture, string name, bool allowRead,
+        bool exactUsername = false)
     {
         var username = exactUsername ? name : $"sapi-{name}-{Guid.NewGuid():N}";
         var password = RandomProof();
         string? salt = null;
         var hash = UserHelper.GenerateHash(password, ref salt);
 
-        await using var connection = await OpenSql();
+        await using var connection = await OpenSql(fixture);
         using var command = connection.CreateCommand();
         command.CommandText = """
             INSERT INTO dbo.Users (Username, NormalizedUsername, DisplayName, Source, PasswordHash,
@@ -558,14 +673,14 @@ public sealed class AuthenticationProofTests(AuthenticationFixture fixture) : IC
 
     private static string RandomProof() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
 
-    private sealed record FixtureUser(int Id, string Username, string Password);
+    internal sealed record FixtureUser(int Id, string Username, string Password);
 
     private sealed record StoreState(int ProofClients, int AuthorizationsForUser, int ValidAccessTokensForUser);
 
-    private sealed record AuthorizationRequest(string Path, string Verifier, string State)
+    private sealed record AuthorizationRequest(string Path, string Verifier, string State, string? RedirectUri)
     {
         public static AuthorizationRequest Create(string? method = "S256", string clientId = ClientId,
-            string? redirectUri = RedirectUri)
+            string? redirectUri = AuthenticationProofTests.RedirectUri)
         {
             var verifier = RandomProof();
             var state = RandomProof();
@@ -585,7 +700,7 @@ public sealed class AuthenticationProofTests(AuthenticationFixture fixture) : IC
                 query.Add("code_challenge", challenge);
                 query.Add("code_challenge_method", method);
             }
-            return new AuthorizationRequest(QueryHelpers.AddQueryString(AuthorizePath, query), verifier, state);
+            return new AuthorizationRequest(QueryHelpers.AddQueryString(AuthorizePath, query), verifier, state, redirectUri);
         }
     }
 }

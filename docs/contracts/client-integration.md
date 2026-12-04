@@ -4,7 +4,7 @@
 
 Client được tự chọn UI, runtime, build tool và lịch nâng cấp. Hợp đồng chung là OAuth/OIDC, HTTP JSON và [API v1](api-contract.md), không phải package UI, generated form, dialog hoặc runtime của Serenity.
 
-Tài liệu này là thiết kế triển khai. Chưa có SDK được phát hành, chưa có hai client chạy thật và chưa có OpenAPI đã nghiệm thu. `00C` chứng minh đường đi tối thiểu; `02B` khóa cách xuất contract; `03B` chứng minh hai client độc lập trên lát cắt Warehouse hoàn chỉnh.
+[Web probe](../../clients/web-probe/README.md) và [.NET probe](../../clients/dotnet-probe/README.md) của `00C` thực hiện Authorization Code + PKCE và gọi Warehouse List/Retrieve trên host thử nghiệm. [OpenAPI thí điểm](warehouse-proof.openapi.json) mô tả tập con đã dùng trong proof. `02B` khóa cách xuất contract và sinh SDK. `03B` mở rộng hai client lên lát cắt Warehouse hoàn chỉnh.
 
 Phạm vi backend đã chọn là .NET 10, Serenity 10.12.0 và Serene tại commit `96f7432b8a8616bc545c010dcc47346d38a6c21b`. Việc chọn TypeScript và C# cho client kiểm chứng không áp đặt hai công nghệ này lên frontend sản phẩm.
 

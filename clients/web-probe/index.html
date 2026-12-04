@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Warehouse API probe</title>
+  <script type="importmap">{"imports":{"oauth4webapi":"/oauth4webapi.js"}}</script>
+  <script type="module" src="/probe.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Warehouse API probe</h1>
+    <section id="actions" hidden>
+      <p>Sign in with the synthetic account for the check you select. Use a fresh browser session when switching accounts.</p>
+      <button id="reader" type="button">Check Warehouse reads</button>
+      <button id="denied" type="button">Check access denial</button>
+    </section>
+    <p id="result" role="status">Loading configuration…</p>
+    <a id="restart" href="/" hidden>Start again</a>
+  </main>
+</body>
+</html>

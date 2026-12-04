@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Cors;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using System.Security.Claims;
@@ -75,6 +76,7 @@ public sealed class AuthorizationController(
     }
 
     [HttpPost("/connect/token")]
+    [EnableCors(ProofAuthentication.WebProbeCorsPolicy)]
     [IgnoreAntiforgeryToken]
     public async Task<IActionResult> Exchange(CancellationToken cancellationToken)
     {

@@ -43,6 +43,7 @@ public partial class Program
                 else
                     context.Response.StatusCode = StatusCodes.Status400BadRequest;
             });
+            app.UseCors();
         }
 
         app.UseAuthentication();
@@ -50,7 +51,11 @@ public partial class Program
         app.MapGet("/health/live", () => Results.Json(new { Status = "ok" },
             options: JSON.Defaults.Strict, contentType: "application/json"));
         if (proofEnabled)
+        {
             app.MapControllers();
+            app.MapGet("/openapi/warehouse-proof.json", () => Results.Stream(
+                typeof(Program).Assembly.GetManifestResourceStream("WarehouseProof.OpenApi")!, "application/json"));
+        }
         await app.RunAsync();
     }
 }

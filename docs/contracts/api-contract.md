@@ -2,7 +2,7 @@
 
 ## 1. Trạng thái và phạm vi
 
-Tài liệu này mô tả hợp đồng **đề xuất để triển khai và kiểm chứng**, chưa phải mô tả một API đang chạy. Baseline là .NET 10, Serenity 10.12.0 và mã Serene trong cùng commit `96f7432b8a8616bc545c010dcc47346d38a6c21b`. Không suy ra số phiên bản gói `Serene.Templates` từ số phiên bản Serenity. Cổng `00A` phải chọn và ghi lại nguồn seed thực tế trước khi khóa dependency.
+Tài liệu này mô tả hợp đồng API v1 để triển khai theo từng increment. [OpenAPI thí điểm](warehouse-proof.openapi.json) và [payload HTTP từ host](../evidence/SAPI-00C/warehouse-http.json) bao phủ tập con đọc Warehouse/List và Retrieve trong Development. Baseline là .NET 10, Serenity 10.12.0 và mã Serene trong cùng commit `96f7432b8a8616bc545c010dcc47346d38a6c21b`. Nguồn seed thực tế được ghi tại [upstream baseline](../references/upstream-baseline.md).
 
 CRUD nghiệp vụ đi qua `ServiceEndpoint` → Row → request handler → behavior → `IUnitOfWork` của Serenity. Mục tiêu là dùng NuGet nguyên bản và không vá core. Frontend có thể chọn UI, runtime, hệ thống build và lịch phát hành riêng; chỉ phụ thuộc vào hợp đồng HTTP đã phát hành. Tài liệu về [tích hợp client](client-integration.md) và [vòng đời xác thực](../security/authentication-lifecycle.md) bổ sung các quy tắc trong tài liệu này.
 
@@ -32,7 +32,7 @@ Các đường dẫn dưới đây là lựa chọn của ứng dụng, không p
 
 Native CRUD dùng JSON request và action name. Đây không phải cam kết REST với `GET /warehouses`, `PATCH` hoặc HTTP `DELETE`. Nếu sau này cần facade REST, facade đó phải có hợp đồng và phép ánh xạ riêng; không thay đổi ngầm hành vi v1.
 
-Fixture Warehouse được đề xuất để làm việc ở `03A`; chưa có migration hoặc Row hiện thực:
+Fixture Warehouse ở SAPI-00C có `WarehouseId`, `Code`, `Name` và `Note`. Response ghi tên field PascalCase, bỏ `Note` khi giá trị SQL là `NULL` hoặc khi field bị loại khỏi selection. Test với Row converter giữ được chênh lệch assignment giữa thiếu field và `"Note":null` khi đọc JSON. Bảng dưới đây mô tả contract dự kiến cho Warehouse ở `03A`.
 
 | Field dự kiến | Hợp đồng cần hiện thực và kiểm chứng |
 | --- | --- |

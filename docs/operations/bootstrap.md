@@ -57,6 +57,23 @@ node scripts/authentication-browser-proof.mjs (Join-Path $scratch 'node_modules/
 
 Script tạo và dọn một database synthetic riêng, mở Chrome để submit hai form và chặn callback thử nghiệm ngay trong browser context. Context thử nghiệm bỏ qua lỗi tin cậy của chứng chỉ Kestrel loopback. Đầu ra chỉ ghi phiên bản trình duyệt, HTTP status và kết quả kiểm tra dữ liệu synthetic.
 
+## Chạy proof SAPI-00C
+
+Trên Windows, cần SQL Server mặc định trên `localhost` với xác thực Windows và quyền tạo database, `sqlcmd`, .NET SDK 10.0.404, Node.js 26.13.1, Chrome, chứng chỉ HTTPS dev được tin cậy và hai cổng loopback 4173, 4174 còn trống. Từ thư mục repository, chạy sau khi build host như ở trên.
+
+```powershell
+dotnet dev-certs https --check --trust
+npm --prefix clients/web-probe ci --ignore-scripts
+npm --prefix clients/web-probe run build
+dotnet restore clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --locked-mode
+dotnet build clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --no-restore
+node scripts/contract-client-proof.mjs
+```
+
+Script tạo database `SapiClients_<guid>`, chạy migration, tạo một Warehouse và hai tài khoản tổng hợp, rồi khởi động Kestrel HTTPS trên một cổng loopback động. Chrome hoàn tất login và consent cho cả hai probe. Script dừng host và dọn database khi kết thúc. Runner này dùng cấu hình Windows local. Xem hướng dẫn [web probe](../../clients/web-probe/README.md) và [.NET probe](../../clients/dotnet-probe/README.md) để trỏ trực tiếp tới một host synthetic sẵn có.
+
+Khi bật cấu hình Development ở trên, host cung cấp thêm `POST /api/v1/Warehouse/Retrieve` và `GET /openapi/warehouse-proof.json`. Migration đăng ký thêm hai public client với callback lần lượt `http://127.0.0.1:4173/callback` và `http://127.0.0.1:4174/callback`. CORS chỉ cho phép origin `http://127.0.0.1:4173` gọi token và Warehouse với các header cần thiết, không bật cookie credentials xuyên origin.
+
 ## Kiểm thử với SQL thật
 
 Trên máy Windows local có SQL Server chạy TCP 1433:
@@ -65,6 +82,7 @@ Trên máy Windows local có SQL Server chạy TCP 1433:
 $env:SAPI_SQL_TEST_CONNECTION = 'Server=tcp:localhost,1433;Database=master;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
 dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-class '*BootstrapTests'
 dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-class '*AuthenticationProofTests'
+dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-class '*ContractProofTests'
 ```
 
 `TrustServerCertificate=True` ở đây dành cho SQL synthetic local. Với máy chủ khác, cung cấp trust configuration và xác thực phù hợp qua cùng biến môi trường.
