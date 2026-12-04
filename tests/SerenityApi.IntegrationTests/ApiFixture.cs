@@ -75,8 +75,7 @@ public class ApiFixture : IAsyncLifetime
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
-            if (enableAuthentication)
-                builder.UseSetting("Authentication:EnableProofClient", "true");
+            builder.UseSetting("Authentication:EnableProofClient", enableAuthentication ? "true" : "false");
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
