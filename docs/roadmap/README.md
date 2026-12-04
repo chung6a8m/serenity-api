@@ -17,7 +17,7 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 | SAPI-00C | Chứng minh JSON contract và client không dùng corelib | 00B | [CLOSED](../evidence/SAPI-00C/closeout.md) |
 | SAPI-01A | Membership, password hashing và account policies thống nhất | 00C | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-01A/closeout.md) |
 | SAPI-01B | Refresh rotation, expiry và persistence có semantics rõ | 01A | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-01B/closeout.md) |
-| SAPI-01C | Thu hồi và account-state enforcement có bằng chứng | 01B | NOT_STARTED |
+| SAPI-01C | Thu hồi và account-state enforcement có bằng chứng | 01B | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-01C/closeout.md) |
 | SAPI-02A | HTTP/authentication/CSRF boundary nhất quán | 01C | NOT_STARTED |
 | SAPI-02B | OpenAPI và SDK phản ánh contract thực tế | 02A | NOT_STARTED |
 | SAPI-02C | Lookup, giới hạn truy vấn và phạm vi endpoints phụ được kiểm soát | 02B | NOT_STARTED |
@@ -52,7 +52,7 @@ Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào t�
 
 ## Công việc tiếp theo có thể giao ngay
 
-**SAPI-01C** tiếp nối sau khi SAPI-01B được tích hợp. Xem [increment card SAPI-01C](increments.md#sapi-01c--thu-hồi-và-account-state-enforcement).
+**SAPI-02A** tiếp nối sau khi SAPI-01C được tích hợp. Xem [increment card SAPI-02A](increments.md#sapi-02a--biên-http-scheme-và-csrf).
 
 ## Ngoài baseline hiện tại
 
