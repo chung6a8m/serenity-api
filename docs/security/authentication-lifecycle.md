@@ -83,12 +83,12 @@ Các giá trị dưới đây là **chính sách dự án đã chọn**, phải 
 | --- | --- | --- |
 | Access token | 5 phút | Hạn dùng không vượt deadline tuyệt đối của phiên |
 | Refresh idle timeout | 7 ngày | Tính từ lần cấp/rotation thành công gần nhất; việc gọi API thông thường không gia hạn |
-| Hạn tuyệt đối của family | 30 ngày | Tính từ lúc tạo family ban đầu; không đổi khi refresh, retry, khởi động lại hoặc đổi máy chủ |
+| Hạn tuyệt đối | 30 ngày | Tính từ lần đăng nhập bằng mật khẩu. Tất cả family cấp từ lần đăng nhập đó dùng chung mốc này |
 | Khoảng cho phép dùng lại refresh token | Tắt: `RefreshTokenReuseLeeway = null` | Token đã redeem không có cửa sổ được tái dùng |
 
-Với `t0` là thời điểm server tạo family ban đầu và `t` là thời điểm phát hành thành công, deadline lưu bền vững là `absolute = t0 + 30 ngày`; hạn access là `min(t + 5 phút, absolute)`; hạn refresh là `min(t + 7 ngày, absolute)`. Cả token endpoint và API kiểm tra deadline. Refresh không được thay `t0`, clone family hoặc tạo một authorization mới chỉ để tránh hạn 30 ngày. Khi chạm idle/absolute timeout, client chuyển sang đăng nhập tương tác theo chính sách; cookie cũ không được âm thầm làm mới cùng chu kỳ bảo mật đã hết hạn.
+Với `t0` là thời điểm server xác thực mật khẩu để bắt đầu chu kỳ đăng nhập và `t` là thời điểm phát hành thành công, deadline lưu bền vững là `absolute = t0 + 30 ngày`; hạn access là `min(t + 5 phút, absolute)`; hạn refresh là `min(t + 7 ngày, absolute)`. Cả token endpoint và API kiểm tra deadline. Refresh không được thay `t0`, clone family hoặc tạo một authorization mới chỉ để tránh hạn 30 ngày. Khi chạm idle/absolute timeout, client chuyển sang đăng nhập tương tác theo chính sách; cookie cũ không được âm thầm làm mới cùng chu kỳ bảo mật đã hết hạn.
 
-Lần đăng nhập bằng mật khẩu tạo một ID ngẫu nhiên trong cookie được bảo vệ. Sliding renewal giữ ID đó. Mỗi family ghi lại ID lần đăng nhập đã cấp code. Khi một family của cùng tài khoản và client hết idle hoặc absolute, server yêu cầu nhập lại mật khẩu dù cookie vẫn hợp lệ. GET tương tác chuyển tới trang đăng nhập, yêu cầu im lặng hoặc POST consent cũ trả `login_required`, và code cấp trước hạn bị từ chối nếu được đổi sau hạn. Lần đăng nhập mới cấp ID mới, còn các family đã cấp giữ deadline riêng.
+Lần đăng nhập bằng mật khẩu ghi ID ngẫu nhiên và mốc tuyệt đối vào cookie được bảo vệ. Sliding renewal giữ cả hai giá trị. Authorization code mang cùng mốc đến token endpoint. Family mới lưu ID và deadline tuyệt đối của chu kỳ này, kể cả khi cấp qua một client khác hoặc ngay trước ngày 30. Idle của từng family tính từ lần cấp hoặc rotation, giới hạn bởi deadline chung. Khi chu kỳ chạm hạn tuyệt đối hoặc một family của cùng tài khoản và client hết idle, server yêu cầu nhập lại mật khẩu dù cookie vẫn hợp lệ. GET tương tác chuyển tới trang đăng nhập, yêu cầu im lặng hoặc POST consent cũ trả `login_required`, và code cấp trước hạn bị từ chối nếu được đổi sau hạn. Lần đăng nhập bằng mật khẩu tiếp theo mở chu kỳ mới.
 
 ### 5.1 Đối chiếu chính xác phiên bản refresh
 

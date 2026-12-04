@@ -76,7 +76,7 @@ Khi bật cấu hình Development ở trên, host cung cấp thêm `POST /api/v1
 
 ## Nâng cấp proof lên SAPI-01B
 
-Chạy `--migrate` trước khi khởi động phiên bản mới. Migration EF tạo `auth.TokenFamilies` và bổ sung liên kết với lần đăng nhập trình duyệt. Cookie cũ chưa có liên kết sẽ yêu cầu đăng nhập lại ở endpoint authorize. Bước đăng ký client bổ sung quyền refresh cho `sapi-web-probe` và `sapi-dotnet-probe` đã tồn tại, giữ nguyên callback. `sapi-proof` tiếp tục dùng code grant. Access token cấp trước nâng cấp cần một lần đăng nhập mới để có family. Các client yêu cầu `offline_access` cùng scope nghiệp vụ để nhận refresh token.
+Chạy `--migrate` trước khi khởi động phiên bản mới. Migration EF tạo `auth.TokenFamilies` và bổ sung liên kết với lần đăng nhập trình duyệt. Cookie cũ thiếu ID hoặc mốc tuyệt đối của lần đăng nhập sẽ yêu cầu đăng nhập lại ở endpoint authorize. Bước đăng ký client bổ sung quyền refresh cho `sapi-web-probe` và `sapi-dotnet-probe` đã tồn tại, giữ nguyên callback. `sapi-proof` tiếp tục dùng code grant. Access token cấp trước nâng cấp cần một lần đăng nhập mới để có family. Các client yêu cầu `offline_access` cùng scope nghiệp vụ để nhận refresh token.
 
 Chạy Kestrel Development bằng cùng tài khoản hệ điều hành và giữ certificate store giữa các lần khởi động. Giữ cùng HTTPS origin cho issuer và cùng SQL database cho token, grant và family. Hai chứng chỉ OpenIddict do Development profile tạo và lưu lại, riêng với chứng chỉ HTTPS của Kestrel. Cấu hình khóa sản xuất và kế hoạch rollover thuộc [deployment and upgrades](deployment-and-upgrades.md).
 

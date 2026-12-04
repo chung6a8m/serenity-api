@@ -34,7 +34,7 @@ Các lựa chọn sau cụ thể hóa hướng đã chấp thuận. Chúng là *
 | OpenIddict candidate | 7.10.1 / commit 101aeb482264eed64c1b4b34bf8be11a50ff826b | SAPI-00A |
 | SDK | .NET 10; exact SDK, package graph và tool manifest được khóa sau restore/build ở SAPI-00A | SAPI-00A |
 | Dữ liệu phát triển | SQL Server, synthetic fixtures; exact server image/version/digest ghi vào evidence | SAPI-00A |
-| Access / idle / absolute | 5 phút / 7 ngày / 30 ngày; absolute tính từ đầu phiên | SAPI-01B |
+| Access / idle / absolute | 5 phút / 7 ngày / 30 ngày, với absolute tính từ lần đăng nhập tương tác | SAPI-01B |
 | Refresh reuse | Baseline strict: RefreshTokenReuseLeeway = null; phối hợp single-flight; mất response không xác định thì đăng nhập lại | SAPI-01B |
 | Trạng thái bị thu hồi | Kiểm tra token/grant entries và account/session state; outage của security authority không được tự cho phép | SAPI-01B: family/replay; SAPI-01C: thay đổi tài khoản và session API |
 | API list limits | Default 50, maximum 200; explicit internal export paths được xét riêng | SAPI-02C |
