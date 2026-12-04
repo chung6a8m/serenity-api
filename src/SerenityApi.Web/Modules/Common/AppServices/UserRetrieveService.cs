@@ -12,6 +12,7 @@ public class UserRetrieveService(ITwoLevelCache cache, ISqlConnections sqlConnec
         return new UserDefinition
         {
             UserId = user.UserId!.Value,
+            SecurityRevision = user.SecurityRevision.GetValueOrDefault(),
             Username = user.Username!,
             Email = user.Email!,
             UserImage = user.UserImage,

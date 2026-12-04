@@ -9,6 +9,7 @@ public class UserDefinition : IUserDefinition, IHasPassword
     public string? UserImage { get; set; }
     public required short IsActive { get; set; }
     public required int UserId { get; set; }
+    internal long SecurityRevision { get; set; }
     public required string Username { get; set; }
     public string? PasswordHash { get; set; }
     public string? PasswordSalt { get; set; }

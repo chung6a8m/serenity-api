@@ -166,6 +166,10 @@ OpenIddict authorization có thể biểu diễn consent hoặc chuỗi token; n
 
 Các API quản lý phiên thống nhất với [hợp đồng API](../contracts/api-contract.md): `GET /api/v1/sessions`, `POST /api/v1/sessions/revoke` và `POST /api/v1/sessions/revoke-all`. `SessionId` là ID opaque của ứng dụng, không phải token hoặc authorization ID OpenIddict. Caller chỉ quản lý phiên của `sub` hiện tại; target không tồn tại/không thuộc caller có phản hồi không tiết lộ chủ sở hữu. Thu hồi lại phiên của mình là idempotent. Baseline `revoke-all` bao gồm phiên hiện tại; không có tùy chọn giữ phiên hiện tại ngầm định.
 
+Trong host proof, API quản lý family còn đăng xuất UI quản lý lần nhập credential của trình duyệt. Tất cả family đã cấp từ lần đăng nhập trình duyệt đó bị thu hồi cùng bản ghi cookie khi submit form logout. Cookie của lần đăng nhập khác tiếp tục hoạt động nếu revision tài khoản còn hợp lệ. Hạn tuyệt đối OAuth kiểm soát cấp code và family. Các hành động UI vẫn tuân theo thời hạn cookie và kiểm tra bản ghi đăng nhập cùng revision.
+
+Hai hàng đợi dùng chung mốc revision để giữ phạm vi cleanup. `dbo.AccountTokenRevocations` được ghi cùng thay đổi user. Worker đánh dấu các family thuộc revision cũ hơn trong `auth.TokenFamilies` rồi xác nhận bàn giao. Các family chờ cleanup lưu số lần thử và dấu hoàn tất riêng cho các thao tác trên OpenIddict. Chức năng cấp lại phiên dùng revision đã đọc lúc xác thực credential.
+
 Đăng xuất client bao gồm thu hồi family ở server khi kết nối được và xóa trạng thái token ở client. Xóa token cục bộ khi offline không chứng minh server đã thu hồi. Cookie SSO và family client là hai phạm vi cần được xử lý rõ; logout UI Serene không được tuyên bố đã thu hồi bearer nếu chưa chạy bridge. Chi tiết callback/logout ở [hợp đồng client](../contracts/client-integration.md).
 
 ### 7.4 Race giữa thu hồi và request đang chạy

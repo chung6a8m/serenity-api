@@ -234,6 +234,23 @@ namespace SerenityApi.Authentication.Migrations
                     b.ToTable("OpenIddictTokens", "auth");
                 });
 
+            modelBuilder.Entity("SerenityApi.Authentication.BrowserLoginSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("AbsoluteExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BrowserLoginSessions", "auth");
+                });
+
             modelBuilder.Entity("SerenityApi.Authentication.TokenFamily", b =>
                 {
                     b.Property<Guid>("Id")
@@ -268,11 +285,17 @@ namespace SerenityApi.Authentication.Migrations
                     b.Property<DateTimeOffset>("IdleExpiresAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("LastSeenAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<long>("RefreshGeneration")
                         .HasColumnType("bigint");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<long?>("SecurityRevision")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Subject")
                         .IsRequired()
@@ -282,6 +305,8 @@ namespace SerenityApi.Authentication.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BrowserLoginId", "ClientId");
+
+                    b.HasIndex("Subject", "SecurityRevision");
 
                     b.HasIndex("CleanupAttempts", "RevokedAt", "Id")
                         .HasFilter("[RevokedAt] IS NOT NULL AND [CleanupCompletedAt] IS NULL");

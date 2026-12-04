@@ -50,7 +50,8 @@ public partial class Program
                     await next(context);
                 }
                 catch (Exception exception) when (!context.Response.HasStarted &&
-                    (context.Request.Path.StartsWithSegments("/connect") || context.Request.Path.StartsWithSegments("/api/v1")) &&
+                    (context.Request.Path.StartsWithSegments("/connect") || context.Request.Path.StartsWithSegments("/api/v1") ||
+                        context.Request.Path.StartsWithSegments("/Account")) &&
                     exception is SqlException or DbUpdateException { InnerException: SqlException })
                 {
                     app.Logger.LogWarning("SQL state was unavailable while processing an authentication or API request.");

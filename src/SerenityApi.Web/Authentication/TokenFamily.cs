@@ -18,7 +18,9 @@ internal sealed class TokenFamily
     public required string Subject { get; init; }
     public required string ClientId { get; init; }
     public required string AuthorizationId { get; init; }
+    public long? SecurityRevision { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset? LastSeenAt { get; init; }
     public DateTimeOffset AbsoluteExpiresAt { get; init; }
     public DateTimeOffset IdleExpiresAt { get; init; }
     public long RefreshGeneration { get; init; }
@@ -31,11 +33,12 @@ internal sealed class TokenFamily
     {
         if (!Guid.TryParseExact(principal.GetClaim(IdClaim), "D", out var id) ||
             principal.GetClaim(Claims.Subject) is not { } subject ||
-            principal.GetAuthorizationId() is not { } authorizationId || clientId is null)
+            principal.GetAuthorizationId() is not { } authorizationId || clientId is null ||
+            !AccountRevision.TryRead(principal, out var revision))
             return families.Where(_ => false);
 
         return families.Where(family => family.Id == id && family.Subject == subject &&
-            family.ClientId == clientId && family.AuthorizationId == authorizationId);
+            family.ClientId == clientId && family.AuthorizationId == authorizationId && family.SecurityRevision == revision);
     }
 
     internal static bool TryGetGeneration(ClaimsPrincipal principal, out long generation) =>

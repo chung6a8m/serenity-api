@@ -81,6 +81,29 @@ internal sealed class TokenFamilyCleanupWorker(IServiceScopeFactory scopes, ILog
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
+                var accountSecurity = scope.ServiceProvider.GetRequiredService<AccountSecurityStore>();
+                var accountCleanup = scope.ServiceProvider.GetRequiredService<AccountTokenCleanup>();
+                foreach (var work in await accountSecurity.GetPendingAsync(stoppingToken))
+                {
+                    try
+                    {
+                        await accountCleanup.RunAsync(work, stoppingToken);
+                    }
+                    catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException))
+                    {
+                        logger.LogWarning("Account token cleanup remains pending for user {UserId} at revision {Revision}.",
+                            work.UserId, work.SecurityRevision);
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException))
+            {
+                logger.LogWarning("Could not read the account token cleanup queue.");
+            }
+
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
                 var cleanup = scope.ServiceProvider.GetRequiredService<TokenFamilyCleanup>();
                 foreach (var id in await cleanup.GetPendingAsync(stoppingToken))
                 {

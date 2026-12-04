@@ -21,7 +21,7 @@ public sealed class UserCredentials(
     private static UserRow.RowFields Fields => UserRow.Fields;
 
     private const string CredentialMatches = """
-        UserId = @UserId AND IsActive = @IsActive
+        UserId = @UserId AND IsActive = @IsActive AND SecurityRevision = @SecurityRevision
         AND CONVERT(varbinary(max), Source) = CONVERT(varbinary(max), @Source)
         AND CONVERT(varbinary(max), Username) = CONVERT(varbinary(max), @Username)
         AND DATALENGTH(PasswordHash) = DATALENGTH(@PasswordHash)
@@ -35,19 +35,20 @@ public sealed class UserCredentials(
     {
         ValidateNewPassword(password);
         var user = FindById(userId);
-        return user is not null && IsLocalSource(user.Source) && ReplacePassword(user, password);
+        return user is not null && IsLocalSource(user.Source) && ReplacePassword(user, password, revokeSessions: true);
     }
 
-    public bool ChangePassword(int userId, string currentPassword, string newPassword)
+    public bool ChangePassword(int userId, string currentPassword, string newPassword, long? expectedRevision = null)
     {
         ValidateNewPassword(newPassword);
         var user = FindById(userId);
-        if (user is not { IsActive: 1 } || !IsLocalSource(user.Source))
+        if (user is not { IsActive: 1 } || !IsLocalSource(user.Source) ||
+            (expectedRevision.HasValue && user.SecurityRevision != expectedRevision))
             return false;
 
         if (!CheckAttempt(userId) ||
             VerifyPassword(user, currentPassword) == PasswordVerificationResult.Failed ||
-            !ReplacePassword(user, newPassword))
+            !ReplacePassword(user, newPassword, revokeSessions: true))
             return false;
 
         ResetAttempts(userId);
@@ -94,7 +95,7 @@ public sealed class UserCredentials(
 
     private static SqlQuery SelectAccount(SqlQuery query) => query.Select(
         Fields.UserId, Fields.Username, Fields.DisplayName, Fields.Email, Fields.UserImage, Fields.IsActive,
-        Fields.Source, Fields.PasswordSalt, Fields.UpdateDate, Fields.LastDirectoryUpdate);
+        Fields.Source, Fields.PasswordSalt, Fields.UpdateDate, Fields.LastDirectoryUpdate, Fields.SecurityRevision);
 
     internal static bool IsLocalSource(string? source) => source is "site" or "sign";
 
@@ -122,7 +123,7 @@ public sealed class UserCredentials(
 
     internal bool TryRehashPassword(UserRow observed, string password) =>
         VerifyPassword(observed, password) == PasswordVerificationResult.SuccessRehashNeeded &&
-        ReplacePassword(observed, password);
+        ReplacePassword(observed, password, revokeSessions: false);
 
     internal bool IsCurrent(UserRow observed)
     {
@@ -130,19 +131,23 @@ public sealed class UserCredentials(
         return SqlMapper.Query<int>(connection, "SELECT 1 FROM Users WHERE " + CredentialMatches, new
         {
             observed.UserId, observed.IsActive, observed.Source, observed.Username,
-            observed.PasswordHash, observed.PasswordSalt
+            observed.PasswordHash, observed.PasswordSalt, observed.SecurityRevision
         }).Any();
     }
 
-    private bool ReplacePassword(UserRow observed, string password)
+    private bool ReplacePassword(UserRow observed, string password, bool revokeSessions)
     {
         using var connection = connections.NewFor<UserRow>();
         using var unitOfWork = new UnitOfWork(connection);
-        var rows = SqlMapper.Execute(connection,
-            "UPDATE Users SET PasswordHash = @NewHash, PasswordSalt = '' WHERE " + CredentialMatches, new
+        // A revision change queues protocol cleanup through the Users trigger in this transaction.
+        var rows = SqlMapper.Execute(connection, """
+            UPDATE Users SET PasswordHash = @NewHash, PasswordSalt = '',
+                SecurityRevision = SecurityRevision + @RevisionIncrement WHERE
+            """ + " " + CredentialMatches, new
         {
             observed.UserId, observed.IsActive, observed.Source, observed.Username,
-            observed.PasswordHash, observed.PasswordSalt, NewHash = MakeHash(observed, password)
+            observed.PasswordHash, observed.PasswordSalt, observed.SecurityRevision,
+            NewHash = MakeHash(observed, password), RevisionIncrement = revokeSessions ? 1 : 0
         });
         if (rows != 1)
             return false;

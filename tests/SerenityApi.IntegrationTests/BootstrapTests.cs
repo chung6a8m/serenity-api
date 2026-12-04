@@ -32,7 +32,11 @@ public class BootstrapTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         Assert.Equal("sapi-bootstrap", user.Username);
         Assert.Equal(0, user.IsActive);
         Assert.False(user.HasPassword);
-        Assert.Equal(new long[] { 20141103140000, 20141111113000, 20261105120000, 20261105130000, 20261204140000 },
+        Assert.Equal(new long[]
+            {
+                20141103140000, 20141111113000, 20261105120000, 20261105130000, 20261204140000,
+                20261204143000, 20261204150000
+            },
             SqlMapper.Query<long>(connection, "SELECT Version FROM VersionInfo ORDER BY Version"));
 
         var routes = services.GetRequiredService<EndpointDataSource>().Endpoints

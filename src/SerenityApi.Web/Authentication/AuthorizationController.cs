@@ -45,6 +45,7 @@ public sealed class AuthorizationController(
         var cookie = await HttpContext.AuthenticateAsync(CookieScheme);
         var currentUser = await signInGate.ResolveCookieAsync(cookie.Principal, cancellationToken);
         if (currentUser?.FindFirstValue(ClaimTypes.NameIdentifier) is not { } subject ||
+            !AccountRevision.TryRead(currentUser, out var revision) ||
             !BrowserLogin.TryRead(cookie.Principal, out var login) ||
             await login.RequiresFreshCredentialsAsync(database, subject, request.ClientId!,
                 clock.GetUtcNow(), cancellationToken))
@@ -84,14 +85,14 @@ public sealed class AuthorizationController(
 
         var identity = new ClaimsIdentity(ServerScheme);
         identity.SetClaim(Claims.Subject, subject);
+        AccountRevision.Attach(identity, revision);
         login.Attach(identity);
         identity.SetScopes(request.GetScopes());
         if (request.HasScope(ProofAuthentication.WarehouseScope))
             identity.SetResources(ProofAuthentication.WarehouseAudience);
 
         // OpenIddict persists the ad-hoc authorization and carries its ID into the code.
-        // The access token only needs the stable subject; permissions and username
-        // are resolved for each API request.
+        // Permissions and the canonical username are resolved for each API request.
         return SignIn(new ClaimsPrincipal(identity), ServerScheme);
     }
 
