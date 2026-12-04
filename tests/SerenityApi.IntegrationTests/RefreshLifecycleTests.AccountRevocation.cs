@@ -368,6 +368,89 @@ public sealed partial class RefreshLifecycleTests
         }
     }
 
+    [Fact]
+    public async Task DeactivatingWarehouseOwnerRevokesCredentialsAndKeepsWarehousePrivate()
+    {
+        fixture.Clock.Reset();
+        var owner = await CreateUser(fixture, "warehouse-deactivation-owner", allowRead: true);
+        var other = await CreateUser(fixture, "warehouse-deactivation-other", allowRead: true);
+        using var browser = fixture.CreateClient();
+        using var api = fixture.CreateClient();
+        var ownerTokens = await SignInBrowser(browser, api, owner);
+        var otherTokens = await SignIn(other);
+        var originalRevision = await ReadAccountRevision(owner);
+        var warehouseId = Guid.NewGuid();
+
+        await using var connection = new SqlConnection(fixture.ConnectionString);
+        await connection.OpenAsync(Cancellation);
+        using var command = connection.CreateCommand();
+        command.Parameters.AddWithValue("@warehouseId", warehouseId);
+        command.Parameters.AddWithValue("@id", owner.Id);
+        command.Parameters.AddWithValue("@code", "OWN-" + warehouseId.ToString("N")[..16]);
+        command.CommandText = """
+            INSERT INTO dbo.Warehouses (WarehouseId, Code, Name, ReadOwnerUserId)
+            VALUES (@warehouseId, @code, 'Private warehouse deactivation fixture', @id);
+            """;
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(Cancellation));
+
+        try
+        {
+            Assert.Equal((owner.Id, 1, 0), await ReadOwnerStateAsync());
+            await AssertRetrieveStatusAsync(ownerTokens.AccessToken, HttpStatusCode.OK);
+            await AssertRetrieveStatusAsync(otherTokens.AccessToken, HttpStatusCode.NotFound);
+
+            var blocked = await Assert.ThrowsAsync<SqlException>(() => ExecuteAccountSql(owner, """
+                SET XACT_ABORT ON;
+                BEGIN TRANSACTION;
+                DELETE dbo.UserPermissions WHERE UserId = @id;
+                DELETE dbo.Users WHERE UserId = @id;
+                COMMIT;
+                """));
+            Assert.Equal(547, blocked.Number);
+            Assert.Contains("FK_Warehouses_ReadOwnerUserId_Users", blocked.Message, StringComparison.Ordinal);
+            Assert.Equal(originalRevision, await ReadAccountRevision(owner));
+            Assert.Equal((owner.Id, 1, 0), await ReadOwnerStateAsync());
+            await AssertRetrieveStatusAsync(ownerTokens.AccessToken, HttpStatusCode.OK);
+
+            await ExecuteAccountSql(owner, "UPDATE dbo.Users SET IsActive = 0 WHERE UserId = @id");
+            Assert.Equal(originalRevision + 1, await ReadAccountRevision(owner));
+            Assert.Equal((owner.Id, 1, 1), await ReadOwnerStateAsync());
+            await AssertRevoked(api, ownerTokens);
+            await AssertCookieRevoked(browser);
+            await AssertPasswordRejected(owner);
+            await AssertRetrieveStatusAsync(otherTokens.AccessToken, HttpStatusCode.NotFound);
+        }
+        finally
+        {
+            command.CommandText = "DELETE FROM dbo.Warehouses WHERE WarehouseId = @warehouseId";
+            await command.ExecuteNonQueryAsync(CancellationToken.None);
+        }
+
+        async Task<(int Owner, int ReadGrants, int RevocationWork)> ReadOwnerStateAsync()
+        {
+            command.CommandText = """
+                SELECT ReadOwnerUserId,
+                    (SELECT COUNT(*) FROM dbo.UserPermissions WHERE UserId = @id AND PermissionKey = 'Warehouse:Read' AND Granted = 1),
+                    (SELECT COUNT(*) FROM dbo.AccountTokenRevocations WHERE UserId = @id)
+                FROM dbo.Warehouses WHERE WarehouseId = @warehouseId;
+                """;
+            await using var result = await command.ExecuteReaderAsync(Cancellation);
+            Assert.True(await result.ReadAsync(Cancellation));
+            return (result.GetInt32(0), result.GetInt32(1), result.GetInt32(2));
+        }
+
+        async Task AssertRetrieveStatusAsync(string token, HttpStatusCode expected)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/Warehouse/Retrieve")
+            {
+                Content = JsonContent.Create(new { EntityId = warehouseId })
+            };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await api.SendAsync(request, Cancellation);
+            Assert.Equal(expected, response.StatusCode);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -103,6 +103,12 @@ Chạy `--migrate` trước khi khởi động host mới. Migration DefaultDB `
 
 Khi đã gán owner, chỉ đưa traffic Warehouse đến host có kiểm tra phạm vi đọc. Host trước SAPI-02C bỏ qua `ReadOwnerUserId` khi truy vấn, kể cả trên schema đã nâng cấp.
 
+### Vô hiệu hóa hoặc xóa tài khoản có Warehouse
+
+Vô hiệu hóa tài khoản còn sở hữu Warehouse bằng thao tác trạng thái `IsActive = 0`. Trigger tài khoản tăng `SecurityRevision` và tạo công việc thu hồi trong cùng transaction SQL. Giá trị `ReadOwnerUserId` tiếp tục giữ bản ghi trong phạm vi riêng.
+
+Khóa ngoại `FK_Warehouses_ReadOwnerUserId_Users` dùng `NO ACTION` và từ chối xóa cứng owner bằng lỗi SQL Server 547. Chạy thao tác xóa cứng trong transaction với `XACT_ABORT ON` để lỗi khóa ngoại rollback cả phần dọn quyền trước đó. Chỉ thực hiện xóa cứng sau khi đã xử lý quyền sở hữu theo quyết định nghiệp vụ được phê duyệt. Gán owner thành `NULL` sẽ chuyển bản ghi sang phạm vi dùng chung. [Vòng đời xác thực](../security/authentication-lifecycle.md)
+
 ## Kiểm thử với SQL thật
 
 Trên máy Windows local có SQL Server chạy TCP 1433:
