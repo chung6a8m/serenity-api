@@ -97,3 +97,7 @@ Source `2b7ab4be3b32f4b36e70d5f823ddededbfd8e731` chạy ngày 2026-12-04 tại 
 | `build.txt` | `a0184c6585c9d7e01ad61c1e1501a99c737b6958055e670988db4ca0c7e744a9` |
 | `suite.txt` | `02e36c63852b5ee70cead9a8512e21ca078e87006108d37ccb4afeaca159353d` |
 | `client-flow.txt` | `ad09bb4a093df99487af99a5a1e120c625ed928b087d822498e99141803537dd` |
+
+## Tích hợp và closeout — 04/12/2026 (Asia/Bangkok)
+
+**CLOSED** trong phạm vi proof synthetic. [PR #6](https://github.com/chung6a8m/serenity-api/pull/6) đã merge; source tích hợp `7f25cf28e82a944134d1599e7419ca9586e8580a`. [Main CI 47357404185](https://github.com/chung6a8m/serenity-api/actions/runs/47357404185) (job `145125492254`) checkout đúng SHA này, restore/build server và hai probe thành công, 0 warning/error, SQL/TestServer **110/110 PASS**, 0 fail, 0 skip. Runner Ubuntu 24.04, .NET SDK 10.0.404 và SQL Server 2022 Developer CU28 16.0.4325.4 theo workflow đã pin. [Artifact 15851218654](https://github.com/chung6a8m/serenity-api/actions/runs/47357404185/artifacts/15851218654) (`sapi-bootstrap`, SHA-256 theo metadata GitHub: `f4789105e18e0bda1e47a107b0bbbf12b2309c8122806bb88bb135328bd95f77`, hết hạn `2026-12-18T14:48:53Z`). Reviewer đối chiếu raw job log và metadata, không tái giải nén archive hoặc chạy lại local proofs. Các bằng chứng local ở trên giữ nguyên provenance, không suy ra production/Protected CI. Xem [closeout SAPI-01](../SAPI-01/closeout.md) và các giới hạn đã ghi.

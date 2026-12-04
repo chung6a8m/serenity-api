@@ -1,6 +1,6 @@
 ﻿# Increment cards
 
-Trạng thái hiện tại: **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**. Các increment sau SAPI-00 chưa bắt đầu; trạng thái ban đầu là `NOT_STARTED`, bằng chứng runtime tương ứng `NOT_VERIFIED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
+Trạng thái hiện tại: **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)** và **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)**. Các increment từ SAPI-02A chưa bắt đầu, trạng thái `NOT_STARTED`; bằng chứng của các acceptance còn thiếu giữ `NOT_VERIFIED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
 
 Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi chung: source/fixtures synthetic, một host, không deployment production. Người triển khai đọc [owner decisions](../decisions/owner-decisions.md) và tài liệu kỹ thuật liên quan; không suy diễn card thành một framework mới.
 
@@ -68,7 +68,7 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 
 ## SAPI-01A — Membership và password policies
 
-**Trạng thái** [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-01A/closeout.md).
+**Trạng thái:** [CLOSED](../evidence/SAPI-01A/closeout.md); PR #4 đã merge, Main CI 60/60 PASS.
 
 **Mục tiêu:** mọi đường tạo/kiểm tra/đổi mật khẩu và yêu cầu đăng nhập sử dụng chính sách thống nhất.
 
@@ -86,6 +86,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 **Hoàn thành khi:** tài khoản legacy hợp lệ chuyển đổi đúng; password sai không đổi state; mọi write path đã bật sử dụng format mới; account bị khóa và yêu cầu setup không được đi vòng để lấy code/token. Ghi rõ đường nào bị tắt thay vì giả định chúng an toàn.
 
 ## SAPI-01B — Token, refresh và thời hạn phiên
+
+**Trạng thái:** [CLOSED](../evidence/SAPI-01B/closeout.md); PR #5 đã merge, Main CI 84/84 PASS.
 
 **Mục tiêu:** refresh có trạng thái bền vững và hành vi xác định khi cạnh tranh hoặc mất response.
 
@@ -105,6 +107,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 
 ## SAPI-01C — Thu hồi và account-state enforcement
 
+**Trạng thái:** [CLOSED](../evidence/SAPI-01C/closeout.md); PR #6 đã merge, Main CI 110/110 PASS.
+
 **Mục tiêu:** request mới sau thao tác thu hồi/khóa tài khoản hoàn tất không tiếp tục dùng quyền cũ.
 
 **Phụ thuộc:** 01B.
@@ -122,6 +126,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 **Hoàn thành khi:** revoked user/session không refresh hoặc truy cập mới thành công; account-state store outage không cho phép truy cập; các kết quả lỗi hạ tầng được phân biệt với invalid credential; đổi quyền không dùng stale cache vượt policy đã công bố. Request đã in-flight được ghi semantics riêng.
 
 ## SAPI-02A — Biên HTTP, scheme và CSRF
+
+**Trạng thái:** `NOT_STARTED` — dependency SAPI-01C đã CLOSED.
 
 **Mục tiêu:** mọi client nhận cùng semantics xác thực, phân quyền và lỗi.
 

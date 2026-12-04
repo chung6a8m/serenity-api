@@ -97,3 +97,7 @@ d83bfe6b104a48da1bd509e28917889c111b3ab11a156df7b223f3e421f97f8b  regression-gre
 ## Phạm vi đã kiểm chứng
 
 Mã Serenity/OpenIddict upstream giữ nguyên. Scope này dùng chứng chỉ Development được lưu cho tài khoản chạy host và một schema auth trên SQL Server. Revision tài khoản, thao tác quản lý phiên và thu hồi theo thay đổi bảo mật tài khoản thuộc SAPI-01C. Quản lý khóa production và rollover thuộc SAPI-04A.
+
+## Tích hợp và closeout — 04/12/2026 (Asia/Bangkok)
+
+**CLOSED** trong phạm vi proof synthetic. [PR #5](https://github.com/chung6a8m/serenity-api/pull/5) đã merge; source tích hợp `0c9b5de054adc7ee3a34965f39f690c6f6e7b562`. [Main CI 47347481278](https://github.com/chung6a8m/serenity-api/actions/runs/47347481278) (job `145090865296`) checkout đúng SHA này, restore/build server và hai probe thành công, 0 warning/error, SQL/TestServer **84/84 PASS**, 0 fail, 0 skip. Runner Ubuntu 24.04, .NET SDK 10.0.404 và SQL Server 2022 Developer CU28 16.0.4325.4 theo workflow đã pin. [Artifact 15848960703](https://github.com/chung6a8m/serenity-api/actions/runs/47347481278/artifacts/15848960703) (`sapi-bootstrap`, SHA-256 theo metadata GitHub: `240851fad8032cfd6ce4e389868cedd99e13092909f6778a293767bd4cc558a8`, hết hạn `2026-12-18T13:51:35Z`). Reviewer đối chiếu raw job log và metadata, không tái giải nén archive hoặc chạy lại local proofs. Các bằng chứng local ở trên giữ nguyên provenance, không suy ra production/Protected CI. Xem [closeout SAPI-01](../SAPI-01/closeout.md) và các giới hạn đã ghi.

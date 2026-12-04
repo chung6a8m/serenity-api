@@ -2,7 +2,7 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
-**Trạng thái: SAPI-00 CLOSED — architecture proof hoàn tất.** Host .NET 10 tái sử dụng Serenity 10.12.0 với 0 patch core, đăng nhập Serene và OpenIddict Authorization Code + PKCE; hai client độc lập đã gọi Warehouse List/Retrieve qua bearer. [Main CI](https://github.com/chung6a8m/serenity-api/actions/runs/47323277653) của merge commit SAPI-00C đạt 42/42 PASS; browser proof giữ LOCAL_VERIFIED. Xem [milestone closeout](docs/evidence/SAPI-00/closeout.md) và [hướng dẫn bootstrap](docs/operations/bootstrap.md).
+**Trạng thái: SAPI-01 CLOSED — identity & token lifecycle.** SAPI-00 đã chứng minh kiến trúc; SAPI-01A–01C đã tích hợp membership, JWT/refresh rotation, account/session revocation và quyền hiện hành với 0 patch Serenity core trong phạm vi proof. [Main CI](https://github.com/chung6a8m/serenity-api/actions/runs/47357404185) tại `7f25cf28` đạt 110/110 PASS, 0 fail, 0 skip; browser/process proofs giữ LOCAL_VERIFIED. Xem [SAPI-00 closeout](docs/evidence/SAPI-00/closeout.md), [SAPI-01 closeout](docs/evidence/SAPI-01/closeout.md) và [hướng dẫn bootstrap](docs/operations/bootstrap.md). Tiếp theo: SAPI-02A; chưa phải production release.
 
 ## Quyết định nền
 
@@ -41,7 +41,7 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 
 **SAPI-00A** thiết lập host từ Serene source đã pin và toolchain tái lập. **SAPI-00B** chứng minh luồng đăng nhập → principal → quyền → Warehouse/List. [**SAPI-00C**](docs/evidence/SAPI-00C/closeout.md) chứng minh contract đọc Warehouse và luồng PKCE từ hai client độc lập.
 
-**[SAPI-01A — Membership và password policies](docs/evidence/SAPI-01A/closeout.md)**, **[SAPI-01B — Token, refresh và thời hạn phiên](docs/evidence/SAPI-01B/closeout.md)** và **[SAPI-01C — Thu hồi phiên và trạng thái tài khoản](docs/evidence/SAPI-01C/closeout.md)** đã được kiểm chứng local. Từng increment ứng dụng có PR riêng theo [AGENTS.md](AGENTS.md).
+**[SAPI-01A — Membership và password policies](docs/evidence/SAPI-01A/closeout.md)**, **[SAPI-01B — Token, refresh và thời hạn phiên](docs/evidence/SAPI-01B/closeout.md)** và **[SAPI-01C — Thu hồi phiên và trạng thái tài khoản](docs/evidence/SAPI-01C/closeout.md)** đã CLOSED sau khi PR #4–#6 merge và Main CI lần lượt đạt 60/60, 84/84, 110/110. Xem [hồ sơ milestone SAPI-01](docs/evidence/SAPI-01/closeout.md) để phân biệt CI và local proofs. Từng increment ứng dụng có PR riêng theo [AGENTS.md](AGENTS.md).
 
 ## Phạm vi repository
 

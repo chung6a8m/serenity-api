@@ -1,6 +1,6 @@
 ﻿# Roadmap triển khai
 
-Ngày baseline **04/12/2026**. [SAPI-00 đã đóng](../evidence/SAPI-00/closeout.md). [SAPI-01A đã kiểm chứng local](../evidence/SAPI-01A/closeout.md).
+Ngày baseline **04/12/2026**. [SAPI-00 đã đóng](../evidence/SAPI-00/closeout.md). [SAPI-01 đã đóng](../evidence/SAPI-01/closeout.md).
 
 Tài liệu này là mục lục và thứ tự thực hiện; [increment cards](increments.md) là nguồn chi tiết về phạm vi, đầu ra và điều kiện hoàn thành. Các yêu cầu kỹ thuật nằm trong [architecture](../architecture/overview.md), [authentication lifecycle](../security/authentication-lifecycle.md) và [API contract](../contracts/api-contract.md).
 
@@ -15,9 +15,9 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 | SAPI-00A | Host, nguồn và toolchain có thể tái lập | Bộ tài liệu nền | [CLOSED](../evidence/SAPI-00A/closeout.md) |
 | SAPI-00B | Chứng minh login → bearer → principal → permission → Warehouse/List | 00A | [CLOSED](../evidence/SAPI-00B/closeout.md) |
 | SAPI-00C | Chứng minh JSON contract và client không dùng corelib | 00B | [CLOSED](../evidence/SAPI-00C/closeout.md) |
-| SAPI-01A | Membership, password hashing và account policies thống nhất | 00C | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-01A/closeout.md) |
-| SAPI-01B | Refresh rotation, expiry và persistence có semantics rõ | 01A | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-01B/closeout.md) |
-| SAPI-01C | Thu hồi và account-state enforcement có bằng chứng | 01B | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-01C/closeout.md) |
+| SAPI-01A | Membership, password hashing và account policies thống nhất | 00C | [CLOSED](../evidence/SAPI-01A/closeout.md) |
+| SAPI-01B | Refresh rotation, expiry và persistence có semantics rõ | 01A | [CLOSED](../evidence/SAPI-01B/closeout.md) |
+| SAPI-01C | Thu hồi và account-state enforcement có bằng chứng | 01B | [CLOSED](../evidence/SAPI-01C/closeout.md) |
 | SAPI-02A | HTTP/authentication/CSRF boundary nhất quán | 01C | NOT_STARTED |
 | SAPI-02B | OpenAPI và SDK phản ánh contract thực tế | 02A | NOT_STARTED |
 | SAPI-02C | Lookup, giới hạn truy vấn và phạm vi endpoints phụ được kiểm soát | 02B | NOT_STARTED |
@@ -27,6 +27,8 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 | SAPI-04B | Kiểm chứng nâng cấp và bàn giao baseline | 04A | NOT_STARTED |
 
 SAPI-00 đóng với 11 acceptance IDs đã có PASS theo ma trận (giữ provenance gốc), Main CI của các PR #1–#3 lần lượt đạt 8/8, 22/22, 42/42. Browser proofs là LOCAL_VERIFIED; các ca lifecycle, SDK, Warehouse write và production còn theo roadmap. Xem [hồ sơ milestone](../evidence/SAPI-00/closeout.md).
+
+SAPI-01 đóng với 27 ID chức năng PASS theo ma trận, bốn dòng mutation thuộc riêng 01A–01C đã ghi PASS và nhánh cache quyền của ACC-MUTATION-004 có bằng chứng local (nhánh mutant username chưa kiểm chứng). PR #4–#6 đã merge; Main CI lần lượt đạt 60/60, 84/84, 110/110. Giữ nguyên provenance của browser/process/mutation proofs và các giới hạn chưa kiểm chứng. Xem [hồ sơ milestone SAPI-01](../evidence/SAPI-01/closeout.md).
 
 ## Trình tự và cách chia PR
 
@@ -52,7 +54,7 @@ Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào t�
 
 ## Công việc tiếp theo có thể giao ngay
 
-**SAPI-02A** tiếp nối sau khi SAPI-01C được tích hợp. Xem [increment card SAPI-02A](increments.md#sapi-02a--biên-http-scheme-và-csrf).
+**SAPI-02A — NOT_STARTED** là increment tiếp theo; SAPI-01C đã CLOSED. Xem [increment card SAPI-02A](increments.md#sapi-02a--biên-http-scheme-và-csrf).
 
 ## Ngoài baseline hiện tại
 
