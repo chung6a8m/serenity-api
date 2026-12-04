@@ -1,6 +1,9 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { X509Certificate } from 'node:crypto';
 import { once } from 'node:events';
+import { Agent, request as httpsRequest } from 'node:https';
 import { createInterface } from 'node:readline';
+import { getCACertificates } from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
@@ -64,9 +67,61 @@ async function signIn(page, user, password) {
   await page.getByRole('button', { name: 'Allow' }).click({ timeout: 10_000 });
 }
 
+async function restartAuthority() {
+  const reply = once(process, 'message', { signal: AbortSignal.timeout(10_000) });
+  process.send('restart authority');
+  if ((await reply)[0] !== 'authority restarted') throw new Error('Could not restart the authority.');
+}
+
+function forwardTokenRequest(proxy, original) {
+  const data = original.postDataBuffer();
+  return new Promise((resolve, reject) => {
+    const response = httpsRequest(original.url(), {
+      agent: proxy,
+      method: 'POST',
+      headers: {
+        accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded',
+        'content-length': data.length, origin: probeOrigin,
+      },
+      signal: AbortSignal.timeout(10_000),
+    }, async upstream => {
+      try {
+        const chunks = [];
+        for await (const chunk of upstream) chunks.push(chunk);
+        const headers = {};
+        for (const name of ['content-type', 'cache-control', 'pragma', 'access-control-allow-origin']) {
+          if (upstream.headers[name]) headers[name] = upstream.headers[name];
+        }
+        resolve({ status: upstream.statusCode, headers, body: Buffer.concat(chunks) });
+      } catch (error) {
+        reject(error);
+      }
+    });
+    response.once('error', reject);
+    response.end(data);
+  });
+}
+
+function createTokenProxy() {
+  const systemTrust = getCACertificates('system');
+  if (new URL(authority).hostname === 'localhost') {
+    // Windows may have several self-issued localhost certificates with the same subject.
+    // Select the development certificate identified by .NET from the trusted public certificates.
+    const check = spawnSync('dotnet', ['dev-certs', 'https', '--check', '--trust'], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000, windowsHide: true,
+    });
+    const thumbprint = check.stdout?.match(/\b[0-9a-f]{40}\b/i)?.[0].toUpperCase();
+    const certificate = check.status === 0 && thumbprint && systemTrust.find(pem =>
+      new X509Certificate(pem).fingerprint.replaceAll(':', '') === thumbprint);
+    if (certificate) return new Agent({ ca: certificate });
+  }
+  return new Agent({ ca: [...systemTrust, ...getCACertificates('default')] });
+}
+
 let browser;
 let web;
 let native;
+let proxy;
 let stage = 'start web probe';
 try {
   web = child(process.execPath, [fileURLToPath(new URL('./server.mjs', import.meta.url))]);
@@ -91,7 +146,8 @@ try {
     await context.close();
 
     stage = `.NET probe ${mode}`;
-    native = child('dotnet', [dotnetDll, mode], { SAPI_PROBE_BROWSER_STDIO: '1' });
+    native = child('dotnet', [dotnetDll, mode, ...(mode === 'reader' ? ['--refresh'] : [])],
+      { SAPI_PROBE_BROWSER_STDIO: '1' });
     const exited = once(native, 'exit');
     const launch = await waitForLine(native, line => line.startsWith('AUTHORIZE '));
     const authorize = new URL(launch.slice('AUTHORIZE '.length));
@@ -101,7 +157,8 @@ try {
 
     const nativeContext = await browser.newContext();
     const nativePage = await nativeContext.newPage();
-    const result = waitForLine(native, line => line === webResult);
+    const nativeResult = mode === 'reader' ? `Refresh succeeded. ${webResult}` : webResult;
+    const result = waitForLine(native, line => line === nativeResult);
     // Attach a rejection handler immediately while the browser flow runs.
     result.catch(() => {});
     if (mode === 'reader') {
@@ -116,7 +173,7 @@ try {
     await result;
     const [exitCode] = await exited;
     if (exitCode !== 0) throw new Error('The .NET probe exited unsuccessfully.');
-    console.log(`.NET probe ${mode}: ${webResult}`);
+    console.log(`.NET probe ${mode}: ${nativeResult}`);
     await nativeContext.close();
   }
 
@@ -145,11 +202,86 @@ try {
   if (tokenRequests !== 0) throw new Error('The web probe exchanged a code after a state mismatch.');
   console.log('Web probe rejects mismatched callback state before exchanging code');
   await context.close();
+
+  stage = 'web single-flight refresh and lost response';
+  const refreshContext = await browser.newContext();
+  const refreshPage = await refreshContext.newPage();
+  proxy = createTokenProxy();
+  let refreshRequests = 0;
+  let droppedResponse = false;
+  let restarted = false;
+  let businessRequests = 0;
+  refreshContext.on('request', request => {
+    if (new URL(request.url()).pathname.startsWith('/api/v1/Warehouse/') && request.method() === 'POST') {
+      businessRequests++;
+    }
+  });
+  await refreshContext.route(new URL('/connect/token', authority).href, async route => {
+    let operation = 'read token request';
+    try {
+      const browserRequest = route.request();
+      const grant = new URLSearchParams(browserRequest.postData() ?? '').get('grant_type');
+      if (grant === 'authorization_code' && process.connected && !restarted) {
+        // The browser receives the original token response after Kestrel restarts on the same origin.
+        operation = 'forward code exchange';
+        const exchange = await forwardTokenRequest(proxy, browserRequest);
+        if (exchange.status === 200) {
+          operation = 'restart Kestrel';
+          await restartAuthority();
+          restarted = true;
+        }
+        operation = 'deliver code exchange response';
+        await route.fulfill(exchange);
+        return;
+      }
+      if (grant !== 'refresh_token' || ++refreshRequests !== 2) {
+        await route.continue();
+        return;
+      }
+
+      // Let the real authority complete rotation, then withhold its response until the
+      // browser aborts the request using the client's own timeout.
+      operation = 'forward refresh';
+      const upstream = await forwardTokenRequest(proxy, browserRequest);
+      droppedResponse = upstream.status === 200;
+    } catch {
+      // Network diagnostics can contain request credentials or the token endpoint body.
+      await route.abort('failed').catch(() => {});
+      console.error(`Token proxy failed at ${operation}.`);
+    }
+  });
+  const readerResult = 'List 200, Retrieve 200, synthetic fixture and field selection match';
+  await refreshPage.goto(probeOrigin, { timeout: 10_000 });
+  await refreshPage.getByRole('button', { name: 'Check Warehouse reads' }).click({ timeout: 10_000 });
+  await signIn(refreshPage, accounts[0][1], accounts[0][2]);
+  await refreshPage.getByText(readerResult, { exact: true }).waitFor({ timeout: 10_000 });
+  if (process.connected && !restarted) throw new Error('The managed proof did not restart Kestrel.');
+  if (restarted) console.log('Web probe used its encrypted access token after restarting Kestrel on the same origin');
+  const rotate = refreshPage.getByRole('button', { name: 'Refresh session and check Warehouse' });
+  await rotate.click({ timeout: 10_000 });
+  await refreshPage.getByText(`Refresh succeeded. ${readerResult}`, { exact: true }).waitFor({ timeout: 10_000 });
+  if (refreshRequests !== 1) throw new Error('Concurrent reads did not share one refresh.');
+  if (restarted) console.log('Web probe rotated its pre-restart refresh token after restarting Kestrel');
+  const readsBeforeLoss = businessRequests;
+  await rotate.click({ timeout: 10_000 });
+  await refreshPage.getByText('Sign in again to continue.', { exact: true }).waitFor({ timeout: 15_000 });
+  if (!droppedResponse || refreshRequests !== 2 || businessRequests !== readsBeforeLoss || await rotate.isVisible()) {
+    throw new Error('Lost refresh response did not abandon the old session.');
+  }
+
+  stage = 'web interactive reauthentication after lost response';
+  await refreshPage.getByRole('button', { name: 'Sign in again', exact: true }).click({ timeout: 10_000 });
+  await signIn(refreshPage, accounts[0][1], accounts[0][2]);
+  await refreshPage.getByText(readerResult, { exact: true }).waitFor({ timeout: 10_000 });
+  if (refreshRequests !== 2) throw new Error('The client retried refresh after losing the response.');
+  console.log('Web probe shared one refresh across concurrent reads and signed in again after a dropped successful refresh response');
+  await refreshContext.close();
 } catch {
   console.error(`Proof failed at ${stage}.`);
   process.exitCode = 1;
 } finally {
   await browser?.close();
+  proxy?.destroy();
   await stop(native);
   await stop(web);
 }

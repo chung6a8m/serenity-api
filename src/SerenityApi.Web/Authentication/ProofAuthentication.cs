@@ -2,8 +2,10 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Net.Http.Headers;
 using OpenIddict.Abstractions;
+using OpenIddict.Server;
 using OpenIddict.Validation;
 using OpenIddict.Validation.AspNetCore;
 using SerenityApi.Warehouse;
@@ -34,6 +36,10 @@ internal static class ProofAuthentication
         });
         services.AddScoped<IApiPrincipalAdapter, ApiPrincipalAdapter>();
         services.AddScoped<AccountSignInGate>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<TokenFamilyLifecycle>();
+        services.AddScoped<TokenFamilyCleanup>();
+        services.AddHostedService<TokenFamilyCleanupWorker>();
         services.AddSingleton<LoginSourceThrottle>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, WarehouseAuthorizationResultHandler>();
         services.AddHttpContextAccessor();
@@ -58,22 +64,44 @@ internal static class ProofAuthentication
             .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType)));
 
         services.AddOpenIddict()
-            .AddCore(options => options.UseEntityFrameworkCore().UseDbContext<AuthDbContext>())
+            .AddCore(options =>
+            {
+                options.DisableEntityCaching();
+                options.UseEntityFrameworkCore().UseDbContext<AuthDbContext>();
+            })
             .AddServer(options =>
             {
                 options.SetAuthorizationEndpointUris("connect/authorize")
                     .SetTokenEndpointUris("connect/token")
                     .AllowAuthorizationCodeFlow()
+                    .AllowRefreshTokenFlow()
                     .RequireProofKeyForCodeExchange()
-                    .SetAccessTokenLifetime(TimeSpan.FromMinutes(5))
+                    .SetAccessTokenLifetime(TokenFamily.AccessLifetime)
+                    .SetRefreshTokenLifetime(TokenFamily.IdleLifetime)
                     .AddDevelopmentSigningCertificate()
                     .AddDevelopmentEncryptionCertificate();
                 options.Configure(server =>
                 {
                     server.CodeChallengeMethods.Remove(CodeChallengeMethods.Plain);
-                    server.PromptValues.Remove(PromptValues.Login);
                     server.PromptValues.Remove(PromptValues.SelectAccount);
+                    server.RefreshTokenReuseLeeway = null;
+                    server.TokenValidationParameters.ClockSkew = TimeSpan.Zero;
                 });
+                options.AddEventHandler<OpenIddictServerEvents.ValidateTokenContext>(handler => handler
+                    .UseScopedHandler<TokenFamilyLifecycle>()
+                    .SetOrder(OpenIddictServerHandlers.Protection.ValidateTokenEntry.Descriptor.Order - 500));
+                options.AddEventHandler<OpenIddictServerEvents.ProcessSignInContext>(handler => handler
+                    .UseScopedHandler<TokenFamilyLifecycle>()
+                    .SetOrder(OpenIddictServerHandlers.RedeemTokenEntry.Descriptor.Order - 500));
+                options.AddEventHandler<OpenIddictServerEvents.ProcessSignInContext>(handler => handler
+                    .UseScopedHandler<CapFamilyTokenExpirations>()
+                    .SetOrder(OpenIddictServerHandlers.GenerateAccessToken.Descriptor.Order - 500));
+                options.AddEventHandler<OpenIddictServerEvents.ProcessSignInContext>(handler => handler
+                    .UseScopedHandler<CommitFamilyIssuance>()
+                    .SetOrder(OpenIddictServerHandlers.AttachSignInParameters.Descriptor.Order - 500));
+                options.AddEventHandler<OpenIddictServerEvents.ProcessErrorContext>(handler => handler
+                    .UseScopedHandler<TokenFamilyLifecycle>()
+                    .SetOrder(int.MinValue + 50_000));
                 options.UseAspNetCore()
                     .EnableAuthorizationEndpointPassthrough()
                     .EnableTokenEndpointPassthrough();
@@ -82,6 +110,9 @@ internal static class ProofAuthentication
             {
                 options.UseLocalServer();
                 options.AddAudiences(WarehouseAudience);
+                options.EnableTokenEntryValidation();
+                options.EnableAuthorizationEntryValidation();
+                options.Configure(validation => validation.TokenValidationParameters.ClockSkew = TimeSpan.Zero);
                 options.UseAspNetCore()
                     .DisableAccessTokenExtractionFromBodyForm()
                     .DisableAccessTokenExtractionFromQueryString();

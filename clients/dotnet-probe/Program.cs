@@ -13,12 +13,13 @@ const string callbackOrigin = "http://127.0.0.1:4174";
 const string redirectUri = callbackOrigin + "/callback";
 const string warehouseId = "00000000-0000-4000-8000-000000000001";
 
-if (args.Length != 1 || args[0] is not ("reader" or "denied") ||
+if (args.Length is < 1 or > 2 || args[0] is not ("reader" or "denied") ||
+    (args.Length == 2 && args[1] != "--refresh") ||
     !Uri.TryCreate(Environment.GetEnvironmentVariable("SAPI_PROBE_AUTHORITY"), UriKind.Absolute, out var authority) ||
     authority.Scheme != Uri.UriSchemeHttps || authority.AbsolutePath != "/" || !string.IsNullOrEmpty(authority.UserInfo) ||
     !string.IsNullOrEmpty(authority.Query) || !string.IsNullOrEmpty(authority.Fragment))
 {
-    Console.Error.WriteLine("Use reader or denied mode and set SAPI_PROBE_AUTHORITY to an HTTPS origin.");
+    Console.Error.WriteLine("Use reader or denied mode, optionally with --refresh, and set SAPI_PROBE_AUTHORITY to an HTTPS origin.");
     return 2;
 }
 
@@ -41,26 +42,31 @@ try
         Timeout = TimeSpan.FromSeconds(10)
     };
     stage = "token exchange";
-    var token = await http.RequestAuthorizationCodeTokenAsync(new AuthorizationCodeTokenRequest
+    var tokenEndpoint = new Uri(authority, "/connect/token").AbsoluteUri;
+    var session = new TokenSession(http, clientId, tokenEndpoint,
+        await http.RequestAuthorizationCodeTokenAsync(new AuthorizationCodeTokenRequest
     {
-        Address = new Uri(authority, "/connect/token").AbsoluteUri,
+        Address = tokenEndpoint,
         ClientId = clientId,
         ClientCredentialStyle = ClientCredentialStyle.PostBody,
         Code = code,
         CodeVerifier = verifier,
         RedirectUri = redirectUri
-    });
-    Require(!token.IsError && string.Equals(token.TokenType, "Bearer", StringComparison.OrdinalIgnoreCase) &&
-        !string.IsNullOrEmpty(token.AccessToken));
+    }));
 
     var isReader = args[0] == "reader";
+    var forceRefresh = args.Length == 2;
+    stage = forceRefresh ? "refresh" : "resolve access";
+    var access = await Task.WhenAll(session.AccessAsync(forceRefresh), session.AccessAsync(forceRefresh));
+    Require(string.Equals(access[0], access[1], StringComparison.Ordinal));
+    var prefix = forceRefresh ? "Refresh succeeded. " : "";
     var expectedStatus = isReader ? HttpStatusCode.OK : HttpStatusCode.Forbidden;
     stage = "List contract";
     using var list = await PostWarehouse(http, "List",
-        new { Skip = 0, Take = 1, ExcludeTotalCount = false }, token.AccessToken!, expectedStatus);
+        new { Skip = 0, Take = 1, ExcludeTotalCount = false }, access[0], expectedStatus);
     stage = "Retrieve contract";
     using var detail = await PostWarehouse(http, "Retrieve", new { EntityId = warehouseId },
-        token.AccessToken!, expectedStatus);
+        access[1], expectedStatus);
     if (isReader)
     {
         stage = "read contract";
@@ -73,18 +79,23 @@ try
         Require(IsFixture(entity) && entity.GetProperty("Note").GetString() == "Synthetic note");
         stage = "field selection contract";
         using var selected = await PostWarehouse(http, "Retrieve",
-            new { EntityId = warehouseId, ExcludeColumns = new[] { "Note" } }, token.AccessToken!, expectedStatus);
+            new { EntityId = warehouseId, ExcludeColumns = new[] { "Note" } }, await session.AccessAsync(), expectedStatus);
         entity = selected.RootElement.GetProperty("Entity");
         Require(IsFixture(entity) && !entity.TryGetProperty("Note", out _));
-        Console.WriteLine("List 200, Retrieve 200, synthetic fixture and field selection match");
+        Console.WriteLine(prefix + "List 200, Retrieve 200, synthetic fixture and field selection match");
     }
     else
     {
         stage = "denial contract";
         Require(IsDenied(list.RootElement, "Entities") && IsDenied(detail.RootElement, "Entity"));
-        Console.WriteLine("List 403, Retrieve 403, AccessDenied");
+        Console.WriteLine(prefix + "List 403, Retrieve 403, AccessDenied");
     }
     return 0;
+}
+catch (ReauthenticationRequiredException)
+{
+    Console.Error.WriteLine("Sign in again to continue. Run the probe to start a new authorization.");
+    return 3;
 }
 catch
 {
@@ -139,8 +150,8 @@ async Task<string> GetCode(string state, string challenge, CancellationToken can
 
     stage = "browser authorization and callback";
     var authorize = new RequestUrl(new Uri(authority, "/connect/authorize").AbsoluteUri).CreateAuthorizeUrl(
-        clientId: clientId, responseType: "code", scope: "warehouse.read", redirectUri: redirectUri,
-        state: state, codeChallenge: challenge, codeChallengeMethod: "S256");
+        clientId: clientId, responseType: "code", scope: "warehouse.read offline_access", redirectUri: redirectUri,
+        state: state, codeChallenge: challenge, codeChallengeMethod: "S256", prompt: "login");
     if (Environment.GetEnvironmentVariable("SAPI_PROBE_BROWSER_STDIO") == "1" && Console.IsOutputRedirected)
     {
         // The E2E driver consumes this launch URI on a private pipe and never writes it to evidence.

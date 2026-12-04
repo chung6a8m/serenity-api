@@ -430,7 +430,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
         List<string> authTables = [];
         while (await tables.ReadAsync(Cancellation))
             authTables.Add(tables.GetString(0));
-        Assert.Equal(new[] { "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictScopes", "OpenIddictTokens", "__EFMigrationsHistory" },
+        Assert.Equal(new[] { "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictScopes", "OpenIddictTokens", "TokenFamilies", "__EFMigrationsHistory" },
             authTables);
 
         using var restartedClient = fixture.CreateClient();
@@ -447,7 +447,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
         return await ReadAccessToken(exchange);
     }
 
-    private static async Task<string> GrantCode(HttpClient client, FixtureUser user, AuthorizationRequest request)
+    internal static async Task<string> GrantCode(HttpClient client, FixtureUser user, AuthorizationRequest request)
     {
         var loginUrl = await GetLoginUrl(client, request);
         using var loginPage = await client.GetAsync(loginUrl, Cancellation);
@@ -508,7 +508,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
         return PostForm(client, AuthorizePath, fields, AntiforgeryField, csrf);
     }
 
-    private static Task<HttpResponseMessage> ExchangeCode(HttpClient client, string code, string? verifier,
+    internal static Task<HttpResponseMessage> ExchangeCode(HttpClient client, string code, string? verifier,
         string clientId = ClientId, string redirectUri = RedirectUri) =>
         PostForm(client, TokenPath, new Dictionary<string, string>
         {
@@ -559,7 +559,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
         return token!;
     }
 
-    private static async Task<HttpResponseMessage> List(HttpClient client, string? token = null)
+    internal static async Task<HttpResponseMessage> List(HttpClient client, string? token = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, WarehouseList) { Content = JsonContent.Create(new { }) };
         if (token is not null)
@@ -592,7 +592,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
         Assert.False(denial.RootElement.TryGetProperty("Entities", out _));
     }
 
-    private static async Task<JsonDocument> ReadJson(HttpResponseMessage response)
+    internal static async Task<JsonDocument> ReadJson(HttpResponseMessage response)
     {
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync(Cancellation));
@@ -677,10 +677,10 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
 
     private sealed record StoreState(int ProofClients, int AuthorizationsForUser, int ValidAccessTokensForUser);
 
-    private sealed record AuthorizationRequest(string Path, string Verifier, string State, string? RedirectUri)
+    internal sealed record AuthorizationRequest(string Path, string Verifier, string State, string? RedirectUri)
     {
         public static AuthorizationRequest Create(string? method = "S256", string clientId = ClientId,
-            string? redirectUri = AuthenticationProofTests.RedirectUri)
+            string? redirectUri = AuthenticationProofTests.RedirectUri, string scope = "warehouse.read")
         {
             var verifier = RandomProof();
             var state = RandomProof();
@@ -689,7 +689,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
                 ["response_type"] = "code",
                 ["client_id"] = clientId,
                 ["redirect_uri"] = redirectUri,
-                ["scope"] = "warehouse.read",
+                ["scope"] = scope,
                 ["state"] = state
             };
             if (method is not null)

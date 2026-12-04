@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Cors;
+using Microsoft.AspNetCore.Http.Extensions;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using System.Security.Claims;
@@ -26,6 +27,19 @@ public sealed class AuthorizationController(
     {
         var request = HttpContext.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException("The authorization request was not validated by OpenIddict.");
+        if (request.HasPromptValue(PromptValues.Login))
+        {
+            if (!HttpMethods.IsGet(Request.Method))
+                return ProtocolError(Errors.LoginRequired);
+
+            var query = new QueryBuilder();
+            foreach (var parameter in Request.Query.Where(parameter => parameter.Key != Parameters.Prompt))
+                foreach (var value in parameter.Value)
+                    query.Add(parameter.Key, value ?? "");
+            var returnUrl = Request.PathBase.Add(Request.Path).ToUriComponent() + query.ToQueryString();
+            return Challenge(new AuthenticationProperties { RedirectUri = returnUrl }, CookieScheme);
+        }
+
         var cookie = await HttpContext.AuthenticateAsync(CookieScheme);
         var currentUser = await signInGate.ResolveCookieAsync(cookie.Principal, cancellationToken);
         if (currentUser is null)
@@ -82,7 +96,7 @@ public sealed class AuthorizationController(
     {
         var request = HttpContext.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException("The token request was not validated by OpenIddict.");
-        if (!request.IsAuthorizationCodeGrantType())
+        if (!request.IsAuthorizationCodeGrantType() && !request.IsRefreshTokenGrantType())
             return ProtocolError(Errors.UnsupportedGrantType);
 
         var code = await HttpContext.AuthenticateAsync(ServerScheme);
