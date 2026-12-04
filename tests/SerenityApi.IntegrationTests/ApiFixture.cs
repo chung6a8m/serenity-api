@@ -54,7 +54,13 @@ public class ApiFixture : IAsyncLifetime
         BaseAddress = EnableAuthentication ? new Uri("https://localhost") : new Uri("http://localhost")
     });
 
-    internal WebApplicationFactory<Program> CreateHost() => new BootstrapHost(ConnectionString, EnableAuthentication);
+    protected virtual void ConfigureHostServices(IServiceCollection services) { }
+
+    protected virtual Task ApplyAuthenticationMigrationsAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        AuthenticationMigration.ApplyAsync(services, cancellationToken);
+
+    internal WebApplicationFactory<Program> CreateHost() =>
+        new BootstrapHost(ConnectionString, EnableAuthentication, ConfigureHostServices);
 
     internal async Task RestartAsync(CancellationToken cancellationToken)
     {
@@ -67,10 +73,11 @@ public class ApiFixture : IAsyncLifetime
         Host = CreateHost();
         BootstrapMigrations.Apply(Host.Services);
         if (EnableAuthentication)
-            await AuthenticationMigration.ApplyAsync(Host.Services, cancellationToken);
+            await ApplyAuthenticationMigrationsAsync(Host.Services, cancellationToken);
     }
 
-    private sealed class BootstrapHost(string connectionString, bool enableAuthentication) : WebApplicationFactory<Program>
+    private sealed class BootstrapHost(string connectionString, bool enableAuthentication,
+        Action<IServiceCollection> configureHostServices) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -90,6 +97,8 @@ public class ApiFixture : IAsyncLifetime
                 builder.ConfigureServices(services => services.Configure<MvcOptions>(options =>
                     options.Filters.Add(new WarehouseCallerFilter())));
             }
+
+            builder.ConfigureServices(configureHostServices);
         }
     }
 
@@ -131,7 +140,7 @@ public class ApiFixture : IAsyncLifetime
     }
 }
 
-public sealed class AuthenticationFixture : ApiFixture
+public class AuthenticationFixture : ApiFixture
 {
     protected override bool EnableAuthentication => true;
 

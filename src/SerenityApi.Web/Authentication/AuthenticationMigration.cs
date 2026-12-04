@@ -33,10 +33,21 @@ public static class AuthenticationMigration
 
         foreach (var client in clients)
         {
-            if (await applications.FindByClientIdAsync(client.ClientId, cancellationToken) is not null)
+            var supportsRefresh = client.ClientId is ProofAuthentication.WebProbeClientId or ProofAuthentication.DotNetProbeClientId;
+            var existing = await applications.FindByClientIdAsync(client.ClientId, cancellationToken);
+            if (existing is not null)
+            {
+                if (supportsRefresh && !await applications.HasPermissionAsync(existing, Permissions.GrantTypes.RefreshToken, cancellationToken))
+                {
+                    var update = new OpenIddictApplicationDescriptor();
+                    await applications.PopulateAsync(update, existing, cancellationToken);
+                    update.Permissions.Add(Permissions.GrantTypes.RefreshToken);
+                    await applications.UpdateAsync(existing, update, cancellationToken);
+                }
                 continue;
+            }
 
-            await applications.CreateAsync(new OpenIddictApplicationDescriptor
+            var descriptor = new OpenIddictApplicationDescriptor
             {
                 ApplicationType = client.ApplicationType,
                 ClientId = client.ClientId,
@@ -52,7 +63,10 @@ public static class AuthenticationMigration
                     Permissions.Prefixes.Scope + ProofAuthentication.WarehouseScope
                 },
                 Requirements = { Requirements.Features.ProofKeyForCodeExchange }
-            }, cancellationToken);
+            };
+            if (supportsRefresh)
+                descriptor.Permissions.Add(Permissions.GrantTypes.RefreshToken);
+            await applications.CreateAsync(descriptor, cancellationToken);
         }
     }
 }

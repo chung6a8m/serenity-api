@@ -51,6 +51,20 @@ async function authorityOf(host) {
   return listening;
 }
 
+function startHost(port = 0) {
+  return spawn('dotnet', [hostDll, '--urls', 'https://127.0.0.1:' + port], {
+    env: hostEnvironment, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
+  });
+}
+
+async function stopHost(host) {
+  if (host?.pid && host.exitCode === null && host.signalCode === null) {
+    const exited = once(host, 'exit');
+    host.kill();
+    await exited;
+  }
+}
+
 let stage = 'create synthetic database';
 let databaseCreated = false;
 let host;
@@ -76,16 +90,14 @@ try {
   ].join('\n'))) throw new Error();
 
   stage = 'start Kestrel HTTPS';
-  host = spawn('dotnet', [hostDll, '--urls', 'https://127.0.0.1:0'], {
-    env: hostEnvironment, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
-  });
+  host = startHost();
   const authority = await authorityOf(host);
 
   stage = 'run web and .NET probes';
   const driver = spawn(process.execPath, [resolve('clients/web-probe/prove.mjs')], {
     cwd: resolve('clients/web-probe'),
     windowsHide: true,
-    stdio: 'inherit',
+    stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
     env: {
       ...process.env,
       SAPI_PROBE_AUTHORITY: authority,
@@ -95,17 +107,56 @@ try {
       SAPI_PROBE_DENIED_PASSWORD: denied.password,
     },
   });
+  let restart;
+  async function restartAuthority() {
+    try {
+      await stopHost(host);
+      host = startHost(new URL(authority).port);
+      if (await authorityOf(host) !== authority) throw new Error();
+      if (driver.connected) driver.send('authority restarted');
+    } catch {
+      if (driver.connected) driver.send('authority restart failed');
+    }
+  }
+  driver.once('message', message => {
+    if (message === 'restart authority') restart = restartAuthority();
+  });
   const [exitCode] = await once(driver, 'exit');
+  await restart;
   if (exitCode !== 0) throw new Error();
+
+  stage = 'verify committed refresh after lost response';
+  if (!sql(database, `
+    DECLARE @refreshType nvarchar(150) = 'urn:ietf:params:oauth:token-type:refresh_token';
+    IF NOT EXISTS (
+      SELECT 1 FROM auth.TokenFamilies AS family
+      JOIN dbo.Users AS account ON family.Subject = CONVERT(nvarchar(16), account.UserId)
+      WHERE account.Username = 'sapi-client-reader' AND family.ClientId = 'sapi-web-probe'
+        AND family.RefreshGeneration = 2 AND family.RevokedAt IS NULL
+        AND 2 = (SELECT COUNT(*) FROM auth.OpenIddictTokens AS token
+          WHERE token.AuthorizationId = family.AuthorizationId AND token.Type = @refreshType
+            AND token.Status = 'redeemed' AND token.RedemptionDate IS NOT NULL)
+        AND 1 = (SELECT COUNT(*) FROM auth.OpenIddictTokens AS token
+          WHERE token.AuthorizationId = family.AuthorizationId AND token.Type = @refreshType
+            AND token.Status = 'valid')
+    ) THROW 50001, 'Expected two redeemed refresh entries and a valid successor in the original family.', 1;
+    IF NOT EXISTS (
+      SELECT 1 FROM auth.TokenFamilies AS family
+      JOIN dbo.Users AS account ON family.Subject = CONVERT(nvarchar(16), account.UserId)
+      WHERE account.Username = 'sapi-client-reader' AND family.ClientId = 'sapi-dotnet-probe'
+        AND family.RefreshGeneration = 1 AND family.RevokedAt IS NULL
+        AND 1 = (SELECT COUNT(*) FROM auth.OpenIddictTokens AS token
+          WHERE token.AuthorizationId = family.AuthorizationId AND token.Type = @refreshType
+            AND token.Status = 'redeemed' AND token.RedemptionDate IS NOT NULL)
+    ) THROW 50002, 'Expected one redeemed refresh entry for the .NET reader.', 1;
+  `)) throw new Error();
+  console.log('SQL confirmed the lost response followed a committed rotation and the original family stayed unrevoked');
+  console.log('SQL confirmed the .NET reader committed exactly one refresh across its concurrent callers');
 } catch {
-  console.error('SAPI-00C client proof failed at: ' + stage);
+  console.error('Client proof failed at: ' + stage);
   process.exitCode = 1;
 } finally {
-  if (host?.pid && host.exitCode === null && host.signalCode === null) {
-    const exited = once(host, 'exit');
-    host.kill();
-    await exited;
-  }
+  await stopHost(host);
   if (databaseCreated && !sql('master', 'ALTER DATABASE [' + database +
       '] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [' + database + '];')) {
     console.error('Could not drop the synthetic database ' + database);
