@@ -1,4 +1,4 @@
-﻿# Web probe Warehouse và refresh
+# Web probe Warehouse và refresh
 
 Probe chạy TypeScript trong Chrome và gọi Warehouse, `/me` và session list qua [SDK sinh từ OpenAPI](../typescript-sdk/src/generated.ts). Nó dùng `oauth4webapi` 3.8.9 cho PKCE, kiểm tra callback state và đổi authorization code. Source và dependency graph của probe độc lập với assembly server và Serenity corelib.
 

@@ -74,6 +74,19 @@ Script tạo database `SapiClients_<guid>`, chạy migration, tạo một Wareho
 
 Khi bật cấu hình Development ở trên, host cung cấp thêm `POST /api/v1/Warehouse/Retrieve` và `GET /openapi/warehouse-proof.json`. Migration đăng ký thêm hai public client với callback lần lượt `http://127.0.0.1:4173/callback` và `http://127.0.0.1:4174/callback`. CORS chỉ cho phép origin `http://127.0.0.1:4173` gọi token và Warehouse với các header cần thiết, không bật cookie credentials xuyên origin.
 
+## Xuất và kiểm tra contract SAPI-02B
+
+Sau khi build host, xuất snapshot OpenAPI từ root repository. Lệnh export khởi tạo routing và metadata theo profile Development proof, rồi thoát trước khi lắng nghe HTTP.
+
+```powershell
+dotnet src/SerenityApi.Web/bin/Debug/net10.0/SerenityApi.Web.dll --export-openapi artifacts/api-v1.openapi.json --environment Development --Authentication:EnableProofClient=true
+node scripts/api-contract.mjs compare docs/contracts/api-v1.openapi.json artifacts/api-v1.openapi.json
+node scripts/api-contract.mjs check
+node scripts/sdk-fixture.mjs check
+```
+
+Tạo thư mục `artifacts` trước khi xuất. Đường HTTP `GET /openapi/api-v1.json` khi chạy cùng profile trả cùng artifact. Lệnh so sánh báo thay đổi cấu trúc. Kiểm tra CI so thêm toàn bộ byte giữa snapshot và bản xuất. Xem [quy trình tái sinh SDK](../contracts/client-integration.md#9-sdk-version-và-quy-trình-phát-hành).
+
 ## Nâng cấp proof lên SAPI-01B
 
 Chạy `--migrate` trước khi khởi động phiên bản mới. Migration EF tạo `auth.TokenFamilies` và bổ sung liên kết với lần đăng nhập trình duyệt. Cookie cũ thiếu ID hoặc mốc tuyệt đối của lần đăng nhập sẽ yêu cầu đăng nhập lại ở endpoint authorize. Bước đăng ký client bổ sung quyền refresh cho `sapi-web-probe` và `sapi-dotnet-probe` đã tồn tại, giữ nguyên callback. `sapi-proof` tiếp tục dùng code grant. Access token cấp trước nâng cấp cần một lần đăng nhập mới để có family. Các client yêu cầu `offline_access` cùng scope nghiệp vụ để nhận refresh token.

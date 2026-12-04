@@ -132,7 +132,7 @@ Nếu sau này chọn BFF, cookie/CSRF và origin policy của BFF là một h�
 
 ## 9. SDK, version và quy trình phát hành
 
-OpenAPI v1 được xuất từ endpoint metadata của host và các schema chuyên biệt hóa trong mã ứng dụng. Hai SDK dùng cùng artifact và ghi phiên bản cùng SHA-256 trong file sinh. Generator thuộc repository và được pin theo source commit. Từ root của repository, dùng .NET SDK và Node.js đã pin để tái tạo:
+OpenAPI v1 được xuất từ endpoint metadata của host và các schema chuyên biệt hóa trong mã ứng dụng. Hai SDK dùng cùng artifact và ghi phiên bản cùng SHA-256 trong file sinh. Generator thuộc repository và được pin theo source commit. Các lệnh tái tạo chạy từ root của repository với .NET SDK và Node.js đã pin.
 
 ```powershell
 dotnet build src/SerenityApi.Web/SerenityApi.Web.csproj
@@ -144,8 +144,6 @@ node scripts/api-contract.mjs check
 Endpoint Development `GET /openapi/api-v1.json` trả cùng artifact. Các probe gọi List/Retrieve, `/me` và session list bằng SDK. Xem [lệnh chạy hai probe](../operations/bootstrap.md#chạy-proof-sapi-00c). Project SDK .NET chỉ dùng .NET 10. SDK TypeScript dùng Fetch và các API JSON hiện đại để giữ nguyên token số của những field chính xác được khai báo. JSON số Int64 dùng `bigint` ở nhánh number và giữ chuỗi ở nhánh string. Decimal dùng text bên trong `DecimalNumber` với serializer ghi lại JSON number. Giá trị lịch và timestamp là chuỗi ở TypeScript. Probe .NET cấu hình `HttpClient` tắt cookie và tự theo redirect.
 
 Client cung cấp access token hoặc một `RefreshSession` cho transport. Mỗi `RefreshSession` phối hợp một family và xóa trạng thái khi kết quả refresh không xác định. Transport gửi mỗi operation một lần. `ApiError` giữ status, lỗi dịch vụ, Bearer challenge và Retry-After để ứng dụng quyết định cách hiển thị hoặc đăng nhập lại.
-
-Trình tự phát hành:
 
 1. Sinh schema từ cấu hình backend thực tế, bổ sung schema/operation adapter trong mã ứng dụng khi convention hoặc converter cần hỗ trợ.
 2. Chạy contract tests trên HTTP thật để kiểm tra status/header/body, Row presence và giá trị biên.

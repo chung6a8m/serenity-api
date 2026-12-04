@@ -1,6 +1,6 @@
 ﻿# Increment cards
 
-Trạng thái hiện tại: **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**, **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)** và **[SAPI-02A VERIFIED](../evidence/SAPI-02A/closeout.md)**. Các increment từ SAPI-02B giữ `NOT_STARTED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
+Trạng thái hiện tại gồm **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**, **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)**, **[SAPI-02A VERIFIED](../evidence/SAPI-02A/closeout.md)** và **[SAPI-02B VERIFIED](../evidence/SAPI-02B/closeout.md)**. Các increment từ SAPI-02C giữ `NOT_STARTED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
 
 Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi chung: source/fixtures synthetic, một host, không deployment production. Người triển khai đọc [owner decisions](../decisions/owner-decisions.md) và tài liệu kỹ thuật liên quan; không suy diễn card thành một framework mới.
 
