@@ -1,12 +1,10 @@
 ﻿using System.Buffers.Text;
 using System.Diagnostics;
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using Duende.IdentityModel.Client;
+using SerenityApi.Sdk;
 
 const string clientId = "sapi-dotnet-probe";
 const string callbackOrigin = "http://127.0.0.1:4174";
@@ -43,8 +41,7 @@ try
     };
     stage = "token exchange";
     var tokenEndpoint = new Uri(authority, "/connect/token").AbsoluteUri;
-    var session = new TokenSession(http, clientId, tokenEndpoint,
-        await http.RequestAuthorizationCodeTokenAsync(new AuthorizationCodeTokenRequest
+    var exchange = await http.RequestAuthorizationCodeTokenAsync(new AuthorizationCodeTokenRequest
     {
         Address = tokenEndpoint,
         ClientId = clientId,
@@ -52,42 +49,55 @@ try
         Code = code,
         CodeVerifier = verifier,
         RedirectUri = redirectUri
-    }));
+    });
+    var session = new RefreshSession(ReadTokenSet(exchange), async previousRefresh =>
+        ReadTokenSet(await http.RequestRefreshTokenAsync(new RefreshTokenRequest
+        {
+            Address = tokenEndpoint,
+            ClientId = clientId,
+            ClientCredentialStyle = ClientCredentialStyle.PostBody,
+            RefreshToken = previousRefresh
+        })));
+    using var transport = new ApiTransport(authority, session.GetAccessTokenAsync, TimeSpan.FromSeconds(10));
+    var api = new ApiClient(transport);
 
     var isReader = args[0] == "reader";
     var forceRefresh = args.Length == 2;
-    stage = forceRefresh ? "refresh" : "resolve access";
-    var access = await Task.WhenAll(session.AccessAsync(forceRefresh), session.AccessAsync(forceRefresh));
-    Require(string.Equals(access[0], access[1], StringComparison.Ordinal));
+    if (forceRefresh)
+    {
+        stage = "refresh";
+        var first = session.RefreshAccessTokenAsync();
+        var second = session.RefreshAccessTokenAsync();
+        Require(string.Equals(await first, await second, StringComparison.Ordinal));
+    }
+
     var prefix = forceRefresh ? "Refresh succeeded. " : "";
-    var expectedStatus = isReader ? HttpStatusCode.OK : HttpStatusCode.Forbidden;
-    stage = "List contract";
-    using var list = await PostWarehouse(http, "List",
-        new { Skip = 0, Take = 1, ExcludeTotalCount = false }, access[0], expectedStatus);
-    stage = "Retrieve contract";
-    using var detail = await PostWarehouse(http, "Retrieve", new { EntityId = warehouseId },
-        access[1], expectedStatus);
+    var listBody = new ListInput { Skip = 0, Take = 1, ExcludeTotalCount = false };
+    var detailBody = new RetrieveInput { EntityId = Guid.ParseExact(warehouseId, "D") };
+    stage = "profile and sessions contract";
+    var profile = await api.GetMeAsync();
+    Require(profile.Subject.Length != 0 && profile.Permissions.Contains("Warehouse:Read") == isReader);
+    var sessions = await api.ListSessionsAsync();
+    Require(sessions.Entities.Count(entry => entry.IsCurrent) == 1);
     if (isReader)
     {
-        stage = "read contract";
-        var listed = list.RootElement;
-        var entities = listed.GetProperty("Entities");
-        Require(listed.GetProperty("Skip").GetInt32() == 0 && listed.GetProperty("Take").GetInt32() == 1 &&
-            listed.GetProperty("TotalCount").GetInt32() == 1 && entities.GetArrayLength() == 1 &&
-            IsFixture(entities[0]));
-        var entity = detail.RootElement.GetProperty("Entity");
-        Require(IsFixture(entity) && entity.GetProperty("Note").GetString() == "Synthetic note");
+        stage = "List contract";
+        var list = await api.WarehouseListAsync(listBody);
+        Require(list.Skip == 0 && list.Take == 1 && list.TotalCount == 1 &&
+            list.Entities is [var warehouse] && IsFixture(warehouse));
+        stage = "Retrieve contract";
+        var detail = await api.WarehouseRetrieveAsync(detailBody);
+        Require(IsFixture(detail.Entity) && detail.Entity.Note == "Synthetic note");
         stage = "field selection contract";
-        using var selected = await PostWarehouse(http, "Retrieve",
-            new { EntityId = warehouseId, ExcludeColumns = new[] { "Note" } }, await session.AccessAsync(), expectedStatus);
-        entity = selected.RootElement.GetProperty("Entity");
-        Require(IsFixture(entity) && !entity.TryGetProperty("Note", out _));
+        var selected = await api.WarehouseRetrieveAsync(detailBody with { ExcludeColumns = new[] { "Note" } });
+        Require(IsFixture(selected.Entity) && selected.Entity.Note is null);
         Console.WriteLine(prefix + "List 200, Retrieve 200, synthetic fixture and field selection match");
     }
     else
     {
         stage = "denial contract";
-        Require(IsDenied(list.RootElement, "Entities") && IsDenied(detail.RootElement, "Entity"));
+        await ExpectDenied(() => api.WarehouseListAsync(listBody));
+        await ExpectDenied(() => api.WarehouseRetrieveAsync(detailBody));
         Console.WriteLine(prefix + "List 403, Retrieve 403, AccessDenied");
     }
     return 0;
@@ -165,29 +175,31 @@ async Task<string> GetCode(string state, string challenge, CancellationToken can
     return await received.Task.WaitAsync(cancellationToken);
 }
 
-static async Task<JsonDocument> PostWarehouse(HttpClient http, string action, object body, string token,
-    HttpStatusCode expectedStatus)
+static TokenSet ReadTokenSet(TokenResponse response)
 {
-    using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/Warehouse/{action}");
-    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-    request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-    request.Content = JsonContent.Create(body, options: JsonSerializerOptions.Default);
-    using var response = await http.SendAsync(request);
-    Require(response.StatusCode == expectedStatus &&
-        response.Content.Headers.ContentType?.MediaType == "application/json");
-    return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+    if (response.IsError || !string.Equals(response.TokenType, "Bearer", StringComparison.OrdinalIgnoreCase) ||
+        string.IsNullOrEmpty(response.AccessToken) || string.IsNullOrEmpty(response.RefreshToken) ||
+        response.ExpiresIn <= 0)
+        throw new ReauthenticationRequiredException();
+    return new TokenSet(response.AccessToken, response.RefreshToken, TimeSpan.FromSeconds(response.ExpiresIn));
 }
 
-static bool IsFixture(JsonElement row) =>
-    row.GetProperty("WarehouseId").GetString() == warehouseId &&
-    row.GetProperty("Code").GetString() == "SAPI-DEMO" &&
-    row.GetProperty("Name").GetString() == "Synthetic Warehouse";
+static bool IsFixture(WarehouseRow row) =>
+    row?.WarehouseId == Guid.ParseExact(warehouseId, "D") &&
+    row.Code == "SAPI-DEMO" && row.Name == "Synthetic Warehouse";
 
-static bool IsDenied(JsonElement body, string dataProperty)
+static async Task ExpectDenied(Func<Task> action)
 {
-    var error = body.GetProperty("Error");
-    return error.GetProperty("Code").GetString() == "AccessDenied" &&
-        error.GetProperty("Message").ValueKind == JsonValueKind.String && !body.TryGetProperty(dataProperty, out _);
+    try
+    {
+        await action();
+    }
+    catch (ApiError error) when (error.Status == HttpStatusCode.Forbidden &&
+        error.ServiceError?.Code == "AccessDenied" && error.ServiceError.Message is not null)
+    {
+        return;
+    }
+    throw new InvalidOperationException();
 }
 
 static void Require(bool condition)

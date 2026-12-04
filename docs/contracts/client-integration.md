@@ -4,7 +4,7 @@
 
 Client được tự chọn UI, runtime, build tool và lịch nâng cấp. Hợp đồng chung là OAuth/OIDC, HTTP JSON và [API v1](api-contract.md), không phải package UI, generated form, dialog hoặc runtime của Serenity.
 
-[Web probe](../../clients/web-probe/README.md) và [.NET probe](../../clients/dotnet-probe/README.md) của `00C` thực hiện Authorization Code + PKCE và gọi Warehouse List/Retrieve trên host thử nghiệm. [OpenAPI thí điểm](warehouse-proof.openapi.json) mô tả tập con đã dùng trong proof. `02B` khóa cách xuất contract và sinh SDK. `03B` mở rộng hai client lên lát cắt Warehouse hoàn chỉnh.
+[Web probe](../../clients/web-probe/README.md) và [.NET probe](../../clients/dotnet-probe/README.md) thực hiện Authorization Code + PKCE và gọi host thử nghiệm qua SDK sinh từ [OpenAPI v1](api-v1.openapi.json). `03B` mở rộng hai client lên lát cắt Warehouse hoàn chỉnh.
 
 Phạm vi backend đã chọn là .NET 10, Serenity 10.12.0 và Serene tại commit `96f7432b8a8616bc545c010dcc47346d38a6c21b`. Việc chọn TypeScript và C# cho client kiểm chứng không áp đặt hai công nghệ này lên frontend sản phẩm.
 
@@ -132,13 +132,28 @@ Nếu sau này chọn BFF, cookie/CSRF và origin policy của BFF là một h�
 
 ## 9. SDK, version và quy trình phát hành
 
-OpenAPI chỉ trở thành nguồn sinh SDK sau khi được đối chiếu với runtime. Trình tự phát hành đề xuất:
+OpenAPI v1 được xuất từ endpoint metadata của host và các schema chuyên biệt hóa trong mã ứng dụng. Hai SDK dùng cùng artifact và ghi phiên bản cùng SHA-256 trong file sinh. Generator thuộc repository và được pin theo source commit. Các lệnh tái tạo chạy từ root của repository với .NET SDK và Node.js đã pin.
+
+```powershell
+dotnet build src/SerenityApi.Web/SerenityApi.Web.csproj
+dotnet src/SerenityApi.Web/bin/Debug/net10.0/SerenityApi.Web.dll --export-openapi docs/contracts/api-v1.openapi.json --environment Development --Authentication:EnableProofClient=true
+node scripts/api-contract.mjs generate
+node scripts/api-contract.mjs check
+```
+
+Endpoint Development `GET /openapi/api-v1.json` trả cùng artifact. Các probe gọi List/Retrieve, `/me` và session list bằng SDK. Xem [lệnh chạy hai probe](../operations/bootstrap.md#chạy-proof-sapi-00c). Project SDK .NET chỉ dùng .NET 10. SDK TypeScript dùng Fetch và các API JSON hiện đại để giữ nguyên token số của những field chính xác được khai báo. JSON số Int64 dùng `bigint` ở nhánh number và giữ chuỗi ở nhánh string. Decimal dùng text bên trong `DecimalNumber` với serializer ghi lại JSON number. Giá trị lịch và timestamp là chuỗi ở TypeScript.
+
+Cả hai SDK yêu cầu địa chỉ HTTPS ngay khi tạo transport, kể cả loopback. Transport .NET sở hữu `HttpClient` với cookie và redirect tự động bị tắt. Ứng dụng truyền `Uri` và hàm cấp token, rồi dispose transport sau khi dùng xong.
+
+Client cung cấp access token hoặc một `RefreshSession` cho transport. Mỗi `RefreshSession` phối hợp một family và xóa trạng thái khi kết quả refresh không xác định. Transport gửi mỗi operation một lần. `ApiError` giữ status, lỗi dịch vụ, Bearer challenge và Retry-After để ứng dụng quyết định cách hiển thị hoặc đăng nhập lại.
 
 1. Sinh schema từ cấu hình backend thực tế, bổ sung schema/operation adapter trong mã ứng dụng khi convention hoặc converter cần hỗ trợ.
 2. Chạy contract tests trên HTTP thật để kiểm tra status/header/body, Row presence và giá trị biên.
 3. Sinh TypeScript/C# SDK bằng phiên bản generator đã pin; compile cả hai từ schema artifact đó.
 4. Chạy scenario acceptance của hai client; lưu version/hash của schema, generator và SDK trong release evidence.
 5. So sánh với contract đã phát hành. Thay đổi phá vỡ cần plan migration/version trước khi deploy backend.
+
+CI tái xuất artifact từ host và so byte với snapshot, rồi kiểm tra file sinh. Trong PR, CI lấy snapshot từ commit nhánh đích và chạy `node scripts/api-contract.mjs compare BASE.json CANDIDATE.json`. Bộ so sánh báo các thay đổi cấu trúc cần đánh giá, kể cả bổ sung có khả năng tương thích. Đánh giá backwards compatibility và quyết định version hoặc migration trước khi chấp nhận baseline mới. Việc sửa snapshot trong PR vẫn để lại khác biệt với nhánh đích.
 
 Client gửi field theo schema mà nó biết; backend tiếp tục strict với request không thuộc contract. Đối với response, SDK nên chịu được field bổ sung không dùng đến khi điều này không làm mất ràng buộc kiểu. Không vô hiệu hóa strict request server để che một thay đổi không tương thích của SDK.
 

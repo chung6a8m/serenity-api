@@ -7,6 +7,9 @@
         "requested": "[8.1.0, 8.1.0]",
         "resolved": "8.1.0",
         "contentHash": "ncmC2ISg0efTqY74xI6gaLKlv4mErT5ruYK262dkSnAv07g9qYC2++q7AWWs1FyP2c0YZ6LvUtcoJmxZqYyVrA=="
+      },
+      "serenityapi.sdk": {
+        "type": "Project"
       }
     }
   }

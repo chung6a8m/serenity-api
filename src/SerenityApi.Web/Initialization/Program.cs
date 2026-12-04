@@ -11,12 +11,18 @@ public partial class Program
     public static async Task Main(string[] args)
     {
         const string migrateCommand = "--migrate";
+        const string exportCommand = "--export-openapi";
         var migrate = args is [migrateCommand, ..];
-        var builder = WebApplication.CreateBuilder(migrate ? args[1..] : args);
+        var export = args is [exportCommand, ..];
+        if (export && args.Length < 2)
+            throw new ArgumentException("--export-openapi requires an output file.");
+        var builder = WebApplication.CreateBuilder(migrate ? args[1..] : export ? args[2..] : args);
         DbProviderFactories.RegisterFactory("Microsoft.Data.SqlClient", SqlClientFactory.Instance);
         builder.Services.AddBootstrapServices(builder.Configuration);
         var proofEnabled = builder.Environment.IsDevelopment() &&
             builder.Configuration.GetValue<bool>("Authentication:EnableProofClient");
+        if (export && !proofEnabled)
+            throw new InvalidOperationException("OpenAPI export requires the Development authentication proof profile.");
         if (proofEnabled)
         {
             builder.Logging.AddFilter("OpenIddict", LogLevel.Warning);
@@ -73,6 +79,13 @@ public partial class Program
             app.MapControllers();
             app.MapGet("/openapi/warehouse-proof.json", () => Results.Stream(
                 typeof(Program).Assembly.GetManifestResourceStream("WarehouseProof.OpenApi")!, "application/json"));
+            app.MapGet("/openapi/api-v1.json", async () =>
+                Results.Text(await ApiOpenApiDocument.BuildJsonAsync(app), "application/json"));
+        }
+        if (export)
+        {
+            await File.WriteAllTextAsync(args[1], await ApiOpenApiDocument.BuildJsonAsync(app));
+            return;
         }
         await app.RunAsync();
     }

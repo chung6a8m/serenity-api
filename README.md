@@ -2,7 +2,7 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
-**Trạng thái hiện tại là SAPI-02A VERIFIED trong phạm vi Development proof.** Biên HTTP v1 chọn bearer tường minh, chuẩn hóa lỗi JSON và có `/api/v1/me`. Lịch sử triển khai và kết quả kiểm chứng nằm trong [closeout SAPI-00](docs/evidence/SAPI-00/closeout.md), [closeout SAPI-01](docs/evidence/SAPI-01/closeout.md) và [closeout SAPI-02A](docs/evidence/SAPI-02A/closeout.md). Xem [hướng dẫn bootstrap](docs/operations/bootstrap.md) để chạy host proof.
+**Trạng thái hiện tại là SAPI-02B VERIFIED trong phạm vi Development proof.** Host xuất OpenAPI v1 cho sáu operation và cùng artifact sinh SDK TypeScript/.NET. Lịch sử triển khai và kết quả kiểm chứng nằm trong [closeout SAPI-00](docs/evidence/SAPI-00/closeout.md), [closeout SAPI-01](docs/evidence/SAPI-01/closeout.md), [closeout SAPI-02A](docs/evidence/SAPI-02A/closeout.md) và [closeout SAPI-02B](docs/evidence/SAPI-02B/closeout.md). Xem [hướng dẫn bootstrap](docs/operations/bootstrap.md) để chạy host proof.
 
 ## Quyết định nền
 

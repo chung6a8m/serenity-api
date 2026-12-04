@@ -2,7 +2,7 @@
 
 ## 1. Trạng thái và phạm vi
 
-Tài liệu này mô tả hợp đồng API v1 để triển khai theo từng increment. [OpenAPI thí điểm](warehouse-proof.openapi.json) và [payload HTTP từ host](../evidence/SAPI-00C/warehouse-http.json) bao phủ tập con đọc Warehouse/List và Retrieve trong Development. Baseline là .NET 10, Serenity 10.12.0 và mã Serene trong cùng commit `96f7432b8a8616bc545c010dcc47346d38a6c21b`. Nguồn seed thực tế được ghi tại [upstream baseline](../references/upstream-baseline.md).
+Tài liệu này mô tả hợp đồng API v1 để triển khai theo từng increment. [OpenAPI v1](api-v1.openapi.json) liệt kê các operation hiện có trong profile Development proof. [OpenAPI thí điểm](warehouse-proof.openapi.json) và [payload HTTP SAPI-00C](../evidence/SAPI-00C/warehouse-http.json) lưu lại proof đọc Warehouse trước đó. Baseline là .NET 10, Serenity 10.12.0 và mã Serene trong cùng commit `96f7432b8a8616bc545c010dcc47346d38a6c21b`. Nguồn seed thực tế được ghi tại [upstream baseline](../references/upstream-baseline.md).
 
 CRUD nghiệp vụ đi qua `ServiceEndpoint` → Row → request handler → behavior → `IUnitOfWork` của Serenity. Mục tiêu là dùng NuGet nguyên bản và không vá core. Frontend có thể chọn UI, runtime, hệ thống build và lịch phát hành riêng; chỉ phụ thuộc vào hợp đồng HTTP đã phát hành. Tài liệu về [tích hợp client](client-integration.md) và [vòng đời xác thực](../security/authentication-lifecycle.md) bổ sung các quy tắc trong tài liệu này.
 
@@ -219,7 +219,7 @@ Upload/download chưa mặc nhiên thuộc lát cắt Warehouse. Nếu mở tín
 
 ## 10. OpenAPI và tiêu chí phát hành contract
 
-Chưa xác minh được tích hợp OpenAPI hoàn chỉnh dùng ngay với toàn bộ convention và converter của Serenity. `02B` phải chọn công cụ phù hợp với .NET 10 sau spike; tài liệu được sinh chỉ đạt yêu cầu khi khớp request/response chạy thật.
+SAPI-02B xuất OpenAPI 3.1 từ route và bearer metadata của host, kiểm tra binding Warehouse qua MVC ApiExplorer, và định nghĩa schema công khai trong mã ứng dụng. Artifact có sáu operation gồm Warehouse List/Retrieve, `/me`, session list và hai lệnh thu hồi phiên. [Fixture serializer](serialization-fixture.json) ghi payload của fixture test cho Row và giá trị biên. Quy trình xuất, sinh SDK và so sánh baseline nằm trong [tích hợp client](client-integration.md#9-sdk-version-và-quy-trình-phát-hành).
 
 Danh sách kiểm chứng bắt buộc:
 
@@ -232,7 +232,7 @@ Danh sách kiểm chứng bắt buộc:
 - TypeScript client trung lập và C# client sinh/biên dịch từ cùng artifact. `02B` chứng minh auth, các route List/Retrieve đã có và schema fixtures; `03A` bổ sung contract khi Warehouse CRUD hoàn chỉnh; `03B` chạy toàn bộ CRUD và lỗi đại diện ở cả hai client mà không nhập mã UI Serenity.
 - Artifact schema có phiên bản/hash, lưu cùng release và được diff trong build. Thay đổi phá vỡ contract phải có quyết định phiên bản/migration, không chỉ cập nhật snapshot.
 
-OpenAPI v1 được khóa sau `02B` và điều chỉnh có kiểm soát khi `03A` chốt Warehouse. Cho tới lúc đó, mọi ví dụ trong tài liệu là mẫu để kiểm chứng, không phải bằng chứng endpoint đã hoạt động.
+OpenAPI v1 là baseline cho sáu operation hiện hữu. Các ví dụ ghi Warehouse trong tài liệu thuộc phạm vi thiết kế SAPI-03A. Bằng chứng sparse update trên SQL sẽ được ghi ở increment đó.
 
 ## Nguồn tham chiếu
 

@@ -1,9 +1,10 @@
 import * as oauth from 'oauth4webapi';
+import { ApiClient, type WarehouseRow } from '../../typescript-sdk/src/generated.js';
+import { RefreshSession, ReauthenticationRequired } from '../../typescript-sdk/src/refresh-session.js';
+import { ApiError, ApiTransport } from '../../typescript-sdk/src/transport.js';
 
 type Mode = 'reader' | 'denied';
 type Transaction = { mode: Mode; state: string; verifier: string; expires: number };
-type JsonObject = Record<string, unknown>;
-type TokenSet = { access: string; refresh: string; expires: number };
 
 const callback = new URL('/callback', location.origin);
 const client: oauth.Client = { client_id: 'sapi-web-probe' };
@@ -16,10 +17,6 @@ let stage = 'load configuration';
 
 function assert(condition: unknown): asserts condition {
   if (!condition) throw new Error();
-}
-
-function isObject(value: unknown): value is JsonObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 async function authorize(server: oauth.AuthorizationServer, mode: Mode, forceLogin = false) {
@@ -48,99 +45,62 @@ function tokenRequestOptions() {
   };
 }
 
-function tokenSet(response: oauth.TokenEndpointResponse): TokenSet {
+function tokenSet(response: oauth.TokenEndpointResponse) {
   const { access_token, refresh_token, token_type, expires_in } = response;
   assert(token_type.toLowerCase() === 'bearer' && access_token.length > 0 && refresh_token &&
     typeof expires_in === 'number' && Number.isFinite(expires_in) && expires_in > 0);
-  return { access: access_token, refresh: refresh_token, expires: performance.now() + expires_in * 1000 };
+  return { accessToken: access_token, refreshToken: refresh_token, expiresInSeconds: expires_in };
 }
 
-class ReauthenticationRequired extends Error {}
+function isFixture(row: WarehouseRow): boolean {
+  return row?.WarehouseId === warehouseId && row.Code === 'SAPI-DEMO' && row.Name === 'Synthetic Warehouse';
+}
 
-// Each page holds its own family in memory. Concurrent callers share the one pending rotation.
-class TokenSession {
-  private pending?: Promise<string>;
-
-  constructor(private readonly server: oauth.AuthorizationServer, private tokens: TokenSet | undefined) {}
-
-  access(forceRefresh = false): Promise<string> {
-    if (this.pending) return this.pending;
-    if (!this.tokens) return Promise.reject(new ReauthenticationRequired());
-    if (!forceRefresh && this.tokens.expires - performance.now() > 30_000) return Promise.resolve(this.tokens.access);
-    this.pending = this.rotate(this.tokens.refresh);
-    return this.pending;
+async function expectDenied(action: () => Promise<unknown>) {
+  try {
+    await action();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403 &&
+        error.serviceError?.Code === 'AccessDenied' && typeof error.serviceError.Message === 'string') return;
+    throw error;
   }
-
-  private async rotate(previousRefresh: string): Promise<string> {
-    try {
-      const response = await oauth.refreshTokenGrantRequest(this.server, client, oauth.None(), previousRefresh,
-        tokenRequestOptions());
-      const replacement = tokenSet(await oauth.processRefreshTokenResponse(this.server, client, response));
-      assert(replacement.refresh !== previousRefresh);
-      this.tokens = replacement;
-      return replacement.access;
-    } catch {
-      // The response may have been lost after the authority committed rotation.
-      this.tokens = undefined;
-      throw new ReauthenticationRequired();
-    } finally {
-      this.pending = undefined;
-    }
-  }
+  throw new Error();
 }
 
-async function request(authority: string, action: string, body: object, token: string, status: number) {
-  const response = await fetch(new URL(`/api/v1/Warehouse/${action}`, authority), {
-    method: 'POST',
-    credentials: 'omit',
-    redirect: 'error',
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10_000),
-  });
-  assert(response.status === status && response.headers.get('content-type')?.startsWith('application/json'));
-  const payload: unknown = await response.json();
-  assert(isObject(payload));
-  return payload;
-}
-
-function isFixture(row: unknown): row is JsonObject {
-  return isObject(row) && row.WarehouseId === warehouseId &&
-    row.Code === 'SAPI-DEMO' && row.Name === 'Synthetic Warehouse';
-}
-
-function isDenied(body: JsonObject, dataProperty: string): boolean {
-  return isObject(body.Error) && body.Error.Code === 'AccessDenied' &&
-    typeof body.Error.Message === 'string' && !Object.hasOwn(body, dataProperty);
-}
-
-async function verifyWarehouse(authority: string, mode: Mode, session: TokenSession, forceRefresh: boolean) {
+async function verifyWarehouse(api: ApiClient, mode: Mode, session: RefreshSession, forceRefresh: boolean) {
   stage = forceRefresh ? 'refresh' : 'resolve access';
-  const [listToken, detailToken] = await Promise.all([session.access(forceRefresh), session.access(forceRefresh)]);
-  const status = mode === 'reader' ? 200 : 403;
-  stage = 'List contract';
-  const list = await request(authority, 'List', { Skip: 0, Take: 1, ExcludeTotalCount: false }, listToken, status);
-  stage = 'Retrieve contract';
-  const detail = await request(authority, 'Retrieve', { EntityId: warehouseId }, detailToken, status);
+  if (forceRefresh) {
+    const [first, second] = await Promise.all([session.refreshAccessToken(), session.refreshAccessToken()]);
+    assert(first === second);
+  }
+
+  const timeout = () => AbortSignal.timeout(10_000);
   const prefix = forceRefresh ? 'Refresh succeeded. ' : '';
+  const listBody = { Skip: 0, Take: 1, ExcludeTotalCount: false };
+  const detailBody = { EntityId: warehouseId };
+  stage = 'profile and sessions contract';
+  const profile = await api.getMe(timeout());
+  assert(typeof profile.Subject === 'string' &&
+    profile.Permissions.includes('Warehouse:Read') === (mode === 'reader'));
+  const sessions = await api.listSessions(timeout());
+  assert(sessions.Entities.filter(entry => entry.IsCurrent).length === 1);
+
   if (mode === 'reader') {
-    stage = 'read contract';
+    stage = 'List contract';
+    const list = await api.warehouseList(listBody, timeout());
     assert(list.Skip === 0 && list.Take === 1 && list.TotalCount === 1 &&
       Array.isArray(list.Entities) && list.Entities.length === 1 && isFixture(list.Entities[0]));
+    stage = 'Retrieve contract';
+    const detail = await api.warehouseRetrieve(detailBody, timeout());
     assert(isFixture(detail.Entity) && detail.Entity.Note === 'Synthetic note');
     stage = 'field selection contract';
-    const selected = await request(authority, 'Retrieve',
-      { EntityId: warehouseId, ExcludeColumns: ['Note'] }, await session.access(), status);
+    const selected = await api.warehouseRetrieve({ ...detailBody, ExcludeColumns: ['Note'] }, timeout());
     assert(isFixture(selected.Entity) && !Object.hasOwn(selected.Entity, 'Note'));
     result.textContent = prefix + 'List 200, Retrieve 200, synthetic fixture and field selection match';
   } else {
     stage = 'denial contract';
-    assert(isDenied(list, 'Entities') && isDenied(detail, 'Entity'));
+    await expectDenied(() => api.warehouseList(listBody, timeout()));
+    await expectDenied(() => api.warehouseRetrieve(detailBody, timeout()));
     result.textContent = prefix + 'List 403, Retrieve 403, AccessDenied';
   }
 }
@@ -186,12 +146,18 @@ async function run() {
   stage = 'token exchange';
   const exchange = await oauth.authorizationCodeGrantRequest(
     server, client, oauth.None(), parameters, callback.href, verifier, tokenRequestOptions());
-  const session = new TokenSession(server, tokenSet(await oauth.processAuthorizationCodeResponse(server, client, exchange)));
+  const initial = tokenSet(await oauth.processAuthorizationCodeResponse(server, client, exchange));
+  const session = new RefreshSession(initial, async previousRefresh => {
+    const response = await oauth.refreshTokenGrantRequest(server, client, oauth.None(), previousRefresh,
+      tokenRequestOptions());
+    return tokenSet(await oauth.processRefreshTokenResponse(server, client, response));
+  });
+  const api = new ApiClient(new ApiTransport(authority, session.getAccessToken));
   async function check(forceRefresh: boolean) {
     refreshButton.hidden = true;
     if (forceRefresh) result.textContent = 'Refreshing session…';
     try {
-      await verifyWarehouse(authority, mode, session, forceRefresh);
+      await verifyWarehouse(api, mode, session, forceRefresh);
       refreshButton.hidden = false;
     } catch (error) {
       if (!(error instanceof ReauthenticationRequired)) throw error;
