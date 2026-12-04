@@ -41,7 +41,7 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 
 **SAPI-00A** thiết lập host từ Serene source đã pin và toolchain tái lập. **SAPI-00B** chứng minh luồng đăng nhập → principal → quyền → Warehouse/List. [**SAPI-00C**](docs/evidence/SAPI-00C/closeout.md) chứng minh contract đọc Warehouse và luồng PKCE từ hai client độc lập.
 
-**Bước tiếp theo: SAPI-01A — Membership và password policies** (`NOT_STARTED`). Từng increment có PR riêng theo [AGENTS.md](AGENTS.md). Việc baseline tài liệu không đồng nghĩa một increment ứng dụng đã PASS hoặc môi trường production đã được nghiệm thu.
+**[SAPI-01A — Membership và password policies](docs/evidence/SAPI-01A/closeout.md)** đã được kiểm chứng local. SAPI-01B tiếp nối sau khi SAPI-01A được tích hợp. Từng increment ứng dụng có PR riêng theo [AGENTS.md](AGENTS.md).
 
 ## Phạm vi repository
 

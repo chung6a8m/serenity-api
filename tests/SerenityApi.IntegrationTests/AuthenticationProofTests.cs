@@ -18,7 +18,7 @@ using Xunit;
 namespace SerenityApi.IntegrationTests;
 
 [Collection("Serenity host")]
-public sealed class AuthenticationProofTests(AuthenticationFixture fixture) : IClassFixture<AuthenticationFixture>
+public sealed partial class AuthenticationProofTests(AuthenticationFixture fixture) : IClassFixture<AuthenticationFixture>
 {
     private const string AuthorizePath = "/connect/authorize";
     private const string TokenPath = "/connect/token";
@@ -623,8 +623,8 @@ public sealed class AuthenticationProofTests(AuthenticationFixture fixture) : IC
     {
         var username = exactUsername ? name : $"sapi-{name}-{Guid.NewGuid():N}";
         var password = RandomProof();
-        string? salt = null;
-        var hash = UserHelper.GenerateHash(password, ref salt);
+        var salt = RandomProof()[..5];
+        var hash = UserHelper.CalculateHash(password, salt);
 
         await using var connection = await OpenSql(fixture);
         using var command = connection.CreateCommand();
@@ -640,7 +640,7 @@ public sealed class AuthenticationProofTests(AuthenticationFixture fixture) : IC
         command.Parameters.AddWithValue("@name", username);
         command.Parameters.AddWithValue("@normalized", username.ToUpperInvariant());
         command.Parameters.AddWithValue("@hash", hash);
-        command.Parameters.AddWithValue("@salt", salt!);
+        command.Parameters.AddWithValue("@salt", salt);
         command.Parameters.AddWithValue("@allowRead", allowRead);
         var id = Assert.IsType<int>(await command.ExecuteScalarAsync(Cancellation));
         return new FixtureUser(id, username, password);

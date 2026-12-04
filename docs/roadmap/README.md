@@ -1,6 +1,6 @@
 ﻿# Roadmap triển khai
 
-Ngày baseline: **04/12/2026**. Trạng thái chung: **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**; SAPI-01A là increment kế tiếp (`NOT_STARTED`).
+Ngày baseline **04/12/2026**. [SAPI-00 đã đóng](../evidence/SAPI-00/closeout.md). [SAPI-01A đã kiểm chứng local](../evidence/SAPI-01A/closeout.md).
 
 Tài liệu này là mục lục và thứ tự thực hiện; [increment cards](increments.md) là nguồn chi tiết về phạm vi, đầu ra và điều kiện hoàn thành. Các yêu cầu kỹ thuật nằm trong [architecture](../architecture/overview.md), [authentication lifecycle](../security/authentication-lifecycle.md) và [API contract](../contracts/api-contract.md).
 
@@ -15,7 +15,7 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 | SAPI-00A | Host, nguồn và toolchain có thể tái lập | Bộ tài liệu nền | [CLOSED](../evidence/SAPI-00A/closeout.md) |
 | SAPI-00B | Chứng minh login → bearer → principal → permission → Warehouse/List | 00A | [CLOSED](../evidence/SAPI-00B/closeout.md) |
 | SAPI-00C | Chứng minh JSON contract và client không dùng corelib | 00B | [CLOSED](../evidence/SAPI-00C/closeout.md) |
-| SAPI-01A | Membership, password hashing và account policies thống nhất | 00C | NOT_STARTED |
+| SAPI-01A | Membership, password hashing và account policies thống nhất | 00C | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-01A/closeout.md) |
 | SAPI-01B | Refresh rotation, expiry và persistence có semantics rõ | 01A | NOT_STARTED |
 | SAPI-01C | Thu hồi và account-state enforcement có bằng chứng | 01B | NOT_STARTED |
 | SAPI-02A | HTTP/authentication/CSRF boundary nhất quán | 01C | NOT_STARTED |
@@ -52,7 +52,7 @@ Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào t�
 
 ## Công việc tiếp theo có thể giao ngay
 
-**SAPI-01A** thống nhất membership và chính sách mật khẩu theo [increment card](increments.md#sapi-01a--membership-và-password-policies).
+**SAPI-01B** tiếp nối sau khi SAPI-01A được tích hợp. Xem [increment card SAPI-01B](increments.md#sapi-01b--token-refresh-và-thời-hạn-phiên).
 
 ## Ngoài baseline hiện tại
 

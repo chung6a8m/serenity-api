@@ -37,12 +37,6 @@ public static class UserHelper
         return SiteMembershipProvider.ComputeSHA512(password + salt);
     }
 
-    public static string GenerateHash(string password, ref string? salt)
-    {
-        salt ??= Serenity.IO.TemporaryFileHelper.RandomFileCode()[..5];
-        return CalculateHash(password, salt);
-    }
-
     public static Task<MyRow?> GetUserAsync(IDbConnection connection, BaseCriteria filter,
         CancellationToken cancellationToken = default)
     {

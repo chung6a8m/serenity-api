@@ -1,5 +1,7 @@
 ﻿using Serenity.Extensions.Entities;
 
+using SerenityApi.AppServices;
+
 namespace SerenityApi.Administration;
 
 [DefaultConnection, AdministrationModule, TableName("Users")]
@@ -21,7 +23,7 @@ public sealed class UserRow : LoggingRow<UserRow.RowFields>, IIdRow, INameRow, I
     [DisplayText("Source"), Size(4), NotNull, Insertable(false), Updatable(false), DefaultValue("site")]
     public string? Source { get => fields.Source[this]; set => fields.Source[this] = value; }
 
-    [DisplayText("Password Hash"), Size(86), NotNull, Insertable(false), Updatable(false), MinSelectLevel(SelectLevel.Never)]
+    [DisplayText("Password Hash"), Size(UserCredentials.HashColumnLength), NotNull, Insertable(false), Updatable(false), MinSelectLevel(SelectLevel.Never)]
     public string? PasswordHash { get => fields.PasswordHash[this]; set => fields.PasswordHash[this] = value; }
 
     [DisplayText("Password Salt"), Size(10), NotNull, Insertable(false), Updatable(false), MinSelectLevel(SelectLevel.Never)]
@@ -40,13 +42,13 @@ public sealed class UserRow : LoggingRow<UserRow.RowFields>, IIdRow, INameRow, I
     [ImageUploadEditor(FilenameFormat = "UserImage/~", CopyToHistory = true)]
     public string? UserImage { get => fields.UserImage[this]; set => fields.UserImage[this] = value; }
 
-    [DisplayText("Password"), Size(50), NotMapped]
+    [DisplayText("Password"), Size(UserCredentials.MaximumPasswordLength), NotMapped]
     public string? Password { get => fields.Password[this]; set => fields.Password[this] = value; }
 
     [DisplayText("Activated"), NotNull, Insertable(false), Updatable(true)]
     public short? IsActive { get => fields.IsActive[this]; set => fields.IsActive[this] = value; }
 
-    [DisplayText("Confirm Password"), Size(50), NotMapped]
+    [DisplayText("Confirm Password"), Size(UserCredentials.MaximumPasswordLength), NotMapped]
     public string? PasswordConfirm { get => fields.PasswordConfirm[this]; set => fields.PasswordConfirm[this] = value; }
 
     [DisplayText("Last Directory Update"), Insertable(false), Updatable(false)]
