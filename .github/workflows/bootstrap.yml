@@ -20,6 +20,10 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26.13.1'
+          package-manager-cache: false
       - name: Restore and build
         shell: bash
         run: |
@@ -28,6 +32,17 @@ jobs:
           dotnet tool restore | tee artifacts/bootstrap/tools.txt
           dotnet restore SerenityApi.slnx --locked-mode | tee artifacts/bootstrap/restore.txt
           dotnet build SerenityApi.slnx --no-restore | tee artifacts/bootstrap/build.txt
+      - name: Build web probe
+        shell: bash
+        run: |
+          node --version | tee artifacts/bootstrap/web-probe-node.txt
+          npm --prefix clients/web-probe ci --ignore-scripts | tee artifacts/bootstrap/web-probe-restore.txt
+          npm --prefix clients/web-probe run build | tee artifacts/bootstrap/web-probe-build.txt
+      - name: Build .NET probe
+        shell: bash
+        run: |
+          dotnet restore clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --locked-mode | tee artifacts/bootstrap/dotnet-probe-restore.txt
+          dotnet build clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --no-restore | tee artifacts/bootstrap/dotnet-probe-build.txt
       - name: Run suite with SQL Server
         shell: bash
         run: |

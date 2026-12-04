@@ -4,8 +4,8 @@
 
 | Acceptance | Kết quả quan sát | Bằng chứng |
 | --- | --- | --- |
-| ACC-CLIENT-001 | Cả TypeScript/Fetch và .NET/HttpClient đăng nhập qua Chrome, đổi code bằng PKCE, đọc đúng hàng SQL tổng hợp với List và Retrieve (200), kiểm tra số trang và chọn field, rồi nhận 403 `AccessDenied` cho cả hai action dưới tài khoản thiếu quyền. Retrieve chỉ có cookie nhận 401 với Bearer challenge. | `client-flow.txt`, `ContractProofTests`, [HTTP snapshot](warehouse-http.json) |
-| ACC-CLIENT-002 | Hai public client đổi code với đúng verifier và redirect URI, không cần secret. Authorization từ chối URI chưa đăng ký mà không chuyển hướng tới URI đó. Token endpoint từ chối sai client, redirect URI hoặc verifier. Hai probe từ chối callback sai state trước khi đổi code. | `AuthenticationProofTests`, `client-flow.txt` |
+| ACC-CLIENT-001 | Cả TypeScript/Fetch và .NET/HttpClient đăng nhập qua Chrome, đổi code bằng PKCE, đọc đúng hàng SQL tổng hợp với List và Retrieve (200), kiểm tra số trang và chọn field, rồi nhận 403 `AccessDenied` cho cả hai action dưới tài khoản thiếu quyền. Retrieve chỉ có cookie nhận 401 với Bearer challenge. | [client-flow.txt](client-flow.txt), `ContractProofTests`, [HTTP snapshot](warehouse-http.json) |
+| ACC-CLIENT-002 | Hai public client đổi code với đúng verifier và redirect URI, không cần secret. Authorization từ chối URI chưa đăng ký mà không chuyển hướng tới URI đó. Token endpoint từ chối sai client, redirect URI hoặc verifier. Hai probe từ chối callback sai state trước khi đổi code. | `AuthenticationProofTests`, [client-flow.txt](client-flow.txt) |
 
 ## HTTP và serializer
 
@@ -40,7 +40,9 @@ Build solution và .NET probe đều đạt 0 warning, 0 error. Toàn bộ suite
 | --- | --- | --- |
 | HTTP snapshot | [warehouse-http.json](warehouse-http.json) | `46f20bf666ec3330d6a767790445f836bc1e2f84b7f6a2d4537f0a452f822eea` |
 | OpenAPI | [warehouse-proof.openapi.json](../../contracts/warehouse-proof.openapi.json) | `b0dfcb5a591c9592ecf97387733dd3d4146c6d7c2b78b94fe9bebee050a5bf27` |
-| Chrome, HTTP và state assertions | `artifacts/sapi-00c/client-flow.txt`, local | `b15e39c74334548c94beee79ff5e7b36f90f34f0c9ad991c1dde96a658bda520` |
+| Chrome, HTTP và state assertions | [client-flow.txt](client-flow.txt), [manifest](client-flow.manifest.json) | `ec96c4c1d594a1d4a92fc877fc4e4b3206b74301894e227b93ba77190cbe529a` |
+
+Log Chrome công bố toàn bộ stdout của runner sau khi chuẩn hóa xuống dòng LF. Runner được chạy lại từ checkout sạch `189bce5fe5b60d02bdfa7abf54fff372388919d3` lúc 18:07 ICT và thoát mã 0. Log chỉ gồm phiên bản Chrome và kết quả kiểm tra. Manifest ghi SHA nguồn, thời điểm chạy, lệnh và SHA-256.
 
 Logs restore/build/SQL local nằm trong `artifacts/sapi-00c/`. Payload trong repository chỉ ghi request và response của Warehouse với dữ liệu tổng hợp.
 
@@ -50,4 +52,4 @@ Logs restore/build/SQL local nằm trong `artifacts/sapi-00c/`. Payload trong re
 
 ## Giới hạn
 
-SAPI-02B còn phải nghiệm thu OpenAPI và sinh SDK đầy đủ, gồm số/ngày biên xuyên hai client. SAPI-03A kiểm tra sparse update trên SQL. SAPI-01B và 03B bao phủ vòng đời refresh và hai client đầy đủ. Browser proof chỉ được chạy local. CI của PR kiểm thử SQL và TestServer theo [workflow](../../../.github/workflows/bootstrap.yml).
+SAPI-02B còn phải nghiệm thu OpenAPI và sinh SDK đầy đủ, gồm số/ngày biên xuyên hai client. SAPI-03A kiểm tra sparse update trên SQL. SAPI-01B và 03B bao phủ vòng đời refresh và hai client đầy đủ. Browser proof giữ mức `LOCAL_VERIFIED`. [Workflow CI](../../../.github/workflows/bootstrap.yml) chạy bộ test SQL/TestServer và kiểm tra build của cả hai probe. CI lưu logs restore và build vào artifact `sapi-bootstrap`.
