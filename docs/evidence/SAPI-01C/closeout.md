@@ -82,3 +82,18 @@ Suite chuẩn chạy lại trên mã đã khôi phục. Bản kiểm tra tạm t
 | `mutation-006.txt` | `50f069185771af3ce9fb9b34c24ae07e43d0d01e5f97897522ab695752a300c5` |
 | `process-recovery.ps1` | `f248207bf8dfbbdce194fb693786f01576772dfb363e8fed274ce60500529b31` |
 | `process-recovery.txt` | `186f7d183ad3d17626aca9063413b170bad56aad43a79e1e4bde806318409b9f` |
+
+## Kiểm chứng sau review PR #6
+
+Source `2b7ab4be3b32f4b36e70d5f823ddededbfd8e731` chạy ngày 2026-12-04 tại Asia/Bangkok, cùng môi trường và lệnh build/test ở trên. Toàn bộ suite SQL đạt **110/110**, 0 skip. Build Release đạt 0 lỗi và 0 cảnh báo. Runner web và .NET chạy lại thành công.
+
+| Finding | Hồi quy đã kiểm chứng |
+| --- | --- |
+| P1 · Thu hồi family và cookie gốc | Bản trước sửa đổi được code cấp trước khi thu hồi. Bản sửa trả `invalid_grant` cho code đó và yêu cầu đăng nhập ở lần authorize tiếp theo của client đó. Client khác dùng cùng cookie giữ được token đang có và cấp được family mới. Đăng nhập lại cho phép client đã thu hồi lấy token mới. Code exchange và revoke giữ khóa trên cùng bản ghi browser login để tuần tự hóa kiểm tra với lần ghi thu hồi. [Finding P1](https://github.com/chung6a8m/serenity-api/pull/6#discussion_r4801037854) |
+| P2 · Hạn tuyệt đối của cookie | Bản trước sửa vẫn trả 200 cho trang đổi mật khẩu khi chạm 30 ngày. Với cookie đã được gia hạn trước đó, bản sửa trả 403 tại mốc này, không phát cookie mới và từ chối code cũ. Test SQL riêng xác nhận hạn trong registry được thực thi ngay cả khi hạn trong cookie còn hiệu lực. Code exchange dùng mốc sớm hơn giữa SQL đã khóa và ticket để giới hạn phát hành. [Finding P2](https://github.com/chung6a8m/serenity-api/pull/6#discussion_r4801037864) |
+
+| Artifact local trong `artifacts/SAPI-01C/review/` | SHA-256 |
+| --- | --- |
+| `build.txt` | `a0184c6585c9d7e01ad61c1e1501a99c737b6958055e670988db4ca0c7e744a9` |
+| `suite.txt` | `02e36c63852b5ee70cead9a8512e21ca078e87006108d37ccb4afeaca159353d` |
+| `client-flow.txt` | `ad09bb4a093df99487af99a5a1e120c625ed928b087d822498e99141803537dd` |
