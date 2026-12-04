@@ -63,3 +63,27 @@ Source `3f7cd0d40c61517803cdabe7bfc8cf394c2ac7f1` được kiểm chứng ngày 
 Transport .NET sở hữu handler và tắt cookie cùng redirect tự động. Test dùng server HTTPS loopback thật, kiểm tra giữ status 302, 307 và 308, không gọi đích redirect và không gửi cookie từ CookieContainer hoặc Set-Cookie của response trước. Probe dùng constructor công khai mới nhận URI HTTPS. [Finding về handler .NET](https://github.com/chung6a8m/serenity-api/pull/8#discussion_r4802499610)
 
 Build Release đạt 0 lỗi, 0 cảnh báo. Suite SDK .NET đạt 17/17 và TypeScript đạt 19/19, 0 fail và 0 skip. Lệnh chạy SDK và kiểm tra artifact vẫn dùng các entry point ở trên.
+
+### Hai probe PKCE qua Kestrel HTTPS
+
+ACC-CONTRACT-004 đạt `LOCAL_VERIFIED` trên checkout sạch tại `546d89fd0e231bf8dc96931ff705eba5e335af62`, từ 23:42:31 đến 23:43:15 ngày 2026-12-04 (Asia/Bangkok). HEAD này chứa bản sửa transport tại `3f7cd0d40c61517803cdabe7bfc8cf394c2ac7f1`. Môi trường gồm Windows 11 10.0.26300, .NET SDK 10.0.404, ASP.NET Core 10.0.15, Node.js 26.13.1, npm 12.2.3, TypeScript 6.0.3, Chrome 158.0.8127.89 và SQL Server Developer 14.0.2150.2.
+
+Runner tạo database synthetic và chạy Kestrel ở profile Development proof qua HTTPS loopback. Chrome hoàn thành Authorization Code + PKCE cho web probe và cho callback của .NET probe. Cả hai SDK đọc hồ sơ và danh sách phiên, kiểm tra Warehouse List/Retrieve trả 200 và field selection đúng với reader, rồi giải mã 403 `AccessDenied` với tài khoản thiếu quyền. Cả hai từ chối callback sai state. Web probe kiểm tra access/refresh sau khi Kestrel restart, rồi yêu cầu đăng nhập lại sau khi mất response refresh đã commit. SQL xác nhận lần refresh đồng thời của .NET probe chỉ commit một lần. Runner thoát mã 0.
+
+```powershell
+dotnet dev-certs https --check --trust
+npm --prefix clients/web-probe ci --ignore-scripts --registry=https://registry.npmjs.org
+npm --prefix clients/web-probe run build
+dotnet restore clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --locked-mode
+dotnet build clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --no-restore
+dotnet restore src/SerenityApi.Web/SerenityApi.Web.csproj --locked-mode
+dotnet build src/SerenityApi.Web/SerenityApi.Web.csproj --no-restore
+node scripts/contract-client-proof.mjs
+```
+
+| Tệp trong `artifacts/SAPI-02B/review-e2e-546d89f/` | SHA-256 |
+| --- | --- |
+| `client-flow.txt` | `ad09bb4a093df99487af99a5a1e120c625ed928b087d822498e99141803537dd` |
+| `environment.txt` | `d6c7224bd1e8d13d6bed12711ee031cbb58a17789baa425a730fdab4063d9d66` |
+
+CI của chính HEAD này đạt SQL/TestServer 140/140, .NET SDK 17/17 và TypeScript 19/19. Kết quả Chrome/Kestrel ở trên có provenance local. [GitHub Actions](https://github.com/chung6a8m/serenity-api/actions/runs/47375794967)
