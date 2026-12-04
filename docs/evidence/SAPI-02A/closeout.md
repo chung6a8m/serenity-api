@@ -53,3 +53,18 @@ Chrome 158.0.8127.89 và .NET probe qua Kestrel HTTPS xác nhận `200` cho read
 ## Phạm vi bằng chứng
 
 `409` và `429` kiểm chứng lớp ánh xạ HTTP qua fixture. Xung đột ghi Warehouse thuộc SAPI-03A. CORS được kiểm chứng với allowlist của Development; admin route thuộc inventory SAPI-02C. ACC-MUTATION-005 vẫn `NOT_VERIFIED` theo hàng tổng hợp của SAPI-02A/03A. Lần chạy Main CI sau merge sẽ được ghi trong closeout tích hợp.
+
+## Kiểm chứng sau review PR #7
+
+Source `750625754e46bf0fe7c8da0aa141eafbaf721802` được kiểm chứng ngày 2026-12-04 (Asia/Bangkok), với môi trường và lệnh ở trên. Build Release đạt 0 cảnh báo và 0 lỗi. Suite SQL/TestServer đạt **125/125 PASS**, 0 fail, 0 skip. Chrome và .NET probe qua Kestrel HTTPS đạt.
+
+| Finding | Hồi quy đã kiểm chứng |
+| --- | --- |
+| Scheme mặc định | Endpoint test dùng `[Authorize]` mặc định trong `/api/v1` trả `401` kèm Bearer challenge cho anonymous, cookie-only và bearer sai. Bearer hợp lệ trả `200`; `Forbid()` trả `403` và JSON. Endpoint test ở `/Account` dùng redirect đăng nhập và chấp nhận cookie. [Finding về scheme](https://github.com/chung6a8m/serenity-api/pull/7#discussion_r4801926852) |
+| Phân loại `503` | Fixture `503` rỗng trả `ServiceUnavailable`. Lỗi đọc bảng người dùng và bảng generation quyền trên SQL thật trả `SecurityAuthorityUnavailable` với `503`. Lỗi SQL ngoài đường đọc trạng thái bảo mật trả `500 InternalError`, cả ở controller thường và native Warehouse endpoint. [Finding về mã lỗi](https://github.com/chung6a8m/serenity-api/pull/7#discussion_r4801926857) |
+
+| Artifact local trong `artifacts/SAPI-02A/review/` | SHA-256 |
+| --- | --- |
+| `build.txt` | `7ae4024ec08c977b950ddb03ae9e037b565889ee4ccc29913640bfe9e6d81cd9` |
+| `suite.txt` | `ba4e3894cb9904403c3ee4480d7775593ee8023e066335e6bf5a797c7a84fbc3` |
+| `client-flow.txt` | `ad09bb4a093df99487af99a5a1e120c625ed928b087d822498e99141803537dd` |
