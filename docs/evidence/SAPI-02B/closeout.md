@@ -55,3 +55,11 @@ node scripts/sdk-fixture.mjs check
 ## Giới hạn phạm vi
 
 Fixture ghi chạy trong host kiểm thử. Bằng chứng sparse update trên dữ liệu SQL thuộc SAPI-03A. Catalog v1 công bố tập con client đã kiểm chứng của Warehouse. Chính sách đầy đủ về limits, lookup và kiểm kê các route phụ, gồm route MVC kế thừa `Warehouse/Dispose` quan sát được khi đọc endpoint metadata, thuộc SAPI-02C. Không có patch Serenity core. Kết quả ở đây áp dụng cho Development proof.
+
+## Kiểm chứng sau review PR #8
+
+Source `3f7cd0d40c61517803cdabe7bfc8cf394c2ac7f1` được kiểm chứng ngày 2026-12-04 theo múi giờ Asia/Bangkok trên cùng môi trường local. Cả hai SDK yêu cầu HTTPS ngay khi cấu hình transport, kể cả loopback. Test hồi quy kiểm tra từ chối HTTP trước bước lấy bearer. [Finding về HTTPS](https://github.com/chung6a8m/serenity-api/pull/8#discussion_r4802499596)
+
+Transport .NET sở hữu handler và tắt cookie cùng redirect tự động. Test dùng server HTTPS loopback thật, kiểm tra giữ status 302, 307 và 308, không gọi đích redirect và không gửi cookie từ CookieContainer hoặc Set-Cookie của response trước. Probe dùng constructor công khai mới nhận URI HTTPS. [Finding về handler .NET](https://github.com/chung6a8m/serenity-api/pull/8#discussion_r4802499610)
+
+Build Release đạt 0 lỗi, 0 cảnh báo. Suite SDK .NET đạt 17/17 và TypeScript đạt 19/19, 0 fail và 0 skip. Lệnh chạy SDK và kiểm tra artifact vẫn dùng các entry point ở trên.
