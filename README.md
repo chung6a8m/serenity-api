@@ -2,6 +2,8 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
+**[SAPI-03 đã CLOSED](docs/evidence/SAPI-03/closeout.md)** trong phạm vi Development proof: PR #10–#11 đã merge; Main CI trên `fe553ec1f3c416c10de802c73fc2b46aac81fca3` đạt SQL/TestServer 186/186, .NET SDK/native 19/19, TypeScript 20/20, web 3/3 và tooling 6/6, 0 fail/skip. Warehouse CRUD sử dụng Serenity handlers/UoW, OpenAPI 1.2.0 và hai client độc lập. Nine functional acceptance IDs đạt PASS · LOCAL_VERIFIED; mutation `ACC-MUTATION-005` vẫn NOT_VERIFIED. [Hồ sơ milestone](docs/evidence/SAPI-03/closeout.md).
+
 **[SAPI-02 đã CLOSED](docs/evidence/SAPI-02/closeout.md) trong phạm vi Development proof** sau khi PR #7–#9 merge và Main CI đạt lần lượt 125/125, 140/140, 170/170 SQL/TestServer tests. Host công bố OpenAPI 3.1 phiên bản 1.1.0 (bảy operation), SDK TypeScript/.NET độc lập và Lookup Warehouse có giới hạn, cùng phạm vi đọc với List/Retrieve. Xem [hồ sơ milestone](docs/evidence/SAPI-02/closeout.md), [kiểm kê endpoint](docs/evidence/SAPI-02C/endpoint-inventory.md) và [hướng dẫn bootstrap](docs/operations/bootstrap.md).
 
 ## Quyết định nền
@@ -45,9 +47,7 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 
 **SAPI-02A — HTTP/CSRF**, **SAPI-02B — OpenAPI/SDK** và **SAPI-02C — Lookup/limits/inventory** đã CLOSED theo [hồ sơ SAPI-02](docs/evidence/SAPI-02/closeout.md). CI trên source tích hợp cuối xác nhận SQL/TestServer 170/170, .NET SDK 17/17, TypeScript SDK 19/19 và tooling 6/6. Các chứng minh Chrome/Kestrel HTTPS của SAPI-02 giữ mức LOCAL_VERIFIED.
 
-**SAPI-03A — Warehouse CRUD** bổ sung tạo, sửa và xóa qua Serenity, phiên bản bản ghi, kiểm tra phạm vi và xác nhận commit. OpenAPI 1.2.0 công bố mười operation. Phạm vi kiểm chứng và trạng thái tích hợp được ghi trong [hồ sơ SAPI-03A](docs/evidence/SAPI-03A/closeout.md).
-
-**SAPI-03B — Hai client Warehouse độc lập** mở rộng [web client](clients/web-probe/README.md) và [CLI .NET](clients/dotnet-probe/README.md) để đọc và ghi Warehouse qua OpenAPI 1.2.0. Cả hai xử lý refresh, khôi phục bản nháp theo tài khoản và thu hồi phiên. Xem [hồ sơ SAPI-03B](docs/evidence/SAPI-03B/closeout.md).
+**SAPI-03A và SAPI-03B đã CLOSED** theo [closeout tích hợp](docs/evidence/SAPI-03/closeout.md). [Warehouse CRUD](docs/evidence/SAPI-03A/closeout.md) sử dụng Serenity handlers, optimistic concurrency, audit và record scope. [Web client](clients/web-probe/README.md) và [CLI .NET](clients/dotnet-probe/README.md) dùng OpenAPI 1.2.0, xử lý refresh, phân quyền và bản nháp theo subject; chi tiết local E2E tại [SAPI-03B](docs/evidence/SAPI-03B/closeout.md). **SAPI-04A** tiếp theo kiểm chứng phục hồi, khóa và vận hành host.
 
 ## Phạm vi repository
 
