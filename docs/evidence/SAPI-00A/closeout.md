@@ -2,7 +2,7 @@
 
 - Trạng thái **VERIFIED (LOCAL_VERIFIED)** cho [card SAPI-00A](../../roadmap/increments.md#sapi-00a--baseline-có-thể-tái-lập). Nhánh `codex/sapi-00a`, source chạy trên clone sạch `28bf74fca7a8b1c2351358bcdce6f607a53f4b4e`.
 - Phiên chạy ngày 04/12/2026 lúc 16:26 ICT, Windows x64 build 26300, SDK .NET `10.0.404`, ASP.NET Core runtime `10.0.15`. SQL Server 2017 Developer 64-bit `14.0.2150.2`, xác thực Windows qua TCP loopback. Phiên local dùng server cài trực tiếp.
-- SQL image của workflow Ubuntu được pin tại SQL Server 2022 CU28 với digest `sha256:e10cd49443c94dbdcb7a050987db22ff4d8c87052ac53768abe1ed848d3fcef6` ([workflow](../../../.github/workflows/bootstrap.yml)). Kết quả trên image cần bằng chứng từ run CI tương ứng.
+- SQL image của workflow Ubuntu được pin tại SQL Server 2022 CU28 với digest `sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f` ([workflow](../../../.github/workflows/bootstrap.yml)). Kết quả trên image cần bằng chứng từ run CI tương ứng.
 
 ## Kết quả
 
