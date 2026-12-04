@@ -9,6 +9,7 @@ using OpenIddict.Server;
 using OpenIddict.Validation;
 using OpenIddict.Validation.AspNetCore;
 using SerenityApi.Warehouse;
+using Serenity.Extensions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace SerenityApi.Authentication;
@@ -21,6 +22,7 @@ internal static class ProofAuthentication
     internal const string WebProbeOrigin = "http://127.0.0.1:4173";
     internal const string WebProbeRedirectUri = WebProbeOrigin + "/callback";
     internal const string WebProbeCorsPolicy = "WebProbe";
+    internal const string SessionCorsPolicy = "WebProbeSessions";
     internal const string DotNetProbeClientId = "sapi-dotnet-probe";
     internal const string DotNetProbeRedirectUri = "http://127.0.0.1:4174/callback";
     internal const string WarehouseAudience = "warehouse-api";
@@ -36,6 +38,10 @@ internal static class ProofAuthentication
         });
         services.AddScoped<IApiPrincipalAdapter, ApiPrincipalAdapter>();
         services.AddScoped<AccountSignInGate>();
+        services.AddScoped<AccountSecurityStore>();
+        services.AddScoped<IAccountTokenRevoker, AccountTokenRevoker>();
+        services.AddScoped<AccountTokenCleanup>();
+        services.AddScoped<SessionService>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<TokenFamilyLifecycle>();
         services.AddScoped<TokenFamilyCleanup>();
@@ -43,25 +49,32 @@ internal static class ProofAuthentication
         services.AddSingleton<LoginSourceThrottle>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, WarehouseAuthorizationResultHandler>();
         services.AddHttpContextAccessor();
-        services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, (CookieAuthenticationOptions options) =>
-        {
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-            options.Events.OnCheckSlidingExpiration = async context =>
+        services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
+            .Configure<TimeProvider>((options, clock) =>
             {
-                if (!context.ShouldRenew)
-                    return;
+                options.TimeProvider = clock;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                options.Events.OnCheckSlidingExpiration = async context =>
+                {
+                    if (!context.ShouldRenew)
+                        return;
 
-                var gate = context.HttpContext.RequestServices.GetRequiredService<AccountSignInGate>();
-                context.ShouldRenew = await gate.ResolveCookieAsync(
-                    context.Principal,
-                    context.HttpContext.RequestAborted) is not null;
-            };
-        });
+                    var gate = context.HttpContext.RequestServices.GetRequiredService<AccountSignInGate>();
+                    context.ShouldRenew = await gate.ResolveCookieAsync(
+                        context.Principal,
+                        context.HttpContext.RequestAborted) is not null;
+                };
+            });
         services.Configure<AntiforgeryOptions>(options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
-        services.AddCors(options => options.AddPolicy(WebProbeCorsPolicy, policy => policy
-            .WithOrigins(WebProbeOrigin)
-            .WithMethods(HttpMethods.Post)
-            .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType)));
+        services.AddCors(options =>
+        {
+            options.AddPolicy(WebProbeCorsPolicy, policy => policy
+                .WithOrigins(WebProbeOrigin).WithMethods(HttpMethods.Post)
+                .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType));
+            options.AddPolicy(SessionCorsPolicy, policy => policy
+                .WithOrigins(WebProbeOrigin).WithMethods(HttpMethods.Get, HttpMethods.Post)
+                .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType));
+        });
 
         services.AddOpenIddict()
             .AddCore(options =>

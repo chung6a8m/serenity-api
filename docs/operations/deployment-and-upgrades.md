@@ -87,6 +87,12 @@ Bootstrap gồm client registrations/scopes cần thiết và tài khoản quả
 
 Một transaction Serenity không tự bao gồm transaction EF Core. Những sự kiện như đổi/reset mật khẩu, vô hiệu hóa tài khoản hoặc thu hồi mọi phiên cần ghi security guard trong miền có thẩm quyền trước khi báo thành công; cleanup OpenIddict có thể retry theo lifecycle. Trong trạng thái cleanup pending, API/refresh vẫn phải bị chặn nếu guard yêu cầu. Nếu không ghi được trạng thái chặn, trả lỗi rõ ràng; không thông báo thu hồi hoàn tất.
 
+Khi chuyển môi trường proof từ SAPI-01B lên 01C, dừng các host 01B trước khi chạy `--migrate`. Lệnh áp dụng Default migrations trước, rồi áp dụng `AuthDbContext` migrations khi bật cấu hình proof. Cả hai context dùng cùng kết nối Default SQL Server. Khi đổi authorization code, transaction phát hành giữ khóa đọc trên revision của user và phiên trình duyệt cho tới lúc ghi xong family.
+
+Client đăng nhập lại sau lần nâng cấp này. Migration đưa các family cũ thiếu revision vào hàng đợi cleanup. Cookie, code và token cấp trước 01C thiếu dữ liệu binding mà host mới yêu cầu. Chỉ phục vụ traffic sau khi toàn bộ host đã chuyển phiên bản. Duy trì trạng thái thu hồi đã commit khi xử lý sự cố sau cutover.
+
+Dùng `UserCredentials.SetPassword` cho reset từ mã tin cậy. Kết nối SQL quản trị cập nhật trạng thái tài khoản cần các tùy chọn SET của filtered index, gồm `QUOTED_IDENTIFIER ON`. Với `sqlcmd`, dùng cờ `-I`.
+
 ## 7. Signing key, encryption key và Data Protection
 
 OpenIddict phân biệt signing credential và encryption credential; ASP.NET Core Data Protection có key ring riêng. Baseline JWT của dự án không tự chuyển sang Data Protection token format. Cấu hình key ring cookie không thay cho việc lưu khóa ký/giải mã OpenIddict. Nguồn: [OpenIddict credentials][oidc-keys].

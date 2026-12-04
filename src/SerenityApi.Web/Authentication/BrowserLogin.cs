@@ -46,6 +46,6 @@ internal readonly record struct BrowserLogin(Guid Id, DateTimeOffset AbsoluteExp
         var loginId = Id;
         return database.TokenFamilies.AnyAsync(family => family.BrowserLoginId == loginId &&
             family.Subject == subject && family.ClientId == clientId &&
-            (family.IdleExpiresAt <= now || family.AbsoluteExpiresAt <= now), cancellationToken);
+            (family.RevokedAt != null || family.IdleExpiresAt <= now || family.AbsoluteExpiresAt <= now), cancellationToken);
     }
 }

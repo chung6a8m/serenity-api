@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using SerenityApi.AppServices;
-using System.Globalization;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 
@@ -30,8 +29,9 @@ public sealed class PasswordChangeController(
         [FromForm] string? newPassword, [FromForm] string? confirmPassword, CancellationToken cancellationToken)
     {
         var principal = await ResolveCookieAsync(cancellationToken);
-        if (!int.TryParse(principal?.FindFirstValue(ClaimTypes.NameIdentifier), NumberStyles.None,
-                CultureInfo.InvariantCulture, out var userId))
+        if (principal is null ||
+            !AccountRevision.TryReadSubject(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
+            !AccountRevision.TryRead(principal, out var revision))
             return StatusCode(StatusCodes.Status403Forbidden);
 
         if (string.IsNullOrEmpty(currentPassword) || string.IsNullOrEmpty(newPassword) ||
@@ -40,7 +40,7 @@ public sealed class PasswordChangeController(
 
         try
         {
-            if (!credentials.ChangePassword(userId, currentPassword, newPassword))
+            if (!credentials.ChangePassword(userId, currentPassword, newPassword, revision))
                 return PasswordForm(failed: true);
         }
         catch (ValidationError)

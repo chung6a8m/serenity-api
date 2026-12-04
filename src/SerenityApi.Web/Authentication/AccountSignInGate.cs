@@ -1,7 +1,6 @@
-﻿using Microsoft.AspNetCore.Authentication.Cookies;
+﻿using Microsoft.EntityFrameworkCore;
 using OpenIddict.Abstractions;
 using SerenityApi.AppServices;
-using System.Globalization;
 using System.Security.Claims;
 
 namespace SerenityApi.Authentication;
@@ -9,30 +8,40 @@ namespace SerenityApi.Authentication;
 public sealed class AccountSignInGate(
     IApiPrincipalAdapter principalAdapter,
     UserCredentials credentials,
+    AuthDbContext database,
+    TimeProvider clock,
     IEnumerable<IPasswordSignInPolicy> signInPolicies,
     IEnumerable<IAccountSetupRequirement> setupRequirements)
 {
-    public ValueTask<ClaimsPrincipal?> ResolveCookieAsync(ClaimsPrincipal? cookie, CancellationToken cancellationToken)
+    public async ValueTask<ClaimsPrincipal?> ResolveCookieAsync(ClaimsPrincipal? cookie, CancellationToken cancellationToken)
     {
-        if (cookie?.Identity?.IsAuthenticated != true || cookie.FindFirstValue(ClaimTypes.NameIdentifier) is not { } userId)
-            return ValueTask.FromResult<ClaimsPrincipal?>(null);
+        if (cookie?.Identity?.IsAuthenticated != true ||
+            !BrowserLogin.TryRead(cookie, out var login) ||
+            login.AbsoluteExpiresAt <= clock.GetUtcNow() ||
+            await ResolveAsync(cookie, cancellationToken) is not { } principal)
+            return null;
 
-        var subject = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(OpenIddictConstants.Claims.Subject, userId)], CookieAuthenticationDefaults.AuthenticationScheme));
-        return ResolveAsync(subject, cancellationToken);
+        var storedDeadline = await database.BrowserLoginSessions.Where(session => session.Id == login.Id &&
+                session.RevokedAt == null)
+            .Select(session => (DateTimeOffset?)session.AbsoluteExpiresAt).SingleOrDefaultAsync(cancellationToken);
+
+        var now = clock.GetUtcNow();
+        return login.AbsoluteExpiresAt > now && storedDeadline > now ? principal : null;
     }
 
     public async ValueTask<ClaimsPrincipal?> ResolveAsync(ClaimsPrincipal authenticatedSubject,
         CancellationToken cancellationToken)
     {
-        var principal = await principalAdapter.ResolveAsync(authenticatedSubject, cancellationToken);
-        if (principal is null ||
-            !int.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), NumberStyles.None,
-                CultureInfo.InvariantCulture, out var userId))
+        if (!AccountRevision.TryRead(authenticatedSubject, out var revision) ||
+            !AccountRevision.TryReadSubject(authenticatedSubject.GetClaim(OpenIddictConstants.Claims.Subject), out var userId))
             return null;
 
         var user = await credentials.GetAccountAsync(userId, cancellationToken);
-        if (user is not { IsActive: 1 } || !UserCredentials.IsLocalSource(user.Source) ||
+        if (user is not { IsActive: 1 } || user.SecurityRevision != revision || !UserCredentials.IsLocalSource(user.Source))
+            return null;
+
+        var principal = await principalAdapter.ResolveAsync(authenticatedSubject, cancellationToken);
+        if (principal is null ||
             !string.Equals(principal.Identity?.Name, user.Username, StringComparison.Ordinal) ||
             signInPolicies.Any(policy => policy.GetDenial(user) is not null) ||
             setupRequirements.Any(requirement => requirement.IsRequired(principal)))
@@ -40,6 +49,7 @@ public sealed class AccountSignInGate(
             return null;
         }
 
+        AccountRevision.Attach((ClaimsIdentity)principal.Identity!, revision);
         return principal;
     }
 }

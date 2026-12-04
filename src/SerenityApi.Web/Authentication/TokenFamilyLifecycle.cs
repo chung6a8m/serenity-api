@@ -68,9 +68,19 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
         {
             var subject = principal.GetClaim(Claims.Subject) ?? throw new InvalidOperationException("Missing subject.");
             var clientId = context.ClientId ?? throw new InvalidOperationException("Missing client.");
-            if (!BrowserLogin.TryRead(principal, out var login) ||
-                await login.RequiresFreshCredentialsAsync(database, subject, clientId, clock.GetUtcNow(),
-                    context.CancellationToken))
+            if (!AccountRevision.TryReadSubject(subject, out var userId) ||
+                !AccountRevision.TryRead(principal, out var revision) ||
+                !BrowserLogin.TryRead(principal, out var login) ||
+                await LockBrowserLoginDeadlineAsync(userId, revision, login.Id, context.CancellationToken) is not { } storedDeadline)
+            {
+                context.Reject(Errors.InvalidGrant);
+                return;
+            }
+
+            if (storedDeadline < login.AbsoluteExpiresAt)
+                login = login with { AbsoluteExpiresAt = storedDeadline };
+            if (await login.RequiresFreshCredentialsAsync(database, subject, clientId, clock.GetUtcNow(),
+                context.CancellationToken))
             {
                 context.Reject(Errors.InvalidGrant);
                 return;
@@ -82,9 +92,11 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
                 Id = Guid.NewGuid(),
                 BrowserLoginId = login.Id,
                 Subject = subject,
+                SecurityRevision = revision,
                 ClientId = clientId,
                 AuthorizationId = principal.GetAuthorizationId() ?? throw new InvalidOperationException("Missing authorization."),
                 CreatedAt = now,
+                LastSeenAt = now,
                 AbsoluteExpiresAt = login.AbsoluteExpiresAt,
                 IdleExpiresAt = idleExpiresAt < login.AbsoluteExpiresAt ? idleExpiresAt : login.AbsoluteExpiresAt
             };
@@ -111,6 +123,7 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
                 family.IdleExpiresAt > now && family.AbsoluteExpiresAt > now)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(family => family.RefreshGeneration, family => family.RefreshGeneration + 1)
+                .SetProperty(family => family.LastSeenAt, now)
                 .SetProperty(family => family.IdleExpiresAt, family =>
                     family.AbsoluteExpiresAt < now + TokenFamily.IdleLifetime
                         ? family.AbsoluteExpiresAt : now + TokenFamily.IdleLifetime), context.CancellationToken);
@@ -136,6 +149,24 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
         absoluteDeadline = deadlines.AbsoluteExpiresAt;
         idleDeadline = deadlines.IdleExpiresAt;
         principal.SetClaim(TokenFamily.GenerationClaim, (generation + 1).ToString(CultureInfo.InvariantCulture));
+    }
+
+    private async Task<DateTimeOffset?> LockBrowserLoginDeadlineAsync(int userId, long revision, Guid loginId,
+        CancellationToken cancellationToken)
+    {
+        // Use the existing issuance transaction on Default. Hold shared locks in account,
+        // browser, family order so a successful mutation cannot miss a late family binding.
+        if (!await database.Database.SqlQuery<int>($"""
+            SELECT UserId AS [Value] FROM dbo.Users WITH (HOLDLOCK)
+            WHERE UserId = {userId} AND SecurityRevision = {revision} AND IsActive = 1
+            """).AnyAsync(cancellationToken))
+            return null;
+
+        return await database.BrowserLoginSessions.FromSqlInterpolated($"""
+            SELECT Id, AbsoluteExpiresAt, RevokedAt FROM auth.BrowserLoginSessions WITH (HOLDLOCK)
+            WHERE Id = {loginId}
+            """).Where(session => session.RevokedAt == null)
+            .Select(session => (DateTimeOffset?)session.AbsoluteExpiresAt).SingleOrDefaultAsync(cancellationToken);
     }
 
     internal void CapTokenExpirations(ProcessSignInContext context)

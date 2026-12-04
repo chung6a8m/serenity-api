@@ -48,6 +48,9 @@ public sealed class UserRow : LoggingRow<UserRow.RowFields>, IIdRow, INameRow, I
     [DisplayText("Activated"), NotNull, Insertable(false), Updatable(true)]
     public short? IsActive { get => fields.IsActive[this]; set => fields.IsActive[this] = value; }
 
+    [NotNull, Insertable(false), Updatable(false), MinSelectLevel(SelectLevel.Never)]
+    public long? SecurityRevision { get => fields.SecurityRevision[this]; set => fields.SecurityRevision[this] = value; }
+
     [DisplayText("Confirm Password"), Size(UserCredentials.MaximumPasswordLength), NotMapped]
     public string? PasswordConfirm { get => fields.PasswordConfirm[this]; set => fields.PasswordConfirm[this] = value; }
 
@@ -80,6 +83,7 @@ public sealed class UserRow : LoggingRow<UserRow.RowFields>, IIdRow, INameRow, I
         public StringField UserImage = null!;
         public DateTimeField LastDirectoryUpdate = null!;
         public Int16Field IsActive = null!;
+        public Int64Field SecurityRevision = null!;
 
         public StringField Password = null!;
         public StringField PasswordConfirm = null!;

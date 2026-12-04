@@ -430,7 +430,8 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
         List<string> authTables = [];
         while (await tables.ReadAsync(Cancellation))
             authTables.Add(tables.GetString(0));
-        Assert.Equal(new[] { "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictScopes", "OpenIddictTokens", "TokenFamilies", "__EFMigrationsHistory" },
+        Assert.Equal(new[] { "BrowserLoginSessions", "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictScopes",
+            "OpenIddictTokens", "TokenFamilies", "__EFMigrationsHistory" },
             authTables);
 
         using var restartedClient = fixture.CreateClient();
@@ -600,7 +601,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
 
     private Task<SqlConnection> OpenSql() => OpenSql(fixture);
 
-    private static async Task<SqlConnection> OpenSql(AuthenticationFixture fixture)
+    private static async Task<SqlConnection> OpenSql(ApiFixture fixture)
     {
         var connection = new SqlConnection(fixture.ConnectionString);
         try
@@ -618,7 +619,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
     private Task<FixtureUser> CreateUser(string name, bool allowRead, bool exactUsername = false) =>
         CreateUser(fixture, name, allowRead, exactUsername);
 
-    internal static async Task<FixtureUser> CreateUser(AuthenticationFixture fixture, string name, bool allowRead,
+    internal static async Task<FixtureUser> CreateUser(ApiFixture fixture, string name, bool allowRead,
         bool exactUsername = false)
     {
         var username = exactUsername ? name : $"sapi-{name}-{Guid.NewGuid():N}";

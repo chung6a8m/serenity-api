@@ -14,6 +14,7 @@ public sealed class BrowserAuthenticationController(
     AccountSignInGate signInGate,
     LoginSourceThrottle sourceThrottle,
     IAntiforgery antiforgery,
+    AuthDbContext database,
     TimeProvider clock) : Controller
 {
     private const string CookieScheme = CookieAuthenticationDefaults.AuthenticationScheme;
@@ -42,23 +43,28 @@ public sealed class BrowserAuthenticationController(
             return LoginPage(returnUrl, invalidCredentials: true);
         }
 
-        var subject = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(OpenIddictConstants.Claims.Subject, user.Id)], CookieScheme));
-        var principal = await signInGate.ResolveAsync(subject, cancellationToken);
+        var subject = new ClaimsIdentity([new Claim(OpenIddictConstants.Claims.Subject, user.Id)], CookieScheme);
+        AccountRevision.Attach(subject, user.SecurityRevision);
+        var principal = await signInGate.ResolveAsync(new ClaimsPrincipal(subject), cancellationToken);
         if (principal is null || !string.Equals(principal.Identity?.Name, username, StringComparison.Ordinal))
             return LoginPage(returnUrl, invalidCredentials: true);
 
         var cookieIdentity = new ClaimsIdentity(principal.Claims, CookieScheme);
-        BrowserLogin.Start(clock.GetUtcNow()).Attach(cookieIdentity);
+        var login = BrowserLogin.Start(clock.GetUtcNow());
+        login.Attach(cookieIdentity);
+        database.BrowserLoginSessions.Add(new BrowserLoginSession { Id = login.Id, AbsoluteExpiresAt = login.AbsoluteExpiresAt });
+        await database.SaveChangesAsync(cancellationToken);
         await HttpContext.SignInAsync(CookieScheme, new ClaimsPrincipal(cookieIdentity));
 
         if (returnUrl is not null)
             return LocalRedirect(returnUrl);
 
         var changePasswordUrl = HtmlEncoder.Default.Encode(Request.PathBase.Add("/Account/ChangePassword").ToUriComponent());
+        var logoutUrl = HtmlEncoder.Default.Encode(Request.PathBase.Add("/Account/Logout").ToUriComponent());
         return AuthenticationHtml.Page(Response, "Signed in", $"""
             <p>Your account is signed in.</p>
             <p><a href="{changePasswordUrl}">Change password</a></p>
+            <p><a href="{logoutUrl}">Sign out</a></p>
             """);
     }
 

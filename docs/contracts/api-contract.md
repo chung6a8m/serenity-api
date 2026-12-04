@@ -194,17 +194,19 @@ Lớp ánh xạ lỗi phải bao phủ cả authentication challenge trước ac
 
 Không dùng nguyên trạng `UserDataScript` làm `/me`. Nguồn Serene cho phép gọi script này với permission `*`; semantics và cache của dynamic script không thay cho bearer endpoint cá nhân có HTTP `no-store`. Nguồn: [UserDataScript][src-user-data], [DynamicScriptMiddleware][src-dynamic-data].
 
-DTO session dự kiến dùng PascalCase và phải được khóa cùng tài liệu xác thực:
+Các route session của SAPI-01C chọn bearer scheme tường minh và dùng DTO PascalCase.
 
-| DTO | Các field dự kiến |
+| DTO | Các field |
 | --- | --- |
-| Phần tử trong `Entities` của session list | `SessionId`, `IsCurrent`, `CreatedAt`, `LastSeenAt`, `AbsoluteExpiresAt`, `ClientId`, `DeviceLabel` tùy chọn |
+| Phần tử trong `Entities` của session list | `SessionId`, `IsCurrent`, `CreatedAt`, `LastSeenAt`, `AbsoluteExpiresAt`, `ClientId` |
 | Revoke một phiên | `SessionId` bắt buộc |
 | Revoke tất cả | Request rỗng; thu hồi cả phiên hiện tại |
 
-`SessionId` là định danh opaque do ứng dụng cấp cho session/family, không phải token hoặc OpenIddict authorization ID được xuất thẳng. Label thiết bị do client cung cấp chỉ là văn bản hiển thị không đáng tin. `LastSeenAt` là metadata hiển thị; việc đọc danh sách phiên hoặc cập nhật metadata không tự gia hạn idle/absolute lifetime. Endpoint luôn kiểm tra session thuộc `sub` hiện tại; thông tin tài khoản khác không được lộ qua response hoặc sự khác nhau giữa mã lỗi.
+`SessionId` là GUID opaque do ứng dụng cấp cho family. Danh sách gồm các family còn hiệu lực của tài khoản và đánh dấu family đã cấp bearer đang gọi. `LastSeenAt` ghi lần cấp hoặc refresh gần nhất. Đọc danh sách giữ nguyên cả hai hạn idle và absolute. Hai command nhận JSON và trả `ServiceResponse`. ID không tồn tại và ID ngoài phạm vi người gọi cùng trả `404 EntityNotFound`.
 
-Session list và response thao tác cá nhân đều `no-store`. Revoke chỉ báo thành công sau khi trạng thái chặn session được ghi bền vững; cleanup phụ trợ có thể retry theo lifecycle đã định nghĩa. Revoke lặp lại với một phiên thuộc người gọi đã bị thu hồi có thể trả thành công theo hợp đồng idempotent riêng của command này. Điều đó không mở rộng thành bảo đảm idempotency cho CRUD nghiệp vụ.
+Session list và response thao tác cá nhân đều `no-store`. Revoke trả thành công sau khi trạng thái chặn được ghi bền vững. Một bearer còn hợp lệ có thể revoke lại family cũ thuộc chính tài khoản theo hợp đồng idempotent của lệnh này. Revoke-all bao gồm bearer đang gọi và vô hiệu hóa các cookie đã cấp trước lúc commit. Trình duyệt dùng form `POST /Account/Logout` có antiforgery để chấm dứt lần đăng nhập trình duyệt hiện tại và các family đã cấp từ lần đăng nhập đó.
+
+Sau khi thu hồi một family, lần đăng nhập trình duyệt đã cấp family đó phải xác thực lại trước khi cấp token mới cho cùng client. Authorization code đã cấp từ lần đăng nhập đó cho cùng client cũng bị từ chối khi đổi lấy token. Các client khác trên cùng cookie tiếp tục hoạt động nếu phiên của chúng còn hiệu lực.
 
 ## 9. Lookup, file và các mặt API bổ sung
 
