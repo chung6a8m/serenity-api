@@ -2,6 +2,7 @@
 using Serenity.Extensions.DependencyInjection;
 using SerenityApi.Administration;
 using SerenityApi.AppServices;
+using SerenityApi.Warehouse;
 
 namespace SerenityApi.Initialization;
 
@@ -12,6 +13,7 @@ internal static class BootstrapServices
         var mvc = services.AddControllersWithViews(options =>
         {
             options.Filters.Add<AutoValidateAntiforgeryTokenAttribute>();
+            options.Conventions.Add(new ServiceEndpointActionConvention());
         });
         // Only this application's controllers are eligible for routing.
         mvc.ConfigureApplicationPartManager(manager =>
@@ -26,6 +28,11 @@ internal static class BootstrapServices
         services.Configure<JsonOptions>(options => JSON.Defaults.Populate(options.JsonSerializerOptions));
         services.Configure<UserEntityOptions>(options => options.RowType = typeof(UserRow));
         services.Configure<ConnectionStringOptions>(configuration.GetSection("ConnectionStrings"));
+        services.AddOptions<WarehouseRequestLimits>()
+            .BindConfiguration("Warehouse")
+            .Validate(limits => limits.MaxJsonBodyBytes is > 0 and <= 65536,
+                "Warehouse:MaxJsonBodyBytes must be between 1 and 65536.")
+            .ValidateOnStart();
         services.ConfigureSection<PermissionServiceOptions>(configuration);
         services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

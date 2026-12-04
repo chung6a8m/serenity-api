@@ -139,8 +139,8 @@ try {
       .click({ timeout: 10_000 });
     await signIn(page, user, password);
     const webResult = mode === 'reader'
-      ? 'List 200, Retrieve 200, synthetic fixture and field selection match'
-      : 'List 403, Retrieve 403, AccessDenied';
+      ? 'List 200, Lookup 200, Retrieve 200, synthetic fixture and field selection match'
+      : 'List 403, Lookup 403, Retrieve 403, AccessDenied';
     await page.getByText(webResult, { exact: true }).waitFor({ timeout: 10_000 });
     console.log(`Web probe ${mode}: ${webResult}`);
     await context.close();
@@ -250,7 +250,7 @@ try {
       console.error(`Token proxy failed at ${operation}.`);
     }
   });
-  const readerResult = 'List 200, Retrieve 200, synthetic fixture and field selection match';
+  const readerResult = 'List 200, Lookup 200, Retrieve 200, synthetic fixture and field selection match';
   await refreshPage.goto(probeOrigin, { timeout: 10_000 });
   await refreshPage.getByRole('button', { name: 'Check Warehouse reads' }).click({ timeout: 10_000 });
   await signIn(refreshPage, accounts[0][1], accounts[0][2]);

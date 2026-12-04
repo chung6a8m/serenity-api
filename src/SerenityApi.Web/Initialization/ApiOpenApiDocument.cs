@@ -20,10 +20,13 @@ internal static class ApiOpenApiDocument
     private static readonly Dictionary<(Type Controller, string Action), Operation> Operations = new()
     {
         [(typeof(WarehouseEndpoint), nameof(WarehouseEndpoint.List))] =
-            new("WarehouseList", "WarehousePage", true, "ListInput", Warehouse: true, BodyType: typeof(ListRequest)),
+            new("WarehouseList", "WarehousePage", true, "ListInput", Warehouse: true, BodyType: typeof(WarehouseListRequest)),
+        [(typeof(WarehouseEndpoint), nameof(WarehouseEndpoint.Lookup))] =
+            new("WarehouseLookup", "WarehouseLookupResponse", true, "WarehouseLookupRequest",
+                Warehouse: true, BodyType: typeof(WarehouseLookupRequest)),
         [(typeof(WarehouseEndpoint), nameof(WarehouseEndpoint.Retrieve))] =
             new("WarehouseRetrieve", "WarehouseDetail", true, "RetrieveInput", CanReturnNotFound: true,
-                Warehouse: true, BodyType: typeof(RetrieveRequest)),
+                Warehouse: true, BodyType: typeof(WarehouseRetrieveRequest)),
         [(typeof(MeController), nameof(MeController.Get))] = new("GetMe", "MeResponse", true),
         [(typeof(SessionController), nameof(SessionController.List))] = new("ListSessions", "SessionList", true),
         [(typeof(SessionController), nameof(SessionController.Revoke))] =
@@ -46,9 +49,7 @@ internal static class ApiOpenApiDocument
         foreach (var endpoint in routeEndpoints)
         {
             var controller = endpoint.Metadata.GetMetadata<ControllerActionDescriptor>();
-            // MVC also discovers inherited infrastructure methods and test-only controllers.
-            if (controller is not null && (controller.ControllerTypeInfo.Assembly != typeof(Program).Assembly ||
-                controller.MethodInfo.DeclaringType != controller.ControllerTypeInfo.AsType()))
+            if (controller is not null && controller.ControllerTypeInfo.Assembly != typeof(Program).Assembly)
                 continue;
             var route = endpoint.RoutePattern.RawText!;
             if (controller is null ||
@@ -87,8 +88,8 @@ internal static class ApiOpenApiDocument
             ["info"] = new JsonObject
             {
                 ["title"] = "Serenity API",
-                ["version"] = "1.0.0",
-                ["description"] = "Development v1 HTTP contract. Warehouse schemas describe the supported client subset. " +
+                ["version"] = "1.1.0",
+                ["description"] = "Development v1 HTTP contract. Warehouse JSON requests have a configurable body size limit (16 KiB by default). " +
                     "A method unsupported by a published route receives 405 with Allow. OAuth/OIDC has its own protocol contract."
             },
             ["paths"] = paths,
@@ -128,7 +129,10 @@ internal static class ApiOpenApiDocument
             responses[415] = "Unsupported request media type.";
         }
         if (operation.Warehouse)
+        {
             responses[403] = "The bearer lacks Warehouse read scope or permission.";
+            responses[413] = "The request body exceeds the configured Warehouse JSON byte limit.";
+        }
         if (operation.CanReturnNotFound)
             responses[404] = "No matching resource is visible to the caller.";
 

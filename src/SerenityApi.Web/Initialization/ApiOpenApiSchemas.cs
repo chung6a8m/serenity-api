@@ -7,28 +7,23 @@ internal static class ApiOpenApiSchemas
     public static JsonObject Create()
     {
         var listInput = Object(
-            ("Skip", Describe(Nullable(Int32(minimum: 0)), "null has the same meaning as zero.")),
-            ("Take", Describe(Nullable(Int32(minimum: 0)), "The server uses 50 when absent, null or zero and caps positive values at 200.")),
+            ("Skip", PageSkip()),
+            ("Take", PageTake()),
             ("ExcludeTotalCount", Nullable(Boolean())),
             ("IncludeMore", Nullable(Boolean())),
-            ("Sort", Nullable(ArrayOf(new JsonObject
-            {
-                ["type"] = "string",
-                ["pattern"] = "^(WarehouseId|Code|Name|Note)( desc)?$",
-                ["examples"] = new JsonArray("Name", "Name desc")
-            }))),
+            ("Sort", WarehouseSort()),
             ("Criteria", Nullable(Criteria())),
             ("EqualityFilter", Describe(new JsonObject
             {
                 ["anyOf"] = new JsonArray(Ref("WarehouseEqualityFilter"), new JsonObject { ["type"] = "null" })
             }, "Filter by public field values. A null value is ignored.")),
-            ("ExcludeColumns", Nullable(ArrayOf(WarehouseColumn()))),
-            ("IncludeColumns", Nullable(ArrayOf(WarehouseColumn()))),
-            ("ContainsText", Nullable(Text())));
+            ("ExcludeColumns", ExcludedWarehouseColumns()),
+            ("IncludeColumns", Nullable(ArrayOf(WarehouseColumn(), maxItems: 4))),
+            ("ContainsText", Nullable(Text(maxLength: 256))));
         var retrieveInput = Require(Object(
             ("EntityId", Text("uuid")),
-            ("ExcludeColumns", Nullable(ArrayOf(WarehouseColumn()))),
-            ("IncludeColumns", Nullable(ArrayOf(WarehouseColumn())))), "EntityId");
+            ("ExcludeColumns", ExcludedWarehouseColumns()),
+            ("IncludeColumns", Nullable(ArrayOf(WarehouseColumn(), maxItems: 4)))), "EntityId");
 
         return new JsonObject
         {
@@ -36,21 +31,34 @@ internal static class ApiOpenApiSchemas
             ["RetrieveInput"] = retrieveInput,
             ["WarehouseEqualityFilter"] = Object(
                 ("WarehouseId", Nullable(Text("uuid"))),
-                ("Code", Nullable(Text())),
-                ("Name", Nullable(Text())),
-                ("Note", Nullable(Text()))),
+                ("Code", Nullable(Text(maxLength: 32))),
+                ("Name", Nullable(Text(maxLength: 256))),
+                ("Note", Nullable(Text(maxLength: 1000)))),
             ["WarehouseRow"] = Object(
                 ("WarehouseId", Text("uuid")),
                 ("Code", Text(maxLength: 32)),
                 ("Name", Text(maxLength: 256)),
                 ("Note", Describe(Text(maxLength: 1000), "Omitted when null or excluded from selection."))),
             ["WarehousePage"] = Require(Object(
-                ("Entities", ArrayOf(Ref("WarehouseRow"))),
+                ("Entities", ArrayOf(Ref("WarehouseRow"), maxItems: 200)),
                 ("TotalCount", Int32(minimum: 0)),
                 ("Skip", Int32(minimum: 0)),
-                ("Take", Int32(minimum: 0)),
+                ("Take", Int32(minimum: 1, maximum: 200)),
                 ("More", Boolean())), "Entities", "TotalCount", "Skip", "Take"),
             ["WarehouseDetail"] = Require(Object(("Entity", Ref("WarehouseRow"))), "Entity"),
+            ["WarehouseLookupRequest"] = Object(
+                ("Search", Describe(Nullable(Text(maxLength: 100)),
+                    "Searches Code or Name after trimming. Omitted, null or whitespace-only values match all visible warehouses.")),
+                ("Skip", PageSkip()),
+                ("Take", PageTake())),
+            ["WarehouseLookupItem"] = Require(Object(
+                ("WarehouseId", Text("uuid")),
+                ("Name", Text(maxLength: 256))), "WarehouseId", "Name"),
+            ["WarehouseLookupResponse"] = Require(Object(
+                ("Entities", Describe(ArrayOf(Ref("WarehouseLookupItem"), maxItems: 200), "Ordered by Name, then WarehouseId.")),
+                ("Skip", Int32(minimum: 0)),
+                ("Take", Int32(minimum: 1, maximum: 200)),
+                ("More", Boolean())), "Entities", "Skip", "Take", "More"),
             ["MeResponse"] = Require(Object(
                 ("Subject", Describe(Text(), "Stable account subject.")),
                 ("DisplayName", Text()),
@@ -97,24 +105,60 @@ internal static class ApiOpenApiSchemas
                 ["items"] = WarehouseColumn()
             },
             new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("=", "!=", ">", ">=", "<", "<=") },
-            Text()),
-        ["if"] = new JsonObject
-        {
-            ["type"] = "array",
-            ["prefixItems"] = new JsonArray(ArrayOf(new JsonObject { ["const"] = "WarehouseId" }))
-        },
-        ["then"] = new JsonObject
-        {
-            ["prefixItems"] = new JsonArray(new JsonObject(), new JsonObject(), Text("uuid"))
-        },
+            Text(maxLength: 1000)),
+        ["allOf"] = new JsonArray(
+            CriteriaValue("WarehouseId", Text("uuid")),
+            CriteriaValue("Code", Text(maxLength: 32)),
+            CriteriaValue("Name", Text(maxLength: 256))),
         ["examples"] = new JsonArray(new JsonArray(new JsonArray("Code"), "=", "SAPI-DEMO"))
     }, "Native Serenity comparison criteria for a single public field. WarehouseId requires a UUID value.");
+
+    private static JsonObject CriteriaValue(string column, JsonObject value) => new()
+    {
+        ["if"] = new JsonObject { ["prefixItems"] = new JsonArray(ArrayOf(new JsonObject { ["const"] = column })) },
+        ["then"] = new JsonObject { ["prefixItems"] = new JsonArray(new JsonObject(), new JsonObject(), value) }
+    };
+
+    private static string[] WarehouseColumns => ["WarehouseId", "Code", "Name", "Note"];
 
     private static JsonObject WarehouseColumn() => new()
     {
         ["type"] = "string",
-        ["enum"] = new JsonArray("WarehouseId", "Code", "Name", "Note")
+        ["enum"] = new JsonArray(WarehouseColumns.Select(column => (JsonNode?)column).ToArray())
     };
+
+    private static JsonObject WarehouseSort()
+    {
+        var schema = Nullable(ArrayOf(new JsonObject
+        {
+            ["type"] = "string",
+            ["pattern"] = "^(WarehouseId|Code|Name|Note)( desc)?$",
+            ["examples"] = new JsonArray("Name", "Name desc")
+        }, maxItems: 4));
+        schema["uniqueItems"] = true;
+        schema["allOf"] = new JsonArray(WarehouseColumns.Select(column => (JsonNode?)new JsonObject
+        {
+            ["not"] = new JsonObject
+            {
+                ["type"] = "array",
+                ["allOf"] = new JsonArray(Contains(column), Contains(column + " desc"))
+            }
+        }).ToArray());
+        return Describe(schema, "Each field may appear at most once, regardless of direction.");
+    }
+
+    private static JsonObject ExcludedWarehouseColumns()
+    {
+        var schema = Nullable(ArrayOf(WarehouseColumn(), maxItems: 4));
+        schema["not"] = new JsonObject
+        {
+            ["type"] = "array",
+            ["allOf"] = new JsonArray(WarehouseColumns.Select(column => (JsonNode?)Contains(column)).ToArray())
+        };
+        return Describe(schema, "At least one public column must remain in the projection.");
+    }
+
+    private static JsonObject Contains(string value) => new() { ["contains"] = new JsonObject { ["const"] = value } };
 
     private static JsonObject Object(params (string Name, JsonObject Schema)[] properties)
     {
@@ -130,9 +174,9 @@ internal static class ApiOpenApiSchemas
         return schema;
     }
 
-    private static JsonObject Int32(int minimum) => new()
+    private static JsonObject Int32(int minimum, int maximum = int.MaxValue) => new()
     {
-        ["type"] = "integer", ["format"] = "int32", ["minimum"] = minimum, ["maximum"] = int.MaxValue
+        ["type"] = "integer", ["format"] = "int32", ["minimum"] = minimum, ["maximum"] = maximum
     };
 
     private static JsonObject Text(string? format = null, int? maxLength = null)
@@ -145,7 +189,18 @@ internal static class ApiOpenApiSchemas
         return schema;
     }
 
-    private static JsonObject ArrayOf(JsonObject item) => new() { ["type"] = "array", ["items"] = item };
+    private static JsonObject ArrayOf(JsonObject item, int? maxItems = null)
+    {
+        var schema = new JsonObject { ["type"] = "array", ["items"] = item };
+        if (maxItems is not null)
+            schema["maxItems"] = maxItems;
+        return schema;
+    }
+
+    private static JsonObject PageSkip() => Describe(Nullable(Int32(minimum: 0)), "Omitted or null uses zero.");
+
+    private static JsonObject PageTake() => Describe(Nullable(Int32(minimum: 0)),
+        "The server uses 50 when absent, null or zero and caps positive values at 200.");
 
     private static JsonObject Boolean() => new() { ["type"] = "boolean" };
 

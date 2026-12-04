@@ -155,6 +155,10 @@ Client cung cấp access token hoặc một `RefreshSession` cho transport. Mỗ
 
 CI tái xuất artifact từ host và so byte với snapshot, rồi kiểm tra file sinh. Trong PR, CI lấy snapshot từ commit nhánh đích và chạy `node scripts/api-contract.mjs compare BASE.json CANDIDATE.json`. Bộ so sánh báo các thay đổi cấu trúc cần đánh giá, kể cả bổ sung có khả năng tương thích. Đánh giá backwards compatibility và quyết định version hoặc migration trước khi chấp nhận baseline mới. Việc sửa snapshot trong PR vẫn để lại khác biệt với nhánh đích.
 
+Đối với thay đổi có chủ đích, CI đối chiếu cả SHA-256 của baseline và candidate theo [lịch sử chuyển đổi contract](api-v1.transitions.json) và in tất cả JSON Pointer thay đổi. Nếu một trong hai artifact đổi byte, cặp đã ghi hết hiệu lực. Lệnh `compare` không kèm tệp chuyển đổi vẫn trả mã lỗi khi phát hiện khác biệt cấu trúc.
+
+SAPI-02C dùng contract `1.1.0` trên cùng `/api/v1` của Development proof. Một số payload được schema `1.0.0` chấp nhận giờ trả `400 InvalidRequest` hoặc `413 RequestTooLarge` khi vượt giới hạn thực thi. Client cần gửi các giá trị trong giới hạn `1.1.0` và giảm kích thước request nếu gặp `413`. Sinh lại SDK từ artifact mới để gọi Lookup và dùng `More` để phân trang. [Giới hạn và tham số công khai](api-contract.md#5-list-filter-sort-và-giới-hạn).
+
 Client gửi field theo schema mà nó biết; backend tiếp tục strict với request không thuộc contract. Đối với response, SDK nên chịu được field bổ sung không dùng đến khi điều này không làm mất ràng buộc kiểu. Không vô hiệu hóa strict request server để che một thay đổi không tương thích của SDK.
 
 Chỉ nâng phiên bản framework backend không bắt buộc build lại mọi client. Ngược lại, đổi public field, semantics null, dạng ID/decimal, scope, status hoặc route có thể phá contract dù phiên bản NuGet chỉ tăng patch. Quyết định tương thích dựa trên diff và tests, không chỉ tên phiên bản package.

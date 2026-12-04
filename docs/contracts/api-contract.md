@@ -113,7 +113,7 @@ Serenity đăng ký `SafeInt64JsonConverter`, nhưng Row cũng chuyển đổi t
 
 ## 5. List, filter, sort và giới hạn
 
-Baseline triển khai đặt mặc định **50 bản ghi**, tối đa **200 bản ghi mỗi trang**. Đây là giá trị ứng dụng lựa chọn, không phải tuyên bố về mặc định upstream. Bỏ `Take` hoặc gửi `Take = 0` dùng mặc định 50; `Take > 200` được giới hạn còn 200 và response `Take` thể hiện kích thước hiệu lực; `Skip` hoặc `Take` âm bị từ chối. Cấu hình có thể được thử sớm ở `02A`; nghiệm thu limits ở `02C` phải xác nhận các trường hợp trên và các tùy chọn tính tổng qua HTTP thật. Không public hóa đường bỏ giới hạn phân trang.
+Warehouse List và Lookup dùng mặc định **50 bản ghi** và tối đa **200 bản ghi mỗi trang**. `Take` vắng, `null` hoặc `0` dùng mặc định 50. Giá trị lớn hơn 200 dùng 200. Response `Take` báo kích thước trang hiệu lực. `Skip` vắng hoặc `null` dùng 0. `Skip` hoặc `Take` âm trả `400 InvalidRequest`.
 
 Ví dụ request chuẩn tối thiểu:
 
@@ -147,6 +147,18 @@ Các yêu cầu bắt buộc khi mở List công khai:
 - `TotalCount = 0` không chứng minh danh sách trống khi request loại bỏ việc tính tổng. Nếu chọn `IncludeMore`, client xử lý `More` theo schema thực tế. Nguồn: [ListRequest][src-list-request], [ListResponse][src-list-response].
 
 Export đầy đủ là một thao tác riêng có permission, giới hạn khối lượng và cơ chế vận hành riêng. Không lấy trang List bị giới hạn rồi gắn nhãn “đã xuất toàn bộ”. Quyền bỏ giới hạn chỉ thuộc mã server được kiểm soát. Khả năng này đã có điểm mở rộng server-only trong native `ListRequest`, nhưng một export production vẫn cần thiết kế và proof riêng. Nguồn: [ListRequest][src-list-request].
+
+Warehouse áp dụng các giới hạn sau trước khi xử lý truy vấn.
+
+| Input | Giới hạn |
+| --- | --- |
+| JSON body của List, Retrieve và Lookup | `Warehouse:MaxJsonBodyBytes` mặc định 16.384 byte. Vượt giới hạn trả `413 RequestTooLarge`. |
+| Column selection và sort | `WarehouseId`, `Code`, `Name`, `Note`. Tối đa bốn phần tử trong mỗi danh sách. Sort dùng tối đa một lần cho mỗi field. Projection phải giữ lại ít nhất một field công khai. |
+| Criteria | Một phép so sánh `[[field], operator, value]` với một field công khai và toán tử `=`, `!=`, `>`, `>=`, `<`, `<=`. |
+| EqualityFilter và giá trị Criteria | UUID dạng `D` cho `WarehouseId`. `Code` tối đa 32, `Name` tối đa 256, `Note` tối đa 1.000 ký tự. `null` trong EqualityFilter bỏ qua field đó. |
+| `ContainsText` | Tối đa 256 ký tự. |
+| Thuộc tính ngoài DTO | Trả `400 InvalidRequest`, gồm các cờ nội bộ về phân trang, xóa mềm, distinct và column selection mode. |
+| Lệnh SQL | Timeout 5 giây cho mỗi lệnh truy vấn Warehouse. |
 
 ## 6. Ghi dữ liệu và transaction
 
@@ -213,13 +225,15 @@ Sau khi thu hồi một family, lần đăng nhập trình duyệt đã cấp fa
 
 ## 9. Lookup, file và các mặt API bổ sung
 
-Serenity có đường dynamic data JSON và lookup script; không được kết luận toàn bộ lookup chỉ có JavaScript. Tuy nhiên, baseline cho client độc lập ưu tiên lookup JSON có permission rõ ràng, chỉ trả ID/nhãn cần thiết và có tìm kiếm/phân trang giới hạn. Mọi lookup phải dùng cùng phạm vi dữ liệu với CRUD. Cổng `02C` inventory các script và route được giữ lại, route bị tắt và dữ liệu được cache. Nguồn: [DynamicScriptMiddleware][src-dynamic-data], [LookupScript][src-lookup].
+`POST /api/v1/Warehouse/Lookup` dùng bearer có scope `warehouse.read` và quyền `Warehouse:Read`. Request JSON nhận `Search`, `Skip`, `Take`. `Search` tối đa 100 ký tự và được trim trước khi tìm theo `Code` hoặc `Name`. Giá trị vắng, `null` hoặc toàn khoảng trắng tìm trong toàn bộ tập Warehouse người gọi được thấy. So khớp văn bản theo collation của SQL Server.
 
-Upload/download chưa mặc nhiên thuộc lát cắt Warehouse. Nếu mở tính năng này, thiết kế phải dùng storage abstraction hiện có của Serenity và chốt tối thiểu: multipart contract, giới hạn kích thước/số file/loại nội dung, quyền upload tạm, quyền gắn vào bản ghi, quyền download, thời hạn dọn file tạm và lưu trữ bền vững. Không để client đưa đường dẫn tùy ý hoặc dùng token file tạm của người khác. Download không được lách permission qua static public URL. Cổng `02C` chứng minh phạm vi tính năng trước khi công bố route nhị phân trong v1.
+Response luôn có `Entities`, `Skip`, `Take` và `More`, với `More` báo còn bản ghi ở trang kế tiếp. Mỗi item chỉ chứa `WarehouseId` và `Name`, sắp theo `Name` rồi `WarehouseId`. Phản hồi dùng `Cache-Control: no-store`. List, Retrieve và Lookup đều áp dụng cùng phạm vi phía server. Bản ghi dùng chung có `ReadOwnerUserId` null. Bản ghi có owner chỉ hiện với subject tương ứng. Cột đó thuộc schema lưu trữ, nằm ngoài DTO và không được dùng làm filter hoặc selection từ client.
+
+Upload, download, export, DynamicData, DynJS và admin/demo hiện đóng. Hồ sơ inventory ghi các đường giữ lại cho health, đăng nhập, OpenID Connect và API bearer. Khi mở file, cần contract multipart, giới hạn kích thước/số file/loại nội dung, quyền upload tạm, quyền gắn vào bản ghi, quyền download và retention trước khi công bố route. [Inventory SAPI-02C](../evidence/SAPI-02C/endpoint-inventory.md).
 
 ## 10. OpenAPI và tiêu chí phát hành contract
 
-SAPI-02B xuất OpenAPI 3.1 từ route và bearer metadata của host, kiểm tra binding Warehouse qua MVC ApiExplorer, và định nghĩa schema công khai trong mã ứng dụng. Artifact có sáu operation gồm Warehouse List/Retrieve, `/me`, session list và hai lệnh thu hồi phiên. [Fixture serializer](serialization-fixture.json) ghi payload của fixture test cho Row và giá trị biên. Quy trình xuất, sinh SDK và so sánh baseline nằm trong [tích hợp client](client-integration.md#9-sdk-version-và-quy-trình-phát-hành).
+Host xuất OpenAPI 3.1 từ route và bearer metadata, kiểm tra binding Warehouse qua MVC ApiExplorer và định nghĩa schema công khai trong mã ứng dụng. Phiên bản contract `1.1.0` có bảy operation gồm Warehouse List/Lookup/Retrieve, `/me`, session list và hai lệnh thu hồi phiên. [Fixture serializer](serialization-fixture.json) ghi payload test cho Row và giá trị biên. Quy trình xuất, sinh SDK và so sánh baseline nằm trong [tích hợp client](client-integration.md#9-sdk-version-và-quy-trình-phát-hành).
 
 Danh sách kiểm chứng bắt buộc:
 
@@ -232,7 +246,7 @@ Danh sách kiểm chứng bắt buộc:
 - TypeScript client trung lập và C# client sinh/biên dịch từ cùng artifact. `02B` chứng minh auth, các route List/Retrieve đã có và schema fixtures; `03A` bổ sung contract khi Warehouse CRUD hoàn chỉnh; `03B` chạy toàn bộ CRUD và lỗi đại diện ở cả hai client mà không nhập mã UI Serenity.
 - Artifact schema có phiên bản/hash, lưu cùng release và được diff trong build. Thay đổi phá vỡ contract phải có quyết định phiên bản/migration, không chỉ cập nhật snapshot.
 
-OpenAPI v1 là baseline cho sáu operation hiện hữu. Các ví dụ ghi Warehouse trong tài liệu thuộc phạm vi thiết kế SAPI-03A. Bằng chứng sparse update trên SQL sẽ được ghi ở increment đó.
+Các ví dụ ghi Warehouse trong tài liệu thuộc phạm vi thiết kế SAPI-03A. Bằng chứng sparse update trên SQL sẽ được ghi ở increment đó.
 
 ## Nguồn tham chiếu
 

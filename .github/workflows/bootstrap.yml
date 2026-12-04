@@ -50,7 +50,8 @@ jobs:
             git cat-file -e "$BASE_SHA^{commit}"
             if git cat-file -e "$BASE_SHA:docs/contracts/api-v1.openapi.json" 2>/dev/null; then
               git show "$BASE_SHA:docs/contracts/api-v1.openapi.json" > artifacts/bootstrap/base-api-v1.openapi.json
-              node scripts/api-contract.mjs compare artifacts/bootstrap/base-api-v1.openapi.json docs/contracts/api-v1.openapi.json
+              node scripts/api-contract.mjs compare artifacts/bootstrap/base-api-v1.openapi.json \
+                docs/contracts/api-v1.openapi.json docs/contracts/api-v1.transitions.json
             fi
           fi
       - name: Test standalone SDKs

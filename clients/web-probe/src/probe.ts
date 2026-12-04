@@ -77,6 +77,7 @@ async function verifyWarehouse(api: ApiClient, mode: Mode, session: RefreshSessi
   const timeout = () => AbortSignal.timeout(10_000);
   const prefix = forceRefresh ? 'Refresh succeeded. ' : '';
   const listBody = { Skip: 0, Take: 1, ExcludeTotalCount: false };
+  const lookupBody = { Search: 'SAPI-DEMO', Take: 1 };
   const detailBody = { EntityId: warehouseId };
   stage = 'profile and sessions contract';
   const profile = await api.getMe(timeout());
@@ -90,18 +91,24 @@ async function verifyWarehouse(api: ApiClient, mode: Mode, session: RefreshSessi
     const list = await api.warehouseList(listBody, timeout());
     assert(list.Skip === 0 && list.Take === 1 && list.TotalCount === 1 &&
       Array.isArray(list.Entities) && list.Entities.length === 1 && isFixture(list.Entities[0]));
+    stage = 'Lookup contract';
+    const lookup = await api.warehouseLookup(lookupBody, timeout());
+    assert(lookup.Skip === 0 && lookup.Take === 1 && !lookup.More && lookup.Entities.length === 1 &&
+      lookup.Entities[0].WarehouseId === warehouseId && lookup.Entities[0].Name === 'Synthetic Warehouse' &&
+      Object.keys(lookup.Entities[0]).length === 2);
     stage = 'Retrieve contract';
     const detail = await api.warehouseRetrieve(detailBody, timeout());
     assert(isFixture(detail.Entity) && detail.Entity.Note === 'Synthetic note');
     stage = 'field selection contract';
     const selected = await api.warehouseRetrieve({ ...detailBody, ExcludeColumns: ['Note'] }, timeout());
     assert(isFixture(selected.Entity) && !Object.hasOwn(selected.Entity, 'Note'));
-    result.textContent = prefix + 'List 200, Retrieve 200, synthetic fixture and field selection match';
+    result.textContent = prefix + 'List 200, Lookup 200, Retrieve 200, synthetic fixture and field selection match';
   } else {
     stage = 'denial contract';
     await expectDenied(() => api.warehouseList(listBody, timeout()));
+    await expectDenied(() => api.warehouseLookup(lookupBody, timeout()));
     await expectDenied(() => api.warehouseRetrieve(detailBody, timeout()));
-    result.textContent = prefix + 'List 403, Retrieve 403, AccessDenied';
+    result.textContent = prefix + 'List 403, Lookup 403, Retrieve 403, AccessDenied';
   }
 }
 

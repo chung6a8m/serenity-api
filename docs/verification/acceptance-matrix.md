@@ -114,10 +114,10 @@ Guard family/replay, bao gồm lỗi thu hồi của thư viện, thuộc `SAPI-
 
 | ID | Increment | Tiền điều kiện | Hành động | Kết quả mong đợi | Trạng thái |
 | --- | --- | --- | --- | --- | --- |
-| ACC-BOUNDARY-006 | SAPI-02C | List có default 50/max 200 và giới hạn request được cấu hình | Gửi thiếu Take, 0, âm, quá 200; body/filter quá giới hạn | Không bỏ giới hạn; phản hồi và mã lỗi khớp contract; không thực thi truy vấn không giới hạn do tham số client | NOT_VERIFIED |
-| ACC-FILES-001 | SAPI-02C | Inventory lookup/dynamic script còn mở; hai phạm vi dữ liệu | Gọi lookup JSON/script bằng user thiếu quyền, đổi filter và warm cache | Chỉ dữ liệu đúng phạm vi/field được trả; có giới hạn tìm kiếm/phân trang; cache không chia sẻ sai quyền; route đóng không dùng được | NOT_VERIFIED |
-| ACC-FILES-002 | SAPI-02C | Upload/download được bật với storage và giới hạn đã chốt | Upload quá cỡ/sai loại, gắn file tạm của user khác, đổi path/ID và tải trực tiếp | Chặn sai quyền/giới hạn ở mọi giai đoạn; static URL không bypass; file tạm được dọn. Nếu tính năng đóng, lưu proof route đóng trước khi xét NOT_APPLICABLE | NOT_VERIFIED |
-| ACC-FILES-003 | SAPI-02C | Allowlist sort/filter/column selection và criteria budget | Gửi criteria sâu/rộng, field không cho phép, IncludeDeleted/Distinct/aggregate hoặc server-only flag | Không mở rộng dữ liệu/quyền/khối lượng ngoài contract; lỗi có giới hạn, truy vấn bị chặn trước công việc không cần thiết | NOT_VERIFIED |
+| ACC-BOUNDARY-006 | SAPI-02C | List có default 50/max 200 và giới hạn request được cấu hình | Gửi thiếu Take, 0, âm, quá 200; body/filter quá giới hạn | Không bỏ giới hạn; phản hồi và mã lỗi khớp contract; không thực thi truy vấn không giới hạn do tham số client | [PASS · LOCAL_VERIFIED](../evidence/SAPI-02C/closeout.md) |
+| ACC-FILES-001 | SAPI-02C | Inventory lookup/dynamic script còn mở; hai phạm vi dữ liệu | Gọi lookup JSON/script bằng user thiếu quyền, đổi filter và warm cache | Chỉ dữ liệu đúng phạm vi/field được trả; có giới hạn tìm kiếm/phân trang; cache không chia sẻ sai quyền; route đóng không dùng được | [PASS · LOCAL_VERIFIED](../evidence/SAPI-02C/closeout.md) |
+| ACC-FILES-002 | SAPI-02C | Upload/download được bật với storage và giới hạn đã chốt | Upload quá cỡ/sai loại, gắn file tạm của user khác, đổi path/ID và tải trực tiếp | Chặn sai quyền/giới hạn ở mọi giai đoạn; static URL không bypass; file tạm được dọn. Nếu tính năng đóng, lưu proof route đóng trước khi xét NOT_APPLICABLE | [NOT_APPLICABLE · LOCAL_VERIFIED](../evidence/SAPI-02C/closeout.md) |
+| ACC-FILES-003 | SAPI-02C | Allowlist sort/filter/column selection và criteria budget | Gửi criteria sâu/rộng, field không cho phép, IncludeDeleted/Distinct/aggregate hoặc server-only flag | Không mở rộng dữ liệu/quyền/khối lượng ngoài contract; lỗi có giới hạn, truy vấn bị chặn trước công việc không cần thiết | [PASS · LOCAL_VERIFIED](../evidence/SAPI-02C/closeout.md) |
 
 ## 9. Lát cắt Warehouse và client hoàn chỉnh
 

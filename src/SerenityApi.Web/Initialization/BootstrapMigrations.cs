@@ -5,7 +5,9 @@ namespace SerenityApi.Initialization;
 
 public static class BootstrapMigrations
 {
-    public static void Apply(IServiceProvider services)
+    public static void Apply(IServiceProvider services) => Apply(services, targetVersion: null);
+
+    internal static void Apply(IServiceProvider services, long? targetVersion)
     {
         var connection = services.GetRequiredService<ISqlConnections>().TryGetConnectionString("Default");
         if (connection?.ProviderName != "Microsoft.Data.SqlClient" || string.IsNullOrWhiteSpace(connection.ConnectionString))
@@ -26,6 +28,10 @@ public static class BootstrapMigrations
             .BuildServiceProvider();
 
         using var scope = migrationServices.CreateScope();
-        scope.ServiceProvider.GetRequiredService<IMigrationRunner>().MigrateUp();
+        var runner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
+        if (targetVersion is { } version)
+            runner.MigrateUp(version);
+        else
+            runner.MigrateUp();
     }
 }

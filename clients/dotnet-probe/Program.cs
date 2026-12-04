@@ -73,6 +73,7 @@ try
 
     var prefix = forceRefresh ? "Refresh succeeded. " : "";
     var listBody = new ListInput { Skip = 0, Take = 1, ExcludeTotalCount = false };
+    var lookupBody = new WarehouseLookupRequest { Search = "SAPI-DEMO", Take = 1 };
     var detailBody = new RetrieveInput { EntityId = Guid.ParseExact(warehouseId, "D") };
     stage = "profile and sessions contract";
     var profile = await api.GetMeAsync();
@@ -85,20 +86,26 @@ try
         var list = await api.WarehouseListAsync(listBody);
         Require(list.Skip == 0 && list.Take == 1 && list.TotalCount == 1 &&
             list.Entities is [var warehouse] && IsFixture(warehouse));
+        stage = "Lookup contract";
+        var lookup = await api.WarehouseLookupAsync(lookupBody);
+        Require(lookup.Skip == 0 && lookup.Take == 1 && !lookup.More &&
+            lookup.Entities is [var option] && option.WarehouseId == Guid.ParseExact(warehouseId, "D") &&
+            option.Name == "Synthetic Warehouse");
         stage = "Retrieve contract";
         var detail = await api.WarehouseRetrieveAsync(detailBody);
         Require(IsFixture(detail.Entity) && detail.Entity.Note == "Synthetic note");
         stage = "field selection contract";
         var selected = await api.WarehouseRetrieveAsync(detailBody with { ExcludeColumns = new[] { "Note" } });
         Require(IsFixture(selected.Entity) && selected.Entity.Note is null);
-        Console.WriteLine(prefix + "List 200, Retrieve 200, synthetic fixture and field selection match");
+        Console.WriteLine(prefix + "List 200, Lookup 200, Retrieve 200, synthetic fixture and field selection match");
     }
     else
     {
         stage = "denial contract";
         await ExpectDenied(() => api.WarehouseListAsync(listBody));
+        await ExpectDenied(() => api.WarehouseLookupAsync(lookupBody));
         await ExpectDenied(() => api.WarehouseRetrieveAsync(detailBody));
-        Console.WriteLine(prefix + "List 403, Retrieve 403, AccessDenied");
+        Console.WriteLine(prefix + "List 403, Lookup 403, Retrieve 403, AccessDenied");
     }
     return 0;
 }

@@ -28,7 +28,7 @@ public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClass
         var paths = openApi["paths"]!.AsObject();
         Assert.Equal(
             [
-                "/api/v1/Warehouse/List", "/api/v1/Warehouse/Retrieve", "/api/v1/me",
+                "/api/v1/Warehouse/List", "/api/v1/Warehouse/Lookup", "/api/v1/Warehouse/Retrieve", "/api/v1/me",
                 "/api/v1/sessions", "/api/v1/sessions/revoke", "/api/v1/sessions/revoke-all"
             ],
             paths.Select(path => path.Key).Order(StringComparer.Ordinal));
@@ -49,6 +49,17 @@ public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClass
             JsonSerializer.SerializeToElement(new { Criteria = new object[] { new[] { "WarehouseId" }, "=", "SAPI-DEMO" } })));
 
         const string id = "00000000-0000-4000-8000-000000000001";
+        var lookup = await CheckAsync("WarehouseLookup", "/api/v1/Warehouse/Lookup", HttpMethod.Post, token,
+            """{"Search":"SAPI-DEMO","Take":1}""");
+        var option = Assert.Single(lookup["Entities"]!.AsArray())!;
+        Assert.Equal(id, option["WarehouseId"]!.GetValue<string>());
+        Assert.NotNull(option["Name"]);
+        Assert.Equal(1, lookup["Take"]!.GetValue<int>());
+        Assert.False(lookup["More"]!.GetValue<bool>());
+        var oversized = await CheckAsync("WarehouseLookup", "/api/v1/Warehouse/Lookup", HttpMethod.Post, token,
+            "{}" + new string(' ', 16384), HttpStatusCode.RequestEntityTooLarge);
+        Assert.Equal("RequestTooLarge", oversized["Error"]!["Code"]!.GetValue<string>());
+
         var retrieve = await CheckAsync("WarehouseRetrieve", "/api/v1/Warehouse/Retrieve", HttpMethod.Post, token,
             $$"""{"EntityId":"{{id}}","ExcludeColumns":["Note"]}""");
         Assert.Equal(id, retrieve["Entity"]!["WarehouseId"]!.GetValue<string>());

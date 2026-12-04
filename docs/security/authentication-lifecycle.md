@@ -133,6 +133,8 @@ Khóa signing/encryption production phải được lưu và bảo vệ bền v�
 
 Đổi/reset mật khẩu, vô hiệu hóa, xóa tài khoản hoặc đăng xuất toàn bộ phải ghi thay đổi tài khoản và revision/trạng thái chặn **trong cùng transaction SQL của dữ liệu tài khoản**. Khi transaction không commit, cả thay đổi tài khoản lẫn revision phải rollback. Nếu xóa cứng user, phải bảo đảm việc không tìm thấy user vẫn bị từ chối và giữ đủ thông tin xử lý thu hồi; không diễn giải bản ghi bảo vệ bị thiếu thành trạng thái hợp lệ.
 
+SAPI-02C dùng vô hiệu hóa cho tài khoản còn sở hữu Warehouse. Khóa ngoại từ Warehouse từ chối xóa cứng trong khi tài khoản còn được tham chiếu. Vô hiệu hóa thu hồi phiên qua revision và hàng đợi hiện có, đồng thời giữ phạm vi đọc của Warehouse. [Quy trình vận hành](../operations/bootstrap.md#vô-hiệu-hóa-hoặc-xóa-tài-khoản-có-warehouse)
+
 Sau commit, bulk revocation bằng OpenIddict có thể được xử lý/retry riêng. Trong thời gian cleanup pending hoặc lỗi, lớp bảo vệ đã commit vẫn chặn token cũ ở access và refresh. Nếu không ghi được trạng thái chặn, thao tác bảo mật không được trả thành công như thể đã hoàn tất. Nếu không đọc được thẩm quyền trạng thái, request phụ thuộc vào nó bị dừng với lỗi khả dụng `503`; không cho phép vì cache hết hạn hoặc vì chữ ký token vẫn đúng.
 
 `AuthDbContext` EF Core và Serenity `IUnitOfWork` không tự dùng chung transaction. Cùng chuỗi kết nối hoặc cùng SQL Server cũng không chứng minh atomicity. Thiết kế baseline đặt revision và dấu chặn bắt buộc vào transaction tài khoản, dùng công việc bền vững cho phần store OpenIddict. Nếu triển khai chọn chia sẻ một transaction, phải thể hiện rõ cùng connection/transaction, cách enlist, lifecycle và thử lỗi giữa từng bước; không chỉ dựa vào đăng ký DI.

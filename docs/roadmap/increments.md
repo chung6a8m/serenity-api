@@ -1,6 +1,6 @@
 ﻿# Increment cards
 
-Trạng thái hiện tại gồm **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**, **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)**, **[SAPI-02A VERIFIED](../evidence/SAPI-02A/closeout.md)** và **[SAPI-02B VERIFIED](../evidence/SAPI-02B/closeout.md)**. Các increment từ SAPI-02C giữ `NOT_STARTED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
+Trạng thái hiện tại gồm **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**, **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)**, **[SAPI-02A VERIFIED](../evidence/SAPI-02A/closeout.md)**, **[SAPI-02B VERIFIED](../evidence/SAPI-02B/closeout.md)** và **[SAPI-02C VERIFIED](../evidence/SAPI-02C/closeout.md)**. Các increment từ SAPI-03A giữ `NOT_STARTED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
 
 Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi chung: source/fixtures synthetic, một host, không deployment production. Người triển khai đọc [owner decisions](../decisions/owner-decisions.md) và tài liệu kỹ thuật liên quan; không suy diễn card thành một framework mới.
 
@@ -162,6 +162,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 **Hoàn thành khi:** examples của routes đã có round-trip qua HTTP server; generated clients compile/chạy và payload/converter giữ đúng presence, không tự thêm null/fields thừa; lỗi được giải mã theo đúng contract. Với partial update, 02B chứng minh serializer/binder/assignment tracking; bằng chứng dữ liệu SQL giữ nguyên field bị bỏ qua thuộc 03A, sau khi Warehouse Update tồn tại.
 
 ## SAPI-02C — Lookup, limits và endpoint inventory
+
+**Trạng thái:** [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-02C/closeout.md).
 
 **Mục tiêu:** client độc lập không gặp endpoint phụ thiếu quyền hoặc dữ liệu bị cắt mà không biết.
 
