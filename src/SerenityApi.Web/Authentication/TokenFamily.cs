@@ -14,6 +14,7 @@ internal sealed class TokenFamily
     internal static readonly TimeSpan AbsoluteLifetime = TimeSpan.FromDays(30);
 
     public Guid Id { get; init; }
+    public Guid? BrowserLoginId { get; init; }
     public required string Subject { get; init; }
     public required string ClientId { get; init; }
     public required string AuthorizationId { get; init; }

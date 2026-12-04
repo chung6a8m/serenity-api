@@ -1,5 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using System.Data.Common;
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using Microsoft.AspNetCore;
@@ -7,6 +8,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using OpenIddict.Server;
@@ -17,7 +19,7 @@ using static SerenityApi.IntegrationTests.AuthenticationProofTests;
 namespace SerenityApi.IntegrationTests;
 
 [Collection("Serenity host")]
-public sealed class RefreshLifecycleTests(RefreshLifecycleFixture fixture) : IClassFixture<RefreshLifecycleFixture>
+public sealed partial class RefreshLifecycleTests(RefreshLifecycleFixture fixture) : IClassFixture<RefreshLifecycleFixture>
 {
     private const string ClientId = "sapi-web-probe";
     private const string Callback = "http://127.0.0.1:4173/callback";
@@ -239,6 +241,12 @@ public sealed class RefreshLifecycleTests(RefreshLifecycleFixture fixture) : ICl
             Assert.True(pending.CleanupAttempts >= 1);
             Assert.Null(pending.CleanupCompletedAt);
             Assert.Equal(new ProtocolState(2, 1, 1, 1, 2), await ReadProtocolState(user));
+            Assert.Contains(fixture.CleanupLogs.Entries, entry =>
+                entry.Level == LogLevel.Warning && !entry.HasException && !entry.HasSqlConstraintText &&
+                entry.Fields.GetValueOrDefault("TokenFamilyId") is Guid id && id == pending.Id &&
+                entry.Fields.GetValueOrDefault("Attempt") is int attempt && attempt >= 1 && attempt <= pending.CleanupAttempts &&
+                entry.Fields.GetValueOrDefault("FailureCategory") is "SqlServer" &&
+                entry.Fields.GetValueOrDefault("SqlErrorNumber") is 547);
 
             await fixture.RestartAsync(Cancellation);
             using var restartedClient = fixture.CreateClient();
@@ -260,10 +268,19 @@ public sealed class RefreshLifecycleTests(RefreshLifecycleFixture fixture) : ICl
                 """);
         }
 
-        await using var scope = fixture.Host.Services.CreateAsyncScope();
-        var cleanup = scope.ServiceProvider.GetRequiredService<TokenFamilyCleanup>();
-        await cleanup.RunAsync(pendingBeforeRecovery.Id, Cancellation);
-        var completed = await ReadFamily(user);
+        // Wait for the registered hosted worker's normal 30-second polling cycle.
+        var elapsed = Stopwatch.StartNew();
+        FamilyState completed;
+        do
+        {
+            completed = await ReadFamily(user);
+            if (completed.CleanupCompletedAt.HasValue)
+                break;
+
+            await Task.Delay(TimeSpan.FromMilliseconds(250), Cancellation);
+        }
+        while (elapsed.Elapsed < TimeSpan.FromSeconds(45));
+
         Assert.Equal(pendingBeforeRecovery.RevokedAt, completed.RevokedAt);
         Assert.True(completed.CleanupAttempts > pendingBeforeRecovery.CleanupAttempts);
         Assert.Equal(fixture.Clock.GetUtcNow(), completed.CleanupCompletedAt);
@@ -398,6 +415,7 @@ public sealed class RefreshLifecycleFixture : AuthenticationFixture
 {
     internal TestSessionClock Clock { get; } = new();
     internal ProtocolFailureObserver ProtocolFailures { get; } = new();
+    internal CleanupLogCapture CleanupLogs { get; } = new();
     private RefreshRace? race;
 
     internal RefreshRace BeginRace()
@@ -410,6 +428,7 @@ public sealed class RefreshLifecycleFixture : AuthenticationFixture
     protected override void ConfigureHostServices(IServiceCollection services)
     {
         services.AddSingleton<TimeProvider>(Clock);
+        services.AddSingleton<ILogger<TokenFamilyCleanup>>(CleanupLogs);
         services.ConfigureDbContext<AuthDbContext>(options => options.AddInterceptors(ProtocolFailures));
         services.AddOpenIddict().AddServer(server => server
             .AddEventHandler<OpenIddictServerEvents.ProcessSignInContext>(handler => handler
@@ -425,6 +444,27 @@ public sealed class RefreshLifecycleFixture : AuthenticationFixture
                     return activeRace.WaitAsync(database, context.CancellationToken);
                 })));
     }
+}
+
+internal sealed class CleanupLogCapture : ILogger<TokenFamilyCleanup>
+{
+    public ConcurrentQueue<Entry> Entries { get; } = new();
+
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+        Func<TState, Exception?, string> formatter)
+    {
+        if (IsEnabled(logLevel) && state is IEnumerable<KeyValuePair<string, object?>> fields)
+        {
+            var hasSqlConstraintText = formatter(state, exception).Contains("CK_Test_Reject", StringComparison.Ordinal);
+            Entries.Enqueue(new Entry(logLevel, fields.ToDictionary(), exception is not null, hasSqlConstraintText));
+        }
+    }
+
+    public sealed record Entry(LogLevel Level, IReadOnlyDictionary<string, object?> Fields,
+        bool HasException, bool HasSqlConstraintText);
 }
 
 internal sealed class TestSessionClock : TimeProvider

@@ -248,6 +248,9 @@ namespace SerenityApi.Authentication.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<Guid?>("BrowserLoginId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("CleanupAttempts")
                         .HasColumnType("int");
 
@@ -277,6 +280,8 @@ namespace SerenityApi.Authentication.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BrowserLoginId", "ClientId");
 
                     b.HasIndex("CleanupAttempts", "RevokedAt", "Id")
                         .HasFilter("[RevokedAt] IS NOT NULL AND [CleanupCompletedAt] IS NULL");

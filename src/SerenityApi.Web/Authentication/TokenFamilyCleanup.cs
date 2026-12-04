@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -16,33 +17,56 @@ internal sealed class TokenFamilyCleanup(AuthDbContext database, IOpenIddictAuth
     {
         var pending = database.TokenFamilies.Where(family =>
             family.Id == id && family.RevokedAt != null && family.CleanupCompletedAt == null);
+        int? attempt = null;
         try
         {
-            var authorizationId = await pending.Select(family => family.AuthorizationId)
+            var target = await pending.Select(family => new { family.AuthorizationId, family.CleanupAttempts })
                 .SingleOrDefaultAsync(cancellationToken);
-            if (authorizationId is null)
+            if (target is null)
                 return;
 
-            await pending.ExecuteUpdateAsync(setters => setters
-                .SetProperty(family => family.CleanupAttempts, family => family.CleanupAttempts + 1), cancellationToken);
+            var nextAttempt = target.CleanupAttempts + 1;
+            var claimed = await pending.Where(family => family.CleanupAttempts == target.CleanupAttempts)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(family => family.CleanupAttempts, nextAttempt), cancellationToken);
+            if (claimed == 0)
+                return;
 
-            var authorization = await authorizations.FindByIdAsync(authorizationId, cancellationToken);
+            attempt = nextAttempt;
+            var authorization = await authorizations.FindByIdAsync(target.AuthorizationId, cancellationToken);
             var authorizationClosed = authorization is null ||
                 await authorizations.HasStatusAsync(authorization, Statuses.Revoked, cancellationToken) ||
                 await authorizations.TryRevokeAsync(authorization, cancellationToken);
 
-            await tokens.RevokeByAuthorizationIdAsync(authorizationId, cancellationToken);
+            await tokens.RevokeByAuthorizationIdAsync(target.AuthorizationId, cancellationToken);
             if (authorizationClosed)
             {
                 var now = clock.GetUtcNow();
                 await pending.ExecuteUpdateAsync(setters => setters
                     .SetProperty(family => family.CleanupCompletedAt, now), cancellationToken);
             }
+            else
+            {
+                LogPending(id, attempt, "AuthorizationRevocationNotConfirmed", null);
+            }
         }
         catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException))
         {
-            logger.LogWarning("OpenIddict cleanup could not finish for a blocked token family. It remains pending.");
+            var sqlErrorNumber = FindSqlErrorNumber(exception);
+            LogPending(id, attempt, sqlErrorNumber.HasValue ? "SqlServer" : exception.GetType().Name, sqlErrorNumber);
         }
+    }
+
+    private void LogPending(Guid id, int? attempt, string failureCategory, int? sqlErrorNumber) =>
+        logger.LogWarning("OpenIddict cleanup remains pending for token family {TokenFamilyId} at attempt {Attempt}. " +
+            "Failure category {FailureCategory}, SQL error {SqlErrorNumber}.", id, attempt, failureCategory, sqlErrorNumber);
+
+    private static int? FindSqlErrorNumber(Exception exception)
+    {
+        for (Exception? cause = exception; cause is not null; cause = cause.InnerException)
+            if (cause is SqlException sqlException)
+                return sqlException.Number;
+
+        return null;
     }
 }
 

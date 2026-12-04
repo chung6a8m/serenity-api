@@ -16,7 +16,9 @@ namespace SerenityApi.Authentication;
 public sealed class AuthorizationController(
     AccountSignInGate signInGate,
     IOpenIddictApplicationManager applications,
-    IAntiforgery antiforgery) : Controller
+    IAntiforgery antiforgery,
+    AuthDbContext database,
+    TimeProvider clock) : Controller
 {
     private const string CookieScheme = CookieAuthenticationDefaults.AuthenticationScheme;
     private const string ServerScheme = OpenIddictServerAspNetCoreDefaults.AuthenticationScheme;
@@ -42,7 +44,10 @@ public sealed class AuthorizationController(
 
         var cookie = await HttpContext.AuthenticateAsync(CookieScheme);
         var currentUser = await signInGate.ResolveCookieAsync(cookie.Principal, cancellationToken);
-        if (currentUser is null)
+        if (currentUser?.FindFirstValue(ClaimTypes.NameIdentifier) is not { } subject ||
+            !BrowserLogin.TryGetId(cookie.Principal, out var loginId) ||
+            await BrowserLogin.HasExpiredFamilyAsync(database, loginId, subject, request.ClientId!,
+                clock.GetUtcNow(), cancellationToken))
         {
             if (!HttpMethods.IsGet(Request.Method) || request.HasPromptValue(PromptValues.None))
                 return ProtocolError(Errors.LoginRequired);
@@ -78,7 +83,8 @@ public sealed class AuthorizationController(
             return ProtocolError(Errors.AccessDenied);
 
         var identity = new ClaimsIdentity(ServerScheme);
-        identity.SetClaim(Claims.Subject, currentUser.FindFirstValue(ClaimTypes.NameIdentifier));
+        identity.SetClaim(Claims.Subject, subject);
+        identity.SetClaim(BrowserLogin.ClaimType, loginId.ToString("D"));
         identity.SetScopes(request.GetScopes());
         if (request.HasScope(ProofAuthentication.WarehouseScope))
             identity.SetResources(ProofAuthentication.WarehouseAudience);

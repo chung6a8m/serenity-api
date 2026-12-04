@@ -460,7 +460,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
         return ReadAuthorizationCode(consent, request);
     }
 
-    private static async Task<Uri> GetLoginUrl(HttpClient client, AuthorizationRequest request)
+    internal static async Task<Uri> GetLoginUrl(HttpClient client, AuthorizationRequest request)
     {
         using var challenge = await client.GetAsync(request.Path, Cancellation);
         Assert.Equal(HttpStatusCode.Redirect, challenge.StatusCode);
@@ -472,7 +472,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
         return local;
     }
 
-    private static async Task<Dictionary<string, string>> ReadForm(HttpResponseMessage response)
+    internal static async Task<Dictionary<string, string>> ReadForm(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
@@ -501,7 +501,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
             ["ReturnUrl"] = returnUrl
         }, AntiforgeryField, csrf);
 
-    private static Task<HttpResponseMessage> SubmitConsent(HttpClient client, Dictionary<string, string> form, string? csrf)
+    internal static Task<HttpResponseMessage> SubmitConsent(HttpClient client, Dictionary<string, string> form, string? csrf)
     {
         var fields = new Dictionary<string, string>(form) { ["Decision"] = "Allow" };
         fields.Remove(AntiforgeryField);
@@ -535,7 +535,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
         Assert.Equal(path, redirect.OriginalString);
     }
 
-    private static string ReadAuthorizationCode(HttpResponseMessage response, AuthorizationRequest request)
+    internal static string ReadAuthorizationCode(HttpResponseMessage response, AuthorizationRequest request)
     {
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         var callback = Assert.IsType<Uri>(response.Headers.Location);
