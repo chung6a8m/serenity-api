@@ -1,0 +1,73 @@
+﻿# SAPI-01B — Token, refresh và thời hạn phiên
+
+## Source và môi trường
+
+- Source kiểm chứng local là `211209ef512470c4853467f5f8f4868f189968fa` trên `codex/sapi-01b`. Baseline SAPI-01A là `c6fb9fb90448a6837b57d38f07cef50a4926c149`. [PR #5](https://github.com/chung6a8m/serenity-api/pull/5)
+- Kiểm chứng local khoảng 19:42 ngày 04/12/2026 (Asia/Bangkok) dùng Windows x64, .NET SDK 10.0.404, runtime 10.0.15, SQL Server 2017 Developer 14.0.2150.2 qua TCP và Node 26.13.1. Packages giữ nguyên pin OpenIddict 7.10.1, EF Core 10.0.15 và Serenity 10.12.0.
+- Model auth mở rộng bằng migration `20261204123433_TokenFamilies`. Cờ kiểm tra token entry/grant entry được bật, entity cache OpenIddict được tắt và reuse leeway là `null`. Host và API lấy khóa qua OpenIddict `UseLocalServer()`.
+
+## Cơ chế và kiểm chứng
+
+| ID | Kết quả quan sát trên SQL local |
+| --- | --- |
+| ACC-TOKEN-001 | Code + S256 PKCE đúng được đổi một lần. Verifier thiếu hoặc sai, challenge ngoài policy, code đã dùng, implicit và password grant bị từ chối. |
+| ACC-TOKEN-002 | Client thiếu quyền offline bị từ chối; online code cấp access token. Scope lạ, scope đã đăng ký nhưng thiếu quyền, mở rộng scope qua refresh và đổi client bị từ chối. |
+| ACC-TOKEN-003 | API chạy tại 4 phút 59 giây và bị từ chối ở phút thứ 5; sau 7 ngày không refresh thì hết idle. Các lần rotation ngày thứ 6, 12, 18, 24 và sát ngày 30 giữ nguyên t0 qua khởi động lại. Ở sát ngày 30, cả access và refresh bị cắt theo absolute deadline; API bị từ chối tại hạn. |
+| ACC-TOKEN-004 | Replay ngay sau rotation trả `invalid_grant`. SQL ghi family bị chặn, access và refresh hậu duệ bị từ chối, phiên độc lập tiếp tục chạy. |
+| ACC-TOKEN-005 | Barrier xác nhận cả hai request qua validation, với hai context và hai connection ID khác nhau. Sau khi bỏ barrier, SQL ghi một generation mới và một refresh đã redeem; một HTTP 200 và một `invalid_grant`. Cuối cùng cả access và refresh từ response thắng đều bị guard từ chối. |
+| ACC-TOKEN-006 | Proxy nhận response refresh thành công rồi giữ lại đến khi Chrome timeout, không chuyển bộ token mới đến probe. Không có lần gửi lại hoặc gọi Warehouse bằng bộ token cũ. Luồng PKCE mới yêu cầu nhập mật khẩu. SQL xác nhận rotation đã commit và family cũ chưa bị thu hồi vì mất ACK. |
+| ACC-TOKEN-007 | TestServer kiểm tra JWT mã hóa, family qua restart và giới hạn tuyệt đối. Runner dừng tiến trình Kestrel rồi mở tiến trình mới trên cùng origin. Cả access và refresh cấp trước restart chạy qua host mới với cùng SQL và certificate store. |
+| ACC-TOKEN-008 | API từ chối ID token, refresh token, access token sai issuer/audience/chữ ký hoặc hết hạn. Control token đúng đến được Warehouse. |
+| ACC-TOKEN-009 | Hai ca riêng làm nóng API host, commit thu hồi token entry hoặc grant entry từ host khác, đối chiếu SQL rồi gọi lại ngay. Mỗi ca trả 401. |
+| ACC-TOKEN-010 | Khi đổi tên A và cấp tên cũ cho B, access token trước đổi tên và token cấp sau refresh đều mang ID A và tên hiện tại của A. Quyền của B không được áp dụng. |
+| ACC-REVOKE-007 | SQL trả lỗi 547 lúc dọn bản ghi OpenIddict. Dấu chặn family đã commit, trạng thái cleanup pending và các entry hậu duệ vẫn valid. API/refresh từ chối hậu duệ sau restart. Bỏ lỗi SQL và chạy lại cleanup, các entry/grant bị thu hồi và dấu hoàn tất được ghi riêng. |
+
+Một ca bổ sung ép SQL từ chối ghi refresh kế tiếp sau bước redeem. Host trả 503 và SQL giữ nguyên generation, idle deadline và trạng thái token trước request. Đây là proof rollback server. Hai probe yêu cầu đăng nhập lại khi kết quả rotation không chắc chắn.
+
+Test nâng cấp áp dụng migration đầu tiên và tạo ba client ở trạng thái trước SAPI-01B. Qua lệnh nâng cấp, hai probe được thêm quyền refresh và vẫn giữ ID, callback, loại ứng dụng và yêu cầu PKCE. Client `sapi-proof` giữ quyền code grant.
+
+Các ca trên đạt `PASS · LOCAL_VERIFIED`. Proxy mất ACK chạy trong Chrome 158.0.8127.89. Probe .NET cũng được kiểm tra trên Kestrel/SQL với hai caller cùng nhận replacement từ một lần rotation. Fault injection mất phản hồi ở tầng transport của .NET chưa được chạy.
+
+| Kiểm tra hồi quy có mục tiêu | Kết quả |
+| --- | --- |
+| ACC-MUTATION-002 | Bản local tạm thời tắt authorization entry validation. Ca grant bị thu hồi nhận HTTP 200 thay cho 401 và test báo lỗi. Ca token entry bị thu hồi vẫn đạt. |
+| ACC-MUTATION-003 | Bản local tạm thời đặt reuse leeway thành 30 giây. Ca cấu hình strict báo khác biệt ngay tại option thực tế. Suite chuẩn kiểm chứng thêm hành vi replay và absolute deadline qua clock kiểm soát. |
+
+## Tái lập
+
+Từ thư mục repository, chạy trên database synthetic. Các fixture tự tạo và dọn database của chúng.
+
+```powershell
+$env:SAPI_SQL_TEST_CONNECTION = 'Server=tcp:localhost,1433;Database=master;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
+dotnet restore SerenityApi.slnx --locked-mode
+dotnet build SerenityApi.slnx -c Release --no-restore
+dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj -c Release --no-restore --no-build
+```
+
+Suite SQL đạt 81/81, không skip. Build Release không có cảnh báo hoặc lỗi. Kiểm chứng lỗi hồi quy dùng các ca `*WarehouseRejectsAnIndependentlyRevokedAccessTokenOrGrant*` và `*RedeemedRefreshIsRejectedImmediatelyAndOnlyItsFamilyIsBlocked*` qua tham số `--filter-method` của cùng project test.
+
+```powershell
+dotnet build src/SerenityApi.Web/SerenityApi.Web.csproj --no-restore
+dotnet restore clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --locked-mode
+dotnet build clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --no-restore
+npm --prefix clients/web-probe ci --ignore-scripts
+npm --prefix clients/web-probe run build
+node scripts/contract-client-proof.mjs
+```
+
+Điều kiện chạy runner nằm trong [hướng dẫn bootstrap](../../operations/bootstrap.md). Integration paths nằm trong [RefreshLifecycleTests](../../../tests/SerenityApi.IntegrationTests/RefreshLifecycleTests.cs) và [AuthenticationProofTests.TokenLifecycle](../../../tests/SerenityApi.IntegrationTests/AuthenticationProofTests.TokenLifecycle.cs). Các console log local nằm dưới `artifacts/SAPI-01B/`. Workflow CI chạy integration test và build hai probe, còn Chrome proof chạy local. [Checks của PR #5](https://github.com/chung6a8m/serenity-api/pull/5/checks)
+
+#### SHA-256 của log local
+
+```text
+5aa5a1b7bef663b51719a3182314647ebe0ab598854225a67d37c5527ca060f1  tests.txt
+abf94446fb4d749d9f0160f6404e2a5132a9cfde5c19f711b3f8b0a64e7063a9  build.txt
+ad09bb4a093df99487af99a5a1e120c625ed928b087d822498e99141803537dd  client-flow.txt
+a9c1100d0bf5e611cb37a45bce7dbfcb7feca5111c84e4867dce2391ab1404c9  default-leeway-red.txt
+2e6ae89679ad5535ff322e65d162fbcee49167e1924e6091156366e2f688027d  grant-validation-red.txt
+d83bfe6b104a48da1bd509e28917889c111b3ab11a156df7b223f3e421f97f8b  regression-green.txt
+```
+
+## Phạm vi đã kiểm chứng
+
+Mã Serenity/OpenIddict upstream giữ nguyên. Scope này dùng chứng chỉ Development được lưu cho tài khoản chạy host và một schema auth trên SQL Server. Revision tài khoản, thao tác quản lý phiên và thu hồi theo thay đổi bảo mật tài khoản thuộc SAPI-01C. Quản lý khóa production và rollover thuộc SAPI-04A.

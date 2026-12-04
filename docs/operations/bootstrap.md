@@ -74,6 +74,16 @@ Script tạo database `SapiClients_<guid>`, chạy migration, tạo một Wareho
 
 Khi bật cấu hình Development ở trên, host cung cấp thêm `POST /api/v1/Warehouse/Retrieve` và `GET /openapi/warehouse-proof.json`. Migration đăng ký thêm hai public client với callback lần lượt `http://127.0.0.1:4173/callback` và `http://127.0.0.1:4174/callback`. CORS chỉ cho phép origin `http://127.0.0.1:4173` gọi token và Warehouse với các header cần thiết, không bật cookie credentials xuyên origin.
 
+## Nâng cấp proof lên SAPI-01B
+
+Chạy `--migrate` trước khi khởi động phiên bản mới. Migration EF tạo `auth.TokenFamilies`. Bước đăng ký client bổ sung quyền refresh cho `sapi-web-probe` và `sapi-dotnet-probe` đã tồn tại, giữ nguyên callback. `sapi-proof` tiếp tục dùng code grant. Access token cấp trước nâng cấp cần một lần đăng nhập mới để có family. Các client yêu cầu `offline_access` cùng scope nghiệp vụ để nhận refresh token.
+
+Chạy Kestrel Development bằng cùng tài khoản hệ điều hành và giữ certificate store giữa các lần khởi động. Giữ cùng HTTPS origin cho issuer và cùng SQL database cho token, grant và family. Hai chứng chỉ OpenIddict do Development profile tạo và lưu lại, riêng với chứng chỉ HTTPS của Kestrel. Cấu hình khóa sản xuất và kế hoạch rollover thuộc [deployment and upgrades](deployment-and-upgrades.md).
+
+Khi phát hiện reuse, host commit dấu chặn family trước khi thử dọn grant và token OpenIddict. `RevokedAt` có giá trị và `CleanupCompletedAt` còn trống nghĩa là gia đình token đã bị chặn và công việc dọn đang chờ. Worker xét tối đa 32 mục mỗi 30 giây và lưu số lần thử; restart giữ các mục đang chờ trong SQL.
+
+Runner ở phần trên thực hiện thêm proof SAPI-01B cho refresh và đăng nhập lại khi mất phản hồi. Xem cả lệnh chạy các ca riêng ở [hồ sơ SAPI-01B](../evidence/SAPI-01B/closeout.md).
+
 ## Kiểm thử với SQL thật
 
 Trên máy Windows local có SQL Server chạy TCP 1433:

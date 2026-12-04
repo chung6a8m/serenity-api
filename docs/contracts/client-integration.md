@@ -96,6 +96,8 @@ Refresh dùng **single-flight trong phạm vi token family**: khi nhiều reques
 
 Baseline đặt refresh reuse leeway của OpenIddict thành `null` theo chính sách strict đã chọn, không dựa vào grace mặc định. Một request refresh mất response có thể đã tiêu thụ token cũ. Client không retry mù token cũ: chuyển sang yêu cầu authorization lại, xóa trạng thái token không còn đáng tin và xử lý family theo lifecycle. Không quảng cáo khả năng tự phục hồi “hoàn toàn trong suốt” khi mất ACK.
 
+Hai probe SAPI-01B yêu cầu `offline_access` và giữ bộ token trong bộ nhớ từng tab hoặc tiến trình. Mỗi lần đăng nhập cấp một family riêng, gồm cả khi các tab dùng chung cookie đăng nhập. Sau khi mất kết quả refresh, probe xóa bộ token trong bộ nhớ và luồng đăng nhập lại dùng `prompt=login` với PKCE mới. Request authorization mới trong profile này không mang thông tin nhận diện family cũ. Server vẫn áp dụng giới hạn thời gian và guard replay của family đó. Xem [web probe](../../clients/web-probe/README.md) và [.NET probe](../../clients/dotnet-probe/README.md).
+
 | Kết quả nhận được | Hành động của client |
 | --- | --- |
 | Access token sắp hết hạn, chưa gửi business request | Chờ refresh single-flight, sau đó gửi request một lần |
