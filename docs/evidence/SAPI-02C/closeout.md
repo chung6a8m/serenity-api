@@ -62,3 +62,19 @@ Các log dưới `artifacts/SAPI-02C/` lưu kết quả kiểm chứng trên má
 Migration `20261204160000` áp dụng trước khi chạy host mới. Bản ghi owner-bound dùng cột `ReadOwnerUserId` thuộc schema ứng dụng. Các binary trước 02C phải rời đường phục vụ Warehouse trước khi gán owner. Cơ chế gán owner qua API và mô hình tenant sản phẩm chưa thuộc lát cắt này. [Hướng dẫn nâng cấp](../../operations/bootstrap.md#nâng-cấp-proof-lên-sapi-02c)
 
 Proof bảo toàn mục tiêu 0 patch Serenity core và áp dụng cho profile Development. File, export và admin/demo giữ trạng thái đóng. Kết quả Main CI thuộc bước sau tích hợp.
+
+## Kiểm chứng sau review PR #9
+
+Chính sách vận hành chọn vô hiệu hóa tài khoản còn sở hữu Warehouse. Khóa ngoại khai báo NO ACTION và từ chối xóa cứng owner. Luồng xóa cứng tài khoản không còn tham chiếu tiếp tục được kiểm chứng trong suite SAPI-01C. [Finding của reviewer](https://github.com/chung6a8m/serenity-api/pull/9#discussion_r4803210476) · [Quy trình vận hành](../../operations/bootstrap.md#vô-hiệu-hóa-hoặc-xóa-tài-khoản-có-warehouse)
+
+Test SQL mới xác nhận lỗi 547 đúng khóa ngoại rollback cả phần xóa quyền trước đó và giữ revision, hàng đợi cùng owner. Vô hiệu hóa sau đó tăng revision, ghi một công việc thu hồi, chặn access token, refresh token, cookie và lần đăng nhập mới. Người dùng khác có quyền Warehouse nhận 404 khi đọc bản ghi riêng cả trước lẫn sau khi vô hiệu hóa owner.
+
+Source `90feb85ed237452b9290f6005e7f08c403343cf0` chạy từ 2026-12-05 00:25:24 Asia/Bangkok trên cùng môi trường local. Build sạch, SQL/TestServer đạt **170/170**, .NET SDK **17/17**, TypeScript SDK **19/19** và tooling **6/6**, 0 fail và 0 skip. OpenAPI tái xuất khớp SHA-256 đã ghi ở trên. Các lệnh tái lập dùng lại mục Tái lập.
+
+| Tệp trong `artifacts/SAPI-02C/review-90feb85/` | SHA-256 |
+| --- | --- |
+| `build.txt` | `3b8d66bb9cf018c2dbb059c058849c9a302bbb41e8136b37233f0425eebb4c2e` |
+| `suite.txt` | `75ba620c8b95f24c64902f06e9a56fae71735903eb671262f027189d476bbeef` |
+| `dotnet-sdk.txt` | `0d8134cfd44d7d39da46cc007eed5abcc5cb363647401bf0cece9a5863a9c4f6` |
+| `typescript-sdk.txt` | `21362f813046d1b46d3f77681cd6126056699547bfe7d9239a85cade26e4e280` |
+| `comparator.txt` | `2c2971e318f30876f8b5114e501892596e888d57548b47a0fa9135ee625a472b` |
