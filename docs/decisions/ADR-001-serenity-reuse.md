@@ -4,8 +4,8 @@
 |---|---|
 | Ngày | 2026-12-04, Asia/Bangkok |
 | Trạng thái quyết định | `ACCEPTED` cho baseline kiến trúc |
-| Trạng thái triển khai | `NOT_STARTED` |
-| Bằng chứng chạy thực tế | `NOT_VERIFIED` |
+| Trạng thái triển khai | Proof SAPI-00 `CLOSED`; chưa nghiệm thu toàn bộ CRUD/production |
+| Bằng chứng chạy thực tế | [SAPI-00 closeout](../evidence/SAPI-00/closeout.md): 0 patch core, read-only proof; Main CI và local evidence |
 | Liên quan | [Overview](../architecture/overview.md), [upstream baseline](../references/upstream-baseline.md) |
 
 ## Bối cảnh

@@ -2,7 +2,7 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
-**Trạng thái: SAPI-00B đã kiểm chứng local.** Host .NET 10 có luồng đăng nhập Serene, OpenIddict Authorization Code + PKCE và Warehouse List qua bearer. Chạy theo [hướng dẫn bootstrap](docs/operations/bootstrap.md) và xem [hồ sơ SAPI-00B](docs/evidence/SAPI-00B/closeout.md).
+**Trạng thái: SAPI-00 CLOSED — architecture proof hoàn tất.** Host .NET 10 tái sử dụng Serenity 10.12.0 với 0 patch core, đăng nhập Serene và OpenIddict Authorization Code + PKCE; hai client độc lập đã gọi Warehouse List/Retrieve qua bearer. [Main CI](https://github.com/chung6a8m/serenity-api/actions/runs/47323277653) của merge commit SAPI-00C đạt 42/42 PASS; browser proof giữ LOCAL_VERIFIED. Xem [milestone closeout](docs/evidence/SAPI-00/closeout.md) và [hướng dẫn bootstrap](docs/operations/bootstrap.md).
 
 ## Quyết định nền
 
@@ -12,7 +12,7 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 - Store chính thức của OpenIddict dùng một EF Core `AuthDbContext` riêng; dữ liệu nghiệp vụ tiếp tục dùng Serenity.
 - Business API chọn bearer scheme rõ ràng; giữ một giao diện đăng nhập phía server và có thể dùng Serene administration.
 - Client gọi HTTP/JSON qua hợp đồng được kiểm chứng, không bắt buộc dùng `@serenity-is/corelib`.
-- Mục tiêu **0 patch Serenity core**; đây là mục tiêu cần chứng minh bằng prototype.
+- Mục tiêu **0 patch Serenity core** đã được chứng minh trong phạm vi SAPI-00; tiếp tục giữ và kiểm chứng ở các increment sau.
 
 ## Đọc theo thứ tự
 
@@ -41,7 +41,7 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 
 **SAPI-00A** thiết lập host từ Serene source đã pin và toolchain tái lập. **SAPI-00B** chứng minh luồng đăng nhập → principal → quyền → Warehouse/List. [**SAPI-00C**](docs/evidence/SAPI-00C/closeout.md) chứng minh contract đọc Warehouse và luồng PKCE từ hai client độc lập.
 
-Từng increment có PR riêng theo [AGENTS.md](AGENTS.md). Việc baseline tài liệu không đồng nghĩa một increment ứng dụng đã PASS hoặc môi trường production đã được nghiệm thu.
+**Bước tiếp theo: SAPI-01A — Membership và password policies** (`NOT_STARTED`). Từng increment có PR riêng theo [AGENTS.md](AGENTS.md). Việc baseline tài liệu không đồng nghĩa một increment ứng dụng đã PASS hoặc môi trường production đã được nghiệm thu.
 
 ## Phạm vi repository
 

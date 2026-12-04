@@ -1,6 +1,6 @@
 ﻿# Closeout SAPI-00A
 
-- Trạng thái **VERIFIED (LOCAL_VERIFIED)** cho [card SAPI-00A](../../roadmap/increments.md#sapi-00a--baseline-có-thể-tái-lập). Nhánh `codex/sapi-00a`, source chạy trên clone sạch `28bf74fca7a8b1c2351358bcdce6f607a53f4b4e`.
+- Trạng thái **CLOSED** (proof local và Main CI), cho [card SAPI-00A](../../roadmap/increments.md#sapi-00a--baseline-có-thể-tái-lập). Nhánh `codex/sapi-00a`, source chạy trên clone sạch `28bf74fca7a8b1c2351358bcdce6f607a53f4b4e`.
 - Phiên chạy ngày 04/12/2026 lúc 16:26 ICT, Windows x64 build 26300, SDK .NET `10.0.404`, ASP.NET Core runtime `10.0.15`. SQL Server 2017 Developer 64-bit `14.0.2150.2`, xác thực Windows qua TCP loopback. Phiên local dùng server cài trực tiếp.
 - SQL image của workflow Ubuntu được pin tại SQL Server 2022 CU28 với digest `sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f` ([workflow](../../../.github/workflows/bootstrap.yml)). Kết quả trên image nằm ở mục CI_VERIFIED bên dưới.
 
@@ -63,3 +63,9 @@ dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.Integration
 ## Bước kế tiếp
 
 SAPI-00B dùng host và SQL fixture này để kiểm chứng OpenIddict, login cookie, bearer, principal và Warehouse/List. 00A xác nhận migration tiến và đọc lại dữ liệu membership. Nghiệm thu rollback production, xử lý file và các handler ghi dữ liệu thuộc các increment triển khai chức năng tương ứng.
+
+## Closeout sau tích hợp
+
+[PR #1](https://github.com/chung6a8m/serenity-api/pull/1) đã merge vào main tại `ef4f8a6c8e388ca5a7ad33420d395b65003e90d0` ngày 04/12/2026 lúc 17:08:58 ICT. [Main CI 47313169989](https://github.com/chung6a8m/serenity-api/actions/runs/47313169989) (push đúng SHA) hoàn thành thành công; raw job logs cho thấy locked restore/build đạt 0 warning/error và SQL/TestServer **8/8 PASS**, 0 fail, 0 skip. [Artifact 15828074731](https://github.com/chung6a8m/serenity-api/actions/runs/47313169989/artifacts/15828074731) còn hiệu lực tại thời điểm kiểm tra, lưu đến 18/12/2026; digest GitHub Actions `sha256:2857a456340393a0e090e990a8ef2406798017623718338da09014e889e94c37`.
+
+Giữ nguyên provenance CLI/Kestrel và local source ở phần trước. Main CI cuối của milestone trên merge commit SAPI-00C kiểm chứng regression tích hợp. Kết luận `CLOSED` cho 00A, không phải xác nhận production. Xem [closeout milestone SAPI-00](../SAPI-00/closeout.md).

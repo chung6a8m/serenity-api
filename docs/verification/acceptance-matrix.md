@@ -2,7 +2,7 @@
 
 Ngày lập: **2026-12-04**. Baseline: .NET 10, Serenity 10.12.0 và mã nguồn Serene tại commit `96f7432b8a8616bc545c010dcc47346d38a6c21b`; OpenIddict 7.10.1 là ứng viên cần proof restore/runtime.
 
-Các ca bootstrap SAPI-00A có bằng chứng theo closeout. Các dòng `NOT_VERIFIED` cần kiểm chứng trên artifact và môi trường quy định.
+11 acceptance IDs thuộc SAPI-00A–00C có bằng chứng PASS theo [milestone closeout](../evidence/SAPI-00/closeout.md). Giữ provenance LOCAL_VERIFIED ở các dòng đã ghi; Main CI xác nhận phần restore/build và SQL/TestServer trên commit đã tích hợp, không thay thế các browser/CLI proof local. Các dòng `NOT_VERIFIED` cần kiểm chứng trên artifact và môi trường quy định.
 
 Ma trận liên kết [roadmap](../roadmap/increments.md), [vòng đời xác thực](../security/authentication-lifecycle.md), [hợp đồng API](../contracts/api-contract.md), [hợp đồng client](../contracts/client-integration.md) và [vận hành](../operations/deployment-and-upgrades.md). Cách ghi, đánh giá và lưu bằng chứng theo [evidence policy](evidence-policy.md). Các ID trong tài liệu được giữ ổn định qua các lần triển khai; thay kỳ vọng phải có lý do và liên kết quyết định thay đổi.
 

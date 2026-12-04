@@ -1,6 +1,6 @@
 ﻿# Increment cards
 
-Trạng thái ban đầu của tất cả increment ứng dụng: **NOT_STARTED**. Bằng chứng runtime tương ứng: **NOT_VERIFIED**. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
+Trạng thái hiện tại: **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**. Các increment sau SAPI-00 chưa bắt đầu; trạng thái ban đầu là `NOT_STARTED`, bằng chứng runtime tương ứng `NOT_VERIFIED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
 
 Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi chung: source/fixtures synthetic, một host, không deployment production. Người triển khai đọc [owner decisions](../decisions/owner-decisions.md) và tài liệu kỹ thuật liên quan; không suy diễn card thành một framework mới.
 
@@ -8,7 +8,7 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 
 **Mục tiêu:** một người khác có thể checkout và khởi động cùng host bằng các dependency đã pin.
 
-**Trạng thái:** [VERIFIED (LOCAL_VERIFIED)](../evidence/SAPI-00A/closeout.md).
+**Trạng thái:** [CLOSED](../evidence/SAPI-00A/closeout.md); PR #1 đã merge và Main CI PASS.
 
 **Phụ thuộc:** bộ tài liệu nền.
 
@@ -30,6 +30,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 
 **Mục tiêu:** identity do OpenIddict cấp đi qua Serenity permission/handler đúng người dùng.
 
+**Trạng thái:** [CLOSED](../evidence/SAPI-00B/closeout.md); PR #2 đã merge và Main CI PASS.
+
 **Phụ thuộc:** 00A.
 
 **Phạm vi:**
@@ -48,6 +50,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 ## SAPI-00C — Chứng minh contract và client độc lập
 
 **Mục tiêu:** client không dùng Serenity frontend runtime có thể gọi và hiểu API đúng.
+
+**Trạng thái:** [CLOSED](../evidence/SAPI-00C/closeout.md); PR #3 đã merge và Main CI PASS.
 
 **Phụ thuộc:** 00B.
 

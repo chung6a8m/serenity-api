@@ -1,6 +1,6 @@
 ﻿# SAPI-00C — Contract Warehouse và hai client độc lập
 
-**VERIFIED · LOCAL_VERIFIED** trên source `b4ecea854777feefc6f8515fbf05472735c63359`, nhánh `codex/sapi-00c`, ngày 04/12/2026 từ 17:54:53 đến 17:55:54 ICT. Số patch Serenity core là **0**.
+**CLOSED** — Main CI sau merge PASS; browser proof LOCAL_VERIFIED. Lần kiểm chứng ban đầu trên source `b4ecea854777feefc6f8515fbf05472735c63359`, nhánh `codex/sapi-00c`, ngày 04/12/2026 từ 17:54:53 đến 17:55:54 ICT. Số patch Serenity core là **0**.
 
 | Acceptance | Kết quả quan sát | Bằng chứng |
 | --- | --- | --- |
@@ -53,3 +53,13 @@ Logs restore/build/SQL local nằm trong `artifacts/sapi-00c/`. Payload trong re
 ## Giới hạn
 
 SAPI-02B còn phải nghiệm thu OpenAPI và sinh SDK đầy đủ, gồm số/ngày biên xuyên hai client. SAPI-03A kiểm tra sparse update trên SQL. SAPI-01B và 03B bao phủ vòng đời refresh và hai client đầy đủ. Browser proof giữ mức `LOCAL_VERIFIED`. [Workflow CI](../../../.github/workflows/bootstrap.yml) chạy bộ test SQL/TestServer và kiểm tra build của cả hai probe. CI lưu logs restore và build vào artifact `sapi-bootstrap`.
+
+## Review cuối và closeout sau tích hợp
+
+- [Review vòng 2](https://github.com/chung6a8m/serenity-api/pull/3#pullrequestreview-6187933709) tại HEAD `0c9a55023fb7d57692b42a360fcd9b066b0835f4`: finding P2 evidence đã xử lý, thread resolved, không còn blocking finding. [PR CI 47322433112](https://github.com/chung6a8m/serenity-api/actions/runs/47322433112) thành công: server và hai probe build; 42/42 SQL tests PASS, 0 fail/skip. [Artifact PR 15834062107](https://github.com/chung6a8m/serenity-api/actions/runs/47322433112/artifacts/15834062107).
+- [PR #3](https://github.com/chung6a8m/serenity-api/pull/3) merge với expected HEAD đúng SHA đã review, lúc 18:13:38 ICT ngày 04/12/2026. [Merge commit](https://github.com/chung6a8m/serenity-api/commit/02fea5886b108fba25ef2668de24354c2a26878e) `02fea5886b108fba25ef2668de24354c2a26878e`. Compare reviewed HEAD với merge commit: 0 file khác biệt. Compare browser source `189bce5fe5b60d02bdfa7abf54fff372388919d3` với merge commit: chỉ workflow CI, gitattributes và 3 file evidence; không đổi source ứng dụng/probe. SHA-256 của client-flow.txt UTF-8/LF tính lại khớp manifest `ec96c4c1d594a1d4a92fc877fc4e4b3206b74301894e227b93ba77190cbe529a`.
+- [Main CI 47323277653](https://github.com/chung6a8m/serenity-api/actions/runs/47323277653) — event push, branch main, HEAD `02fea5886b108fba25ef2668de24354c2a26878e`, attempt 1; bắt đầu 18:13:41 ICT, hoàn tất 18:15:17 ICT, kết quả success. Job [145007898318](https://github.com/chung6a8m/serenity-api/actions/runs/47323277653/job/145007898318) checkout đúng SHA; server và .NET probe build 0 warning/error, Node v26.13.1, npm locked install và tsc PASS; SQL Server 2022 Developer 16.0.4325.4, **42/42 PASS**, 0 fail, 0 skip.
+- [Main artifact 15834936772](https://github.com/chung6a8m/serenity-api/actions/runs/47323277653/artifacts/15834936772) `sapi-bootstrap`, GitHub Actions digest `sha256:a8473441b5e7e4b16213e5f8974b36838b1925b684135b4b2a29042646c92d37`, lưu đến 18/12/2026. Đã kiểm tra raw CI job logs và artifact metadata; chưa giải nén lại archive CI. Exact commands theo [workflow](../../../.github/workflows/bootstrap.yml).
+- Browser E2E được kiểm chứng bằng raw stdout và manifest local đã commit, không chạy lại ở reviewer hoặc Main CI. Không gọi kết quả này PROTECTED_CI_VERIFIED khi chưa xác minh branch-protection. Các acceptance IDs ACC-CLIENT-001/002 giữ PASS LOCAL_VERIFIED, với server/build regression CI_VERIFIED.
+
+**Kết luận:** Điều kiện card 00C đạt, 0 patch core, PR đã tích hợp và Main CI PASS. Trạng thái `CLOSED`. [Milestone SAPI-00](../SAPI-00/closeout.md) hoàn tất; increment kế tiếp SAPI-01A vẫn NOT_STARTED. Commit closeout sau merge chỉ thay đổi Markdown, không thay đổi code/runtime/CI; giữ evidence gắn với các SHA đã chạy.

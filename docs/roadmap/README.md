@@ -1,6 +1,6 @@
 ﻿# Roadmap triển khai
 
-Ngày baseline: **04/12/2026**. Trạng thái chung: **SAPI-00C VERIFIED (LOCAL_VERIFIED)**.
+Ngày baseline: **04/12/2026**. Trạng thái chung: **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**; SAPI-01A là increment kế tiếp (`NOT_STARTED`).
 
 Tài liệu này là mục lục và thứ tự thực hiện; [increment cards](increments.md) là nguồn chi tiết về phạm vi, đầu ra và điều kiện hoàn thành. Các yêu cầu kỹ thuật nằm trong [architecture](../architecture/overview.md), [authentication lifecycle](../security/authentication-lifecycle.md) và [API contract](../contracts/api-contract.md).
 
@@ -12,9 +12,9 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 
 | Increment | Mục tiêu độc lập | Phụ thuộc | Trạng thái ứng dụng |
 | --- | --- | --- | --- |
-| SAPI-00A | Host, nguồn và toolchain có thể tái lập | Bộ tài liệu nền | [VERIFIED (LOCAL_VERIFIED)](../evidence/SAPI-00A/closeout.md) |
-| SAPI-00B | Chứng minh login → bearer → principal → permission → Warehouse/List | 00A | [VERIFIED (LOCAL_VERIFIED)](../evidence/SAPI-00B/closeout.md) |
-| SAPI-00C | Chứng minh JSON contract và client không dùng corelib | 00B | [VERIFIED (LOCAL_VERIFIED)](../evidence/SAPI-00C/closeout.md) |
+| SAPI-00A | Host, nguồn và toolchain có thể tái lập | Bộ tài liệu nền | [CLOSED](../evidence/SAPI-00A/closeout.md) |
+| SAPI-00B | Chứng minh login → bearer → principal → permission → Warehouse/List | 00A | [CLOSED](../evidence/SAPI-00B/closeout.md) |
+| SAPI-00C | Chứng minh JSON contract và client không dùng corelib | 00B | [CLOSED](../evidence/SAPI-00C/closeout.md) |
 | SAPI-01A | Membership, password hashing và account policies thống nhất | 00C | NOT_STARTED |
 | SAPI-01B | Refresh rotation, expiry và persistence có semantics rõ | 01A | NOT_STARTED |
 | SAPI-01C | Thu hồi và account-state enforcement có bằng chứng | 01B | NOT_STARTED |
@@ -25,6 +25,8 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 | SAPI-03B | Web và .NET client dùng cùng API xuyên suốt | 03A | NOT_STARTED |
 | SAPI-04A | Restart, khóa, migration và lỗi hạ tầng có recovery | 03B | NOT_STARTED |
 | SAPI-04B | Kiểm chứng nâng cấp và bàn giao baseline | 04A | NOT_STARTED |
+
+SAPI-00 đóng với 11 acceptance IDs đã có PASS theo ma trận (giữ provenance gốc), Main CI của các PR #1–#3 lần lượt đạt 8/8, 22/22, 42/42. Browser proofs là LOCAL_VERIFIED; các ca lifecycle, SDK, Warehouse write và production còn theo roadmap. Xem [hồ sơ milestone](../evidence/SAPI-00/closeout.md).
 
 ## Trình tự và cách chia PR
 

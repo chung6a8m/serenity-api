@@ -4,10 +4,10 @@
 |---|---|
 | Ngày baseline | 2026-12-04, Asia/Bangkok |
 | Trạng thái tài liệu | `DOCS_BASELINED` |
-| Trạng thái triển khai | [SAPI-00B `LOCAL_VERIFIED`](../evidence/SAPI-00B/closeout.md) |
+| Trạng thái triển khai | [SAPI-00 `CLOSED`](../evidence/SAPI-00/closeout.md); proof đọc, chưa phải production acceptance |
 | Kiến trúc đã chọn | Một ASP.NET Core host trên .NET 10, tổ chức theo module |
 | Upstream | Serenity/Serene source tại tag `10.12.0`, commit `96f7432b8a8616bc545c010dcc47346d38a6c21b` |
-| Mục tiêu thay đổi upstream | `0` patch Serenity core; giả thuyết cần chứng minh |
+| Mục tiêu thay đổi upstream | `0` patch Serenity core; đã đạt trong phạm vi SAPI-00 |
 
 ## 1. Mục tiêu và giới hạn
 

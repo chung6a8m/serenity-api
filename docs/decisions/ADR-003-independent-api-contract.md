@@ -95,7 +95,7 @@ Tái sử dụng Row giúp tránh mapping không cần thiết, nhưng cũng là
 
 Proof tối thiểu gồm một CRUD native, một DTO endpoint, OpenAPI khớp JSON thật và SDK độc lập chạy được authentication/business request theo baseline. Kiểm tra positive/negative responses, cookie-only rejection, permission failure, nullability và field visibility. Các tiêu chí và bằng chứng nằm ở [acceptance matrix](../verification/acceptance-matrix.md).
 
-Các proof hiện là `NOT_VERIFIED`. Nếu công cụ OpenAPI/SDK không biểu diễn được contract native chính xác, điều chỉnh tooling hoặc DTO của boundary đó; không tuyên bố toàn bộ client independence đã đạt từ việc compile backend.
+[SAPI-00C](../evidence/SAPI-00C/closeout.md) đã CLOSED cho List/Retrieve, OpenAPI specimen và hai probe độc lập. DTO endpoint, SDK contract đầy đủ, các thao tác ghi và những acceptance tương ứng vẫn `NOT_VERIFIED`. Nếu công cụ OpenAPI/SDK không biểu diễn được contract native chính xác, điều chỉnh tooling hoặc DTO của boundary đó; không tuyên bố toàn bộ client independence đã đạt từ việc compile backend.
 
 [^endpoint]: [ServiceEndpoint](https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/web/Mvc/ServiceEndpoints/ServiceEndpoint.cs), [Serene project với server typings build](https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/serene/src/Serene.Web/Serene.Web.csproj).
 [^row]: [RowJsonConverter](https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/services/Entity/Row/RowJsonConverter.cs).

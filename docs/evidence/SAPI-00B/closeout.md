@@ -1,6 +1,6 @@
 ﻿# Closeout SAPI-00B
 
-**VERIFIED (LOCAL_VERIFIED)** cho [card SAPI-00B](../../roadmap/increments.md#sapi-00b--chứng-minh-auth-và-principal-xuyên-suốt). Source `9f7e0b3354226548dffb5f7aa4babef7a942a02c` trên nhánh `codex/sapi-00b`, chạy ngày 04/12/2026 lúc 17:21 ICT. Các commit tài liệu sau source này ghi lại bằng chứng.
+**CLOSED** (proof local và Main CI) cho [card SAPI-00B](../../roadmap/increments.md#sapi-00b--chứng-minh-auth-và-principal-xuyên-suốt). Source `9f7e0b3354226548dffb5f7aa4babef7a942a02c` trên nhánh `codex/sapi-00b`, chạy ngày 04/12/2026 lúc 17:21 ICT. Các commit tài liệu sau source này ghi lại bằng chứng.
 
 Host dùng Serenity 10.12.0 nguyên package, OpenIddict 7.10.1 và EF Core SQL Server 10.0.15. **Số patch Serenity core bằng 0.** Login và quyền đọc Warehouse dùng membership và permission service hiện hữu của Serene. EF Core quản lý schema `auth` riêng trong cùng database. Warehouse List dùng Row và handler async native của Serenity với page size mặc định 50, tối đa 200.
 
@@ -69,3 +69,9 @@ Local, 04/12/2026 lúc 17:38 ICT, source `a02a970a70b671403244dd0d2753e0508f589f
 Chrome headed và Kestrel HTTPS đã chạy lại luồng với client proof `sapi-proof` trên cùng commit. [Log HTTP/SQL đã lọc](browser-review.txt) công bố phiên bản trình duyệt, các HTTP status, kết quả đọc đúng bản ghi fixture và kiểm tra liên kết token entry với client, grant và người dùng synthetic trong SQL thật. Log được lưu UTF-8/LF, SHA-256 `2e737ec3f7c6dfc68e50dd341c1a36d0b71377377f74953ac8fd23f8daf62592`. Các giá trị credential và URL chứa tham số xác thực được giữ trong tiến trình test. Browser run này là **LOCAL_VERIFIED**. Kiểm tra callback của client thứ hai dùng TestServer.
 
 [Run 47315953309](https://github.com/chung6a8m/serenity-api/actions/runs/47315953309) kiểm chứng head trước review `d19bf6f07a9dca5f5b9efa4c684c1ec928568eb5` với **21/21 PASS** trên SQL Server 2022 qua TestServer. [Artifact CI](https://github.com/chung6a8m/serenity-api/actions/runs/47315953309/artifacts/15831063814) lưu output build và SQL suite.
+
+## Closeout sau tích hợp
+
+[PR #2](https://github.com/chung6a8m/serenity-api/pull/2) đã merge vào main tại `3db846b5546c03316c120f391e89fa6500d8350e` ngày 04/12/2026 lúc 17:43:16 ICT. [Main CI 47318562874](https://github.com/chung6a8m/serenity-api/actions/runs/47318562874) (push đúng SHA) hoàn thành thành công; raw job logs cho thấy locked restore/build đạt 0 warning/error và SQL/TestServer **22/22 PASS**, 0 fail, 0 skip. [Artifact 15832760442](https://github.com/chung6a8m/serenity-api/actions/runs/47318562874/artifacts/15832760442) còn hiệu lực tại thời điểm kiểm tra, lưu đến 18/12/2026; digest GitHub Actions `sha256:7266cc28bfd257abcb2924b206d1fd17dbac30ea4364d5a6cd594247eec6f054`.
+
+Browser smoke và kết quả local giữ source/provenance đã ghi trước đó. Kết luận `CLOSED` cho 00B; lifecycle, revocation và production vẫn chưa được nghiệm thu. Xem [closeout milestone SAPI-00](../SAPI-00/closeout.md).
