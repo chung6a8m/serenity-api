@@ -21,7 +21,7 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 | SAPI-02A | HTTP/authentication/CSRF boundary nhất quán | 01C | [CLOSED](../evidence/SAPI-02A/closeout.md) |
 | SAPI-02B | OpenAPI và SDK phản ánh contract thực tế | 02A | [CLOSED](../evidence/SAPI-02B/closeout.md) |
 | SAPI-02C | Lookup, giới hạn truy vấn và phạm vi endpoints phụ được kiểm soát | 02B | [CLOSED](../evidence/SAPI-02C/closeout.md) |
-| SAPI-03A | Warehouse CRUD hoàn chỉnh qua Serenity handlers | 02C | NOT_STARTED |
+| SAPI-03A | Warehouse CRUD hoàn chỉnh qua Serenity handlers | 02C | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-03A/closeout.md) |
 | SAPI-03B | Web và .NET client dùng cùng API xuyên suốt | 03A | NOT_STARTED |
 | SAPI-04A | Restart, khóa, migration và lỗi hạ tầng có recovery | 03B | NOT_STARTED |
 | SAPI-04B | Kiểm chứng nâng cấp và bàn giao baseline | 04A | NOT_STARTED |
@@ -56,7 +56,7 @@ Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào t�
 
 ## Công việc tiếp theo có thể giao ngay
 
-**SAPI-03A — Warehouse CRUD** là increment tiếp theo, phụ thuộc SAPI-02 đã CLOSED. Bắt đầu từ HEAD mới của `main`; giữ migration/owner deletion policy và API v1.1.0 đã công bố, bổ sung contract write/concurrency kèm SQL tests. Không mặc định tái sử dụng kết quả CRUD chưa tồn tại.
+**SAPI-03B — Hai client dùng Warehouse CRUD** phụ thuộc SAPI-03A. Bộ SDK đã có các thao tác ghi từ contract 1.2.0. Luồng CRUD đầy đủ trên web và .NET thuộc SAPI-03B, sau khi tích hợp [SAPI-03A](../evidence/SAPI-03A/closeout.md).
 
 ## Ngoài baseline hiện tại
 
