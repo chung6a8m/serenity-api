@@ -1,0 +1,249 @@
+﻿# Hợp đồng API v1
+
+## 1. Trạng thái và phạm vi
+
+Tài liệu này mô tả hợp đồng **đề xuất để triển khai và kiểm chứng**, chưa phải mô tả một API đang chạy. Baseline là .NET 10, Serenity 10.12.0 và mã Serene trong cùng commit `96f7432b8a8616bc545c010dcc47346d38a6c21b`. Không suy ra số phiên bản gói `Serene.Templates` từ số phiên bản Serenity. Cổng `00A` phải chọn và ghi lại nguồn seed thực tế trước khi khóa dependency.
+
+CRUD nghiệp vụ đi qua `ServiceEndpoint` → Row → request handler → behavior → `IUnitOfWork` của Serenity. Mục tiêu là dùng NuGet nguyên bản và không vá core. Frontend có thể chọn UI, runtime, hệ thống build và lịch phát hành riêng; chỉ phụ thuộc vào hợp đồng HTTP đã phát hành. Tài liệu về [tích hợp client](client-integration.md) và [vòng đời xác thực](../security/authentication-lifecycle.md) bổ sung các quy tắc trong tài liệu này.
+
+Các nhãn dùng trong tài liệu:
+
+| Nhãn | Ý nghĩa |
+| --- | --- |
+| Đã đọc nguồn | Hành vi thấy trong mã hoặc tài liệu upstream được dẫn nguồn; chưa chứng minh cấu hình ứng dụng hoạt động |
+| Baseline triển khai | Quyết định ứng dụng cần hiện thực; có điều kiện nghiệm thu tương ứng |
+| `NOT_VERIFIED` | Chưa có bằng chứng chạy thật cho tổ hợp package, serializer, middleware hoặc client |
+
+## 2. Route, phương thức và lớp xử lý
+
+Các đường dẫn dưới đây là lựa chọn của ứng dụng, không phải các route tự có khi cài Serenity. `Warehouse` là lát cắt nghiệp vụ đầu tiên để chứng minh toàn bộ đường đi; schema cột và quy tắc nghiệp vụ sẽ được chốt ở `03A`.
+
+| Phương thức và route đề xuất | Request | Response thành công | Lớp xử lý |
+| --- | --- | --- | --- |
+| `POST /api/v1/Warehouse/List` | `ListRequest` | `ListResponse<WarehouseRow>` | Native list handler và behavior |
+| `POST /api/v1/Warehouse/Retrieve` | `RetrieveRequest` | `RetrieveResponse<WarehouseRow>` | Native retrieve handler và behavior |
+| `POST /api/v1/Warehouse/Create` | `SaveRequest<WarehouseRow>` | `SaveResponse` | Native save handler, chế độ create, `IUnitOfWork` |
+| `POST /api/v1/Warehouse/Update` | `SaveRequest<WarehouseRow>` | `SaveResponse` | Native save handler, chế độ update, `IUnitOfWork` |
+| `POST /api/v1/Warehouse/Delete` | `DeleteRequest` | `DeleteResponse` | Native delete handler và `IUnitOfWork` |
+| `GET /api/v1/me` | Không có body | DTO danh tính tối thiểu | Endpoint ứng dụng, kiểm tra bearer tường minh |
+| `GET /api/v1/sessions` | Không có body | DTO danh sách phiên của chính người gọi | Endpoint ứng dụng và session service |
+| `POST /api/v1/sessions/revoke` | DTO có `SessionId` | `ServiceResponse` | Thu hồi đúng phiên thuộc người gọi |
+| `POST /api/v1/sessions/revoke-all` | DTO rỗng | `ServiceResponse` | Thu hồi mọi phiên của người gọi, gồm phiên hiện tại |
+
+Native CRUD dùng JSON request và action name. Đây không phải cam kết REST với `GET /warehouses`, `PATCH` hoặc HTTP `DELETE`. Nếu sau này cần facade REST, facade đó phải có hợp đồng và phép ánh xạ riêng; không thay đổi ngầm hành vi v1.
+
+Fixture Warehouse được đề xuất để làm việc ở `03A`; chưa có migration hoặc Row hiện thực:
+
+| Field dự kiến | Hợp đồng cần hiện thực và kiểm chứng |
+| --- | --- |
+| `WarehouseId` | UUID string trên wire, do server cấp; tên field cuối cùng đồng bộ với Row/schema |
+| `Code` | Chuỗi bắt buộc, tối đa 32 ký tự; unique theo quy tắc chuẩn hóa và phạm vi nghiệp vụ được chốt ở `03A` |
+| `Name` | Chuỗi bắt buộc, tối đa 256 ký tự |
+| `IsActive` | Boolean; quyền chuyển trạng thái theo rule của operation |
+| `Address`, `Phone`, `Note` | Tùy chọn; giới hạn tương ứng 500, 64, 1000 ký tự; nullable và semantics chuỗi rỗng được kiểm chứng |
+| Audit field | Thời điểm UTC và actor do server quản lý; client không tự gán |
+
+Không thêm tenant field hoặc schema hàng tồn kho chỉ từ tên `Warehouse`. Scope isolation và concurrency được thiết kế rõ ở `03A`; bảng trên là fixture tối thiểu phục vụ proof API, chưa phải toàn bộ domain sản phẩm.
+
+`ServiceEndpoint` hiện tạo connection hoặc unit of work từ các tham số `IDbConnection`/`IUnitOfWork`, xử lý commit và dispose trong filter. `JsonRequestAttribute` bind tham số request bằng serializer Serenity. Vì vậy không gắn `[ApiController]` hoặc thay binder hàng loạt khi chưa chứng minh không làm hỏng convention, suy luận tham số và transaction. Cấu hình chính xác sẽ được kiểm tra ở `02A`. Nguồn: [ServiceEndpoint][src-endpoint], [JsonRequestAttribute][src-json-request].
+
+Business CRUD v1 công bố body `application/json` với method POST tường minh. Native `JsonRequestAttribute` còn có tùy chọn đọc form/query và GET; `02A` phải giới hạn fallback đó theo route API và kiểm tra media type, method sai, body trống. Không đổi global binding làm hỏng các form đăng nhập hoặc endpoint OAuth dùng form theo giao thức. Nguồn: [JsonRequestAttribute][src-json-request].
+
+## 3. Authentication, permission và ranh giới dữ liệu
+
+Toàn bộ `/api/v1/*` được bảo vệ phải chọn scheme `OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme` một cách tường minh. Với authorization server và API cùng host, baseline dùng OpenIddict Validation cùng local server; cơ chế này có thể lấy cấu hình khóa ký và giải mã của server. Không giả định một lời gọi `AddJwtBearer` thông thường sẽ đọc được access token của OpenIddict. Token được client xem là chuỗi opaque, kể cả khi định dạng bên trong là JWT. Nguồn: [OpenIddict — API validation][oidc-validation].
+
+Cookie phục vụ trang đăng nhập và admin tùy chọn. Chỉ có cookie mà không có bearer hợp lệ phải bị từ chối tại API. API không trả trang HTML đăng nhập hoặc redirect `302` để thay cho lỗi xác thực.
+
+Ba lớp kiểm tra được thực hiện riêng:
+
+1. **Danh tính và phiên:** token đúng issuer, audience, hạn dùng và trạng thái phiên; thực hiện chính sách thu hồi trong tài liệu xác thực.
+2. **Quyền chức năng:** scope OAuth phù hợp và permission hiện tại từ hệ thống Serenity. Có token không đồng nghĩa được dùng mọi CRUD.
+3. **Quyền trên dữ liệu:** giới hạn các bản ghi được phép đọc, sửa, xóa và liên kết. Permission ở cấp Row không thay cho điều kiện lọc bản ghi.
+
+Điều kiện phân vùng dữ liệu phải xuất phát từ ngữ cảnh server và áp dụng cho `List`, `Retrieve`, `Create`, `Update`, `Delete`, lookup, file và export nếu các tính năng đó được mở. `Criteria`, `EqualityFilter`, `EntityId`, foreign key hay `IncludeColumns` từ client không được mở rộng phạm vi này. Dự án chưa chọn mô hình tenant sản phẩm; bộ dữ liệu hai phạm vi chỉ là kịch bản kiểm chứng isolation, không tự tạo yêu cầu đa tenant.
+
+## 4. JSON và Row: hợp đồng phải giữ nguyên ý nghĩa
+
+### 4.1. Tên trường, trường lạ và giá trị vắng mặt
+
+Tên chuẩn trên wire và trong OpenAPI là PascalCase theo public name thực tế của Row hoặc property DTO: `Entity`, `EntityId`, `Entities`, `Skip`, `Take`, `Error`, `Code`, `Message`. Không đổi toàn ứng dụng sang camelCase để phù hợp một framework frontend.
+
+Nguồn `JSON.Defaults.Strict` đặt `PropertyNamingPolicy = null`, bật đọc property name không phân biệt hoa thường, bỏ giá trị null khi ghi theo cấu hình mặc định và không cho unmapped member. `RowJsonConverter` dùng public name của field, theo dõi assignment và có đường mở rộng riêng. Do đó tên chuẩn trong schema và cách chấp nhận chữ hoa/thường ở đầu vào là hai vấn đề khác nhau. Cần test riêng DTO thường và Row; không mô tả việc đọc Row không phân biệt hoa thường chỉ từ một cờ của serializer. Nguồn: [JSON defaults][src-json], [RowJsonConverter][src-row-json], [Result][src-result].
+
+Baseline không mở dictionary extension tùy ý cho public Row. Với request, trường không thuộc hợp đồng phải bị từ chối theo đường deserialize và guard đã kiểm chứng. Các property server-only có `[JsonIgnore]` có thể bị bỏ qua theo serializer thay vì phát sinh cùng lỗi với trường lạ; điều cần chứng minh là client không thể kích hoạt chúng. OpenAPI phải phản ánh thực tế này, không quảng cáo mọi trường hợp là cùng một lỗi `400` nếu chưa có test.
+
+| Payload hoặc tình huống | Ý nghĩa cần bảo toàn |
+| --- | --- |
+| Không gửi một property trong `Entity` khi update | Không gán property đó; không tự chuyển thành null hoặc giá trị mặc định |
+| Gửi property với `null` | Yêu cầu gán null; chỉ hợp lệ nếu schema, quyền ghi và business rule cho phép |
+| Gửi `false`, `0` hoặc chuỗi rỗng | Giá trị được gửi tường minh; không được xử lý như property bị bỏ qua |
+| Response không có một property | Có thể do null bị bỏ, column selection hoặc field chưa được chọn; client không suy luận rằng dữ liệu đã bị xóa |
+| `EntityId` và ID trong `Entity` không khớp | Bị từ chối theo kiểm tra nhất quán; client không chọn bản ghi bằng hai ID mâu thuẫn |
+
+`SaveRequest<TEntity>` ghi rõ khả năng cập nhật từng phần dựa trên thông tin assignment của Row. Không thay Row bằng một POCO thông thường rồi mặc nhiên coi semantics vẫn giữ nguyên. Nguồn: [SaveRequest][src-save-request].
+
+Ví dụ dưới đây minh họa sparse update theo fixture Warehouse đề xuất, chưa phải payload đã chạy thành công:
+
+```json
+{
+  "EntityId": "4ecf5c21-85e2-4abe-9d84-3fa7ca3e1558",
+  "Entity": {
+    "Note": null
+  }
+}
+```
+
+Client không được tạo payload bằng cách serialize một model màn hình chứa toàn bộ property mặc định. Chỉ gửi các trường có chủ ý thay đổi, kể cả khi dùng SDK C# hoặc TypeScript.
+
+### 4.2. ID, số và thời gian
+
+`EntityId` trong các model native có thể khai báo là `object`; điều này không có nghĩa API chấp nhận mọi loại JSON. Mỗi operation phải công bố đúng kiểu khóa của Row. Một schema tự sinh thành `object` hoặc `any` chưa đạt yêu cầu cho client độc lập.
+
+| Kiểu dữ liệu | Điều phải khóa ở `02B`/`03A` |
+| --- | --- |
+| ID `Int32` | Miền giá trị và JSON number; các ví dụ số nhỏ không chứng minh được ID 64 bit |
+| ID hoặc số `Int64` | Dạng number/string thực tế của converter và field; kiểm tra quanh `2^53 - 1`, `2^53`, biên `Int64`; client không ép chuỗi lớn sang JavaScript `Number` |
+| `decimal` | Precision, scale, cách làm tròn, dạng JSON thực tế và round-trip không mất giá trị; không tự tuyên bố mọi decimal được gửi dưới dạng string |
+| Ngày nghiệp vụ | Phân biệt ngày không có múi giờ với một thời điểm; quy ước riêng theo từng field |
+| Thời điểm | Định dạng ISO 8601 và quy tắc UTC/offset rõ ràng; xác minh đường Row `DateTime` và DTO `DateTimeOffset` thay vì coi chúng tương đương |
+| Enum, null, giá trị mặc định | Giá trị wire và tập giá trị hợp lệ lấy từ serializer đã chạy, không chỉ từ kiểu CLR |
+
+Serenity đăng ký `SafeInt64JsonConverter`, nhưng Row cũng chuyển đổi theo từng field. Tên converter không đủ để chứng minh mọi đường serialize có cùng kết quả. Nếu native wire yêu cầu union number/string, OpenAPI và SDK phải giữ union hoặc có adapter ứng dụng được kiểm chứng. Không vá core serializer hoặc đổi định dạng toàn hệ thống chỉ để làm một code generator dễ chạy. Nguồn: [JSON defaults][src-json], [RowJsonConverter][src-row-json].
+
+## 5. List, filter, sort và giới hạn
+
+Baseline triển khai đặt mặc định **50 bản ghi**, tối đa **200 bản ghi mỗi trang**. Đây là giá trị ứng dụng lựa chọn, không phải tuyên bố về mặc định upstream. Bỏ `Take` hoặc gửi `Take = 0` dùng mặc định 50; `Take > 200` được giới hạn còn 200 và response `Take` thể hiện kích thước hiệu lực; `Skip` hoặc `Take` âm bị từ chối. Cấu hình có thể được thử sớm ở `02A`; nghiệm thu limits ở `02C` phải xác nhận các trường hợp trên và các tùy chọn tính tổng qua HTTP thật. Không public hóa đường bỏ giới hạn phân trang.
+
+Ví dụ request chuẩn tối thiểu:
+
+```json
+{
+  "Skip": 0,
+  "Take": 50,
+  "ExcludeTotalCount": false
+}
+```
+
+Ví dụ response rỗng theo cấu trúc native; các giá trị phân trang phải được đối chiếu với handler chạy thật:
+
+```json
+{
+  "Entities": [],
+  "TotalCount": 0,
+  "Skip": 0,
+  "Take": 50
+}
+```
+
+`Sort` là mảng chuỗi như `"Name"` hoặc `"Name desc"` theo converter của `SortBy`; trường được sort phải nằm trong danh sách cho phép của endpoint. `Criteria` là cấu trúc tiêu chí JSON của Serenity, không phải SQL hay chuỗi truy vấn tùy ý. `EqualityFilter` cần field allowlist và kiểu giá trị rõ ràng. Trường null trong `EqualityFilter` có semantics riêng theo native model; không dùng nó như một phép `IS NULL` tự suy ra. Nguồn: [ListRequest][src-list-request], [SortBy][src-sort-by].
+
+Các yêu cầu bắt buộc khi mở List công khai:
+
+- Thứ tự ổn định với khóa phân biệt khi phân trang; schema ghi rõ các field có thể search, sort và filter.
+- Giới hạn độ sâu/độ rộng criteria, số field sort, độ dài chuỗi tìm kiếm, kích thước request và thời gian truy vấn ở mức phù hợp với dữ liệu thực tế.
+- Allowlist các field có thể trả về. `IncludeColumns`, `ExcludeColumns`, `ColumnSelection`, `DistinctFields`, aggregate và group không được lách quyền đọc hoặc trở thành truy vấn tùy ý.
+- `IncludeDeleted` chỉ được mở khi Row và permission tương ứng đã có. Những tính năng List chưa được công bố phải bị chặn hoặc có hành vi được tài liệu hóa; không vô tình mở toàn bộ chỉ vì property tồn tại trên base request.
+- `TotalCount = 0` không chứng minh danh sách trống khi request loại bỏ việc tính tổng. Nếu chọn `IncludeMore`, client xử lý `More` theo schema thực tế. Nguồn: [ListRequest][src-list-request], [ListResponse][src-list-response].
+
+Export đầy đủ là một thao tác riêng có permission, giới hạn khối lượng và cơ chế vận hành riêng. Không lấy trang List bị giới hạn rồi gắn nhãn “đã xuất toàn bộ”. Quyền bỏ giới hạn chỉ thuộc mã server được kiểm soát. Khả năng này đã có điểm mở rộng server-only trong native `ListRequest`, nhưng một export production vẫn cần thiết kế và proof riêng. Nguồn: [ListRequest][src-list-request].
+
+## 6. Ghi dữ liệu và transaction
+
+Create/update chỉ nhận các field được phép ghi cho operation đó. ID do server cấp, quyền/role, trạng thái bảo mật, password hash, audit field và field phân vùng do server quản lý không được client tự gán. Một field tồn tại trên Row không đồng nghĩa field đó được phép ghi qua API.
+
+Handler và behavior thực hiện validation, kiểm tra permission, foreign key trong cùng phạm vi dữ liệu và business rule. Các phép ghi thuộc một thao tác nghiệp vụ dùng cùng `IUnitOfWork`; thử nghiệm lỗi giữa chừng phải chứng minh rollback. Không coi thao tác EF Core trong `AuthDbContext` tự động nằm trong transaction Serenity. Những workflow đi qua hai miền lưu trữ cần thứ tự ghi, trạng thái bảo vệ và cơ chế phục hồi riêng trong tài liệu xác thực/vận hành.
+
+Fixture Warehouse yêu cầu `Code` unique; quy tắc chuẩn hóa, phạm vi uniqueness, soft delete và cơ chế optimistic concurrency được chốt ở `03A`. Không tuyên bố có `ETag`, rowversion hay HTTP `409` mặc định. Cổng này phải hiện thực marker/check concurrency phù hợp, công bố payload conflict và kiểm chứng hai client sửa đồng thời. Tùy chọn server-only như bỏ kiểm tra concurrency không được public thành lối thoát cho client.
+
+Baseline chưa có hợp đồng idempotency cho `Create`, `Update`, `Delete`. Khi timeout sau commit hoặc mất response, client phải coi kết quả là chưa biết và đối chiếu trạng thái; không lặp lại mù. Nếu bổ sung idempotency, cần công bố key, phạm vi theo người gọi/operation, thời hạn lưu, ràng buộc payload và response replay trước khi bật retry tự động.
+
+## 7. HTTP status và lỗi
+
+Nguồn `ServiceAuthorizeAttribute` trả `400` cùng `NotLoggedIn` hoặc `AccessDenied`. Baseline public API ánh xạ ở **biên ứng dụng** thành `401` và `403`, giữ cấu trúc `ServiceError`. Đây là phần phải triển khai và kiểm thử, không phải hành vi đã có sẵn chỉ nhờ dùng Serenity. Nguồn: [ServiceAuthorizeAttribute][src-service-authorize].
+
+| Tình huống | Status mục tiêu | Yêu cầu hợp đồng |
+| --- | --- | --- |
+| Thành công CRUD hoặc session command | `200` | Response native hoặc DTO đã công bố; không bọc thêm `data` tùy ý |
+| Request/validation không hợp lệ | `400` | `Error.Code` ổn định; message có thể được địa phương hóa |
+| Thiếu bearer hoặc bearer không còn hợp lệ | `401` | `Error.Code = NotLoggedIn`; challenge `WWW-Authenticate: Bearer` phù hợp nguyên nhân; không redirect |
+| Đã xác thực, không đủ permission | `403` | `Error.Code = AccessDenied`; không refresh token để thử vượt quyền |
+| Không tìm thấy hoặc cần che bản ghi ngoài phạm vi | `404` theo chính sách endpoint | Không tiết lộ bản ghi thuộc người khác; mã lỗi thống nhất được chốt bằng test |
+| Xung đột nghiệp vụ/concurrency | Chỉ công bố sau `03A` | Không suy ra status chỉ từ exception CLR |
+| Quá kích thước/quá tần suất | `413`/`429` khi mở giới hạn tương ứng | Hợp đồng riêng với reverse proxy; `Retry-After` nếu áp dụng |
+| Media type không thuộc contract của route | `415` | Kiểm tra tại biên API; không áp quy tắc JSON cho token endpoint dùng form theo giao thức |
+| Không đọc được trạng thái bảo mật có thẩm quyền | `503` | `Error.Code = SecurityAuthorityUnavailable`; không chạy nghiệp vụ hoặc cấp token dựa trên cached allow; lỗi `/connect/*` vẫn theo OAuth |
+| Lỗi ngoài dự kiến | `500` | Thông điệp an toàn và correlation ID; không trả stack trace, SQL hoặc secret |
+
+Ví dụ error shape:
+
+```json
+{
+  "Error": {
+    "Code": "AccessDenied",
+    "Message": "Bạn không có quyền thực hiện thao tác này."
+  }
+}
+```
+
+Lớp ánh xạ lỗi phải bao phủ cả authentication challenge trước action và lỗi native filter, đồng thời giữ nguyên header challenge cần thiết. Không bật status-code rewrite toàn host. `/connect/*` giữ mã và body OAuth/OIDC chuẩn; không chuyển `invalid_grant` thành `ServiceError`. Response từ proxy hoặc lỗi mạng có thể chưa tới ứng dụng; client không giả định mọi lỗi luôn có JSON đúng schema.
+
+## 8. `/me` và quản lý phiên
+
+`GET /api/v1/me` có bearer scheme tường minh và `Cache-Control: no-store`. DTO dự kiến chỉ có `Subject`, `DisplayName` và permission hiệu lực cần thiết cho UI; tập field cuối cùng được khóa ở `02B`. Không trả password/hash, khóa token, thông tin nội bộ của user store hoặc toàn bộ claims theo mặc định. Dữ liệu `/me` hỗ trợ trải nghiệm UI; mọi quyết định bảo mật vẫn được server kiểm tra lại.
+
+Không dùng nguyên trạng `UserDataScript` làm `/me`. Nguồn Serene cho phép gọi script này với permission `*`; semantics và cache của dynamic script không thay cho bearer endpoint cá nhân có HTTP `no-store`. Nguồn: [UserDataScript][src-user-data], [DynamicScriptMiddleware][src-dynamic-data].
+
+DTO session dự kiến dùng PascalCase và phải được khóa cùng tài liệu xác thực:
+
+| DTO | Các field dự kiến |
+| --- | --- |
+| Phần tử trong `Entities` của session list | `SessionId`, `IsCurrent`, `CreatedAt`, `LastSeenAt`, `AbsoluteExpiresAt`, `ClientId`, `DeviceLabel` tùy chọn |
+| Revoke một phiên | `SessionId` bắt buộc |
+| Revoke tất cả | Request rỗng; thu hồi cả phiên hiện tại |
+
+`SessionId` là định danh opaque do ứng dụng cấp cho session/family, không phải token hoặc OpenIddict authorization ID được xuất thẳng. Label thiết bị do client cung cấp chỉ là văn bản hiển thị không đáng tin. `LastSeenAt` là metadata hiển thị; việc đọc danh sách phiên hoặc cập nhật metadata không tự gia hạn idle/absolute lifetime. Endpoint luôn kiểm tra session thuộc `sub` hiện tại; thông tin tài khoản khác không được lộ qua response hoặc sự khác nhau giữa mã lỗi.
+
+Session list và response thao tác cá nhân đều `no-store`. Revoke chỉ báo thành công sau khi trạng thái chặn session được ghi bền vững; cleanup phụ trợ có thể retry theo lifecycle đã định nghĩa. Revoke lặp lại với một phiên thuộc người gọi đã bị thu hồi có thể trả thành công theo hợp đồng idempotent riêng của command này. Điều đó không mở rộng thành bảo đảm idempotency cho CRUD nghiệp vụ.
+
+## 9. Lookup, file và các mặt API bổ sung
+
+Serenity có đường dynamic data JSON và lookup script; không được kết luận toàn bộ lookup chỉ có JavaScript. Tuy nhiên, baseline cho client độc lập ưu tiên lookup JSON có permission rõ ràng, chỉ trả ID/nhãn cần thiết và có tìm kiếm/phân trang giới hạn. Mọi lookup phải dùng cùng phạm vi dữ liệu với CRUD. Cổng `02C` inventory các script và route được giữ lại, route bị tắt và dữ liệu được cache. Nguồn: [DynamicScriptMiddleware][src-dynamic-data], [LookupScript][src-lookup].
+
+Upload/download chưa mặc nhiên thuộc lát cắt Warehouse. Nếu mở tính năng này, thiết kế phải dùng storage abstraction hiện có của Serenity và chốt tối thiểu: multipart contract, giới hạn kích thước/số file/loại nội dung, quyền upload tạm, quyền gắn vào bản ghi, quyền download, thời hạn dọn file tạm và lưu trữ bền vững. Không để client đưa đường dẫn tùy ý hoặc dùng token file tạm của người khác. Download không được lách permission qua static public URL. Cổng `02C` chứng minh phạm vi tính năng trước khi công bố route nhị phân trong v1.
+
+## 10. OpenAPI và tiêu chí phát hành contract
+
+Chưa xác minh được tích hợp OpenAPI hoàn chỉnh dùng ngay với toàn bộ convention và converter của Serenity. `02B` phải chọn công cụ phù hợp với .NET 10 sau spike; tài liệu được sinh chỉ đạt yêu cầu khi khớp request/response chạy thật.
+
+Danh sách kiểm chứng bắt buộc:
+
+- Mỗi route có method, operation ID, bearer security, request body, success/error schema và status thực tế; không xuất các tham số DI như `IUnitOfWork` thành input cho client.
+- Row schema thể hiện public name, field được phép đọc/ghi, optional so với nullable và assignment semantics; không phát hành toàn bộ property nội bộ qua reflection.
+- `EntityId` được chuyên biệt hóa theo operation; union number/string, decimal, enum và thời gian khớp serializer.
+- `Sort` dùng schema chuỗi native; `Criteria`, equality filter và field selection có giới hạn, ví dụ hợp lệ và ví dụ bị từ chối.
+- Unknown field, property khác hoa/thường, field server-only, DTO rỗng và request thiếu body được kiểm tra bằng HTTP thật.
+- Response `401`/`403`, `WWW-Authenticate`, JSON error, `no-store` và đường OAuth không bị rewrite được xác nhận.
+- TypeScript client trung lập và C# client sinh/biên dịch từ cùng artifact. `02B` chứng minh auth, các route List/Retrieve đã có và schema fixtures; `03A` bổ sung contract khi Warehouse CRUD hoàn chỉnh; `03B` chạy toàn bộ CRUD và lỗi đại diện ở cả hai client mà không nhập mã UI Serenity.
+- Artifact schema có phiên bản/hash, lưu cùng release và được diff trong build. Thay đổi phá vỡ contract phải có quyết định phiên bản/migration, không chỉ cập nhật snapshot.
+
+OpenAPI v1 được khóa sau `02B` và điều chỉnh có kiểm soát khi `03A` chốt Warehouse. Cho tới lúc đó, mọi ví dụ trong tài liệu là mẫu để kiểm chứng, không phải bằng chứng endpoint đã hoạt động.
+
+## Nguồn tham chiếu
+
+Các liên kết mã nguồn Serenity bên dưới đều được pin tại commit baseline; tài liệu sản phẩm trực tuyến có thể thay đổi và phải được kiểm tra lại khi nâng cấp.
+
+[src-endpoint]: https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/web/Mvc/ServiceEndpoints/ServiceEndpoint.cs
+[src-json-request]: https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/web/Mvc/Filters/JsonRequestAttribute.cs
+[src-json]: https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/core/Json/Json.cs
+[src-row-json]: https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/services/Entity/Row/RowJsonConverter.cs
+[src-result]: https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/web/Mvc/Results/Result.cs
+[src-save-request]: https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/services/Models/SaveRequest.cs
+[src-list-request]: https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/services/Models/ListRequest.cs
+[src-list-response]: https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/services/Models/ListResponse.cs
+[src-sort-by]: https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/services/Models/SortBy.cs
+[src-service-authorize]: https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/web/Mvc/Authorization/ServiceAuthorizeAttribute.cs
+[src-user-data]: https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/serene/src/Serene.Web/Modules/Administration/User/UserDataScript.cs
+[src-dynamic-data]: https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/web/DynamicScript/DynamicScript/DynamicScriptMiddleware.cs
+[src-lookup]: https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/web/DynamicScript/DynamicScriptTypes/LookupScript.cs
+[oidc-validation]: https://documentation.openiddict.com/guides/getting-started/implementing-token-validation-in-your-apis.html

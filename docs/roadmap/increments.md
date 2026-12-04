@@ -1,0 +1,239 @@
+﻿# Increment cards
+
+Trạng thái ban đầu của tất cả increment ứng dụng: **NOT_STARTED**. Bằng chứng runtime tương ứng: **NOT_VERIFIED**. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
+
+Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi chung: source/fixtures synthetic, một host, không deployment production. Người triển khai đọc [owner decisions](../decisions/owner-decisions.md) và tài liệu kỹ thuật liên quan; không suy diễn card thành một framework mới.
+
+## SAPI-00A — Baseline có thể tái lập
+
+**Mục tiêu:** một người khác có thể checkout và khởi động cùng host bằng các dependency đã pin.
+
+**Phụ thuộc:** bộ tài liệu nền.
+
+**Phạm vi:**
+
+- Xác minh nguồn Serenity/Serene/OpenIddict theo [upstream baseline](../references/upstream-baseline.md); chọn seed từ `serene/` tại commit đã pin hoặc template package có provenance phù hợp.
+- Tạo solution/host .NET 10; xác minh và pin exact SDK, NuGet graph, tool manifest cùng lock files cần thiết.
+- Giữ các registration/template hooks cần cho membership và Serenity services; chủ động kiểm kê endpoints/modules mẫu còn được nạp.
+- Tạo đường chuẩn bị database SQL Server synthetic có thể chạy trên môi trường dev/CI; không cần chọn topology production.
+- Chuẩn bị smoke verification và CI tương ứng với capability thực tế; tài liệu lệnh chạy phải dùng entry points có thật.
+
+**Ngoài phạm vi:** token lifecycle hoàn chỉnh, nghiệp vụ Warehouse CRUD, UI sản phẩm.
+
+**Đầu ra:** host chạy được; dependency/source inventory; hướng dẫn clean checkout; evidence restore/build/startup; danh mục package/module được giữ/bỏ và lý do.
+
+**Hoàn thành khi:** restore/build tái lập, host/DB khởi động theo tài liệu, không cần local package feed bí mật hoặc core patch chưa ghi nhận; phiên bản và giới hạn môi trường có provenance. Xác nhận chỉ là bootstrap, chưa là auth acceptance.
+
+## SAPI-00B — Chứng minh auth và principal xuyên suốt
+
+**Mục tiêu:** identity do OpenIddict cấp đi qua Serenity permission/handler đúng người dùng.
+
+**Phụ thuộc:** 00A.
+
+**Phạm vi:**
+
+- Authorization Code + PKCE trong cùng host, persistent stores tối thiểu, cookie login dùng Serene membership.
+- Bearer scheme riêng cho API; claims adapter resolve stable user ID và canonical username.
+- Warehouse read-only fixture, Row/List handler/ServiceEndpoint theo Serenity.
+- Hai tài khoản synthetic với quyền đọc khác nhau; kiểm chứng caller/audit identity và denied request.
+- Giữ code proof dưới cấu trúc dự kiến sử dụng tiếp; ghi rõ các phần lifecycle còn thiếu cho 01A–01C.
+
+**Đầu ra:** browser login/token flow và request Warehouse/List thành công/thất bại đúng quyền; evidence HTTP đã che token, truy vấn/trạng thái DB cần thiết.
+
+**Hoàn thành khi:** PKCE thiếu/sai bị từ chối; bearer hợp lệ truy cập đúng user; cookie không tự cấp quyền trên API bearer-only; token không hợp lệ bị từ chối; không cần sửa Serenity core. Quyền chi tiết vẫn được kiểm tra server-side.
+
+## SAPI-00C — Chứng minh contract và client độc lập
+
+**Mục tiêu:** client không dùng Serenity frontend runtime có thể gọi và hiểu API đúng.
+
+**Phụ thuộc:** 00B.
+
+**Phạm vi:**
+
+- Payload snapshot cho Warehouse/List/Retrieve proof và service error; schema OpenAPI thí điểm phản ánh response thật.
+- Một web probe dùng HTTP client riêng và một .NET probe tối thiểu; không cần chọn UI framework sản phẩm.
+- Kiểm tra PascalCase, strict unknown fields, field omission/null và số/ngày giờ có liên quan tới probe.
+- Phân biệt generated Sergen proxy phụ thuộc corelib với SDK trung lập.
+
+**Đầu ra:** client probes có thể tái chạy; contract specimen; báo cáo các chỗ ApiExplorer/schema cần customization ứng dụng.
+
+**Hoàn thành khi:** hai probe đọc được dữ liệu và lỗi đúng contract; chứng minh API không phụ thuộc việc tải các script/page Serenity ở client. OpenAPI spike chưa được gọi là SDK contract hoàn chỉnh trước 02B.
+
+## SAPI-01A — Membership và password policies
+
+**Mục tiêu:** mọi đường tạo/kiểm tra/đổi mật khẩu và yêu cầu đăng nhập sử dụng chính sách thống nhất.
+
+**Phụ thuộc:** 00C.
+
+**Phạm vi:**
+
+- Application-owned password hasher có format/version; hỗ trợ dữ liệu legacy khi có và rehash sau xác minh thành công.
+- Migration độ dài cột/Row nếu cần; bao phủ admin create/update, change/reset, signup/directory paths được bật.
+- Tích hợp password sign-in policies và account setup vào đường login/authorize; chỉ đăng ký DI chưa đủ.
+- Account active/deleted checks, throttling/error disclosure, logging không chứa mật khẩu.
+
+**Đầu ra:** một credential contract dùng chung, migration và fixtures synthetic cho hai định dạng, test không downgrade hash.
+
+**Hoàn thành khi:** tài khoản legacy hợp lệ chuyển đổi đúng; password sai không đổi state; mọi write path đã bật sử dụng format mới; account bị khóa và yêu cầu setup không được đi vòng để lấy code/token. Ghi rõ đường nào bị tắt thay vì giả định chúng an toàn.
+
+## SAPI-01B — Token, refresh và thời hạn phiên
+
+**Mục tiêu:** refresh có trạng thái bền vững và hành vi xác định khi cạnh tranh hoặc mất response.
+
+**Phụ thuộc:** 01A.
+
+**Phạm vi:**
+
+- Access 5 phút, idle 7 ngày, absolute session 30 ngày; giữ token/authorization stores.
+- Rotation strict theo cấu hình project, client/scope binding, refresh single-flight.
+- Theo dõi session/chain riêng với consent grant; không tạo một device session giả từ shared consent.
+- Kiểm tra hai request refresh đồng thời, replay, expiry boundaries và commit thành công/mất response.
+- Durable session/chain guard cho replay thuộc chính 01B: khi thư viện thu hồi lỗi, chain đã xác nhận replay vẫn bị chặn. 01C mở rộng guard này sang các thay đổi bảo mật của tài khoản và endpoints quản lý phiên.
+
+**Đầu ra:** token/session persistence, cấu hình tuổi thọ và kiểm chứng SQL thực; client recovery contract; hồ sơ chính xác hành vi reuse trên OpenIddict đã pin.
+
+**Hoàn thành khi:** không có refresh kéo dài vô hạn, không nhận token sai client/type/scope; một chain không tạo quyền ngoài policy khi chạy đồng thời; replay đã xác nhận chặn chain ngay cả khi bước thu hồi bổ sung lỗi; lost response dẫn đến reauthentication theo contract thay vì retry vô hạn. Thu hồi do thay đổi tài khoản và quản lý thiết bị được mở rộng ở 01C.
+
+## SAPI-01C — Thu hồi và account-state enforcement
+
+**Mục tiêu:** request mới sau thao tác thu hồi/khóa tài khoản hoàn tất không tiếp tục dùng quyền cũ.
+
+**Phụ thuộc:** 01B.
+
+**Phạm vi:**
+
+- Token/grant entry validation và app account/session guard; kiểm tra active/deleted/security revision.
+- Security revision hoặc trạng thái thu hồi được ghi cùng transaction thay đổi tài khoản. Không giả định Serenity UoW và AuthDbContext tự chia sẻ transaction.
+- Bridge `IAccountTokenRevoker`; logout current session, logout all, reset password, disable/delete user; mapping thiết bị/token cụ thể.
+- Khi một bước OpenIddict revoke sau commit thất bại, durable guard vẫn chặn; công việc còn lại có retry được theo dõi.
+- Kiểm chứng permission mutation/cache invalidation; giữ authorization record-level ở handlers.
+
+**Đầu ra:** endpoints/session service, mutation coverage inventory, deterministic race/failure injection evidence và các trạng thái cuối trong SQL.
+
+**Hoàn thành khi:** revoked user/session không refresh hoặc truy cập mới thành công; account-state store outage không cho phép truy cập; các kết quả lỗi hạ tầng được phân biệt với invalid credential; đổi quyền không dùng stale cache vượt policy đã công bố. Request đã in-flight được ghi semantics riêng.
+
+## SAPI-02A — Biên HTTP, scheme và CSRF
+
+**Mục tiêu:** mọi client nhận cùng semantics xác thực, phân quyền và lỗi.
+
+**Phụ thuộc:** 01C.
+
+**Phạm vi:**
+
+- `/api/v1/*` explicit bearer, JSON responses và HTTP 401/403/400/409/429/5xx theo [contract](../contracts/api-contract.md).
+- Result/error mapping hoạt động cả ở filter short-circuit; giữ `WWW-Authenticate` phù hợp và không đổi OAuth errors dưới `/connect/*` thành Serenity errors.
+- Route-scoped CSRF, browser cookie+bearer, CORS origins, login/consent/admin cookie actions.
+- `/api/v1/me` và session routes no-store, không redirect HTML khi API bị từ chối.
+
+**Đầu ra:** một API boundary nhất quán và HTTP integration tests cho cả anonymous/authenticated/forbidden/outage.
+
+**Hoàn thành khi:** không bị cookie fallback cấp quyền, không bỏ CSRF toàn host, protocol endpoints vẫn đúng giao thức và API không trả login HTML thay lỗi máy đọc được.
+
+## SAPI-02B — OpenAPI và SDK đủ tin cậy
+
+**Mục tiêu:** SDK sinh ra phản ánh dữ liệu thực tế và không cần runtime Serenity UI.
+
+**Phụ thuộc:** 02A.
+
+**Phạm vi:**
+
+- Schema/operation customization cho Rows, request/response envelopes, EntityId, sort/criteria, omitted/null, số và ngày giờ; chỉ công bố routes đã tồn tại, dùng serializer fixtures cho các dạng dữ liệu chưa có operation ghi.
+- Không mô tả IUnitOfWork/IDbConnection/DI parameter như input client.
+- SDK TypeScript HTTP transport riêng và SDK/.NET client; token injection/refresh coordination; error decoding.
+- Snapshot/contract checks và quy tắc versioning để phát hiện breaking changes.
+
+**Đầu ra:** OpenAPI artifact từ host thật, SDK reproducible generation, usage examples chạy được.
+
+**Hoàn thành khi:** examples của routes đã có round-trip qua HTTP server; generated clients compile/chạy và payload/converter giữ đúng presence, không tự thêm null/fields thừa; lỗi được giải mã theo đúng contract. Với partial update, 02B chứng minh serializer/binder/assignment tracking; bằng chứng dữ liệu SQL giữ nguyên field bị bỏ qua thuộc 03A, sau khi Warehouse Update tồn tại.
+
+## SAPI-02C — Lookup, limits và endpoint inventory
+
+**Mục tiêu:** client độc lập không gặp endpoint phụ thiếu quyền hoặc dữ liệu bị cắt mà không biết.
+
+**Phụ thuộc:** 02B.
+
+**Phạm vi:**
+
+- Default list 50/max 200; response báo Take thực tế; kiểm tra omitted/zero/negative/oversized.
+- Lookup JSON/ServiceLookup phù hợp, permission/record scope và cache headers.
+- Kiểm kê upload/download/export/DynamicData/admin/demo routes được host phát hiện. Endpoint cần dùng phải có contract và test; endpoint chưa cần được tắt/không publish và có bằng chứng không route được.
+- Nếu bật file capability, kiểm tra quyền đọc/ghi, ownership và giới hạn kích thước/loại/retention; không mở một đường file anonymous chỉ để hoàn thành lookup.
+- Export hoặc internal relation loads có semantics paging riêng, không lấy một page rồi gọi đó là toàn bộ dữ liệu.
+
+**Đầu ra:** endpoint exposure inventory, bounded lookup, policy limits và chứng cứ cho mọi route phụ được bật.
+
+**Hoàn thành khi:** client không bypass limits từ JSON; không đọc password/audit/security fields hoặc record ngoài scope bằng IncludeColumns/lookup/export; không có route mẫu bị lộ ngoài inventory. Có thể hoàn thành bằng việc tắt file/export chưa cần, không bắt buộc xây subsystem file đầy đủ.
+
+## SAPI-03A — Warehouse CRUD hoàn chỉnh
+
+**Mục tiêu:** một module danh mục đủ chất lượng để làm mẫu nhân rộng.
+
+**Phụ thuộc:** 02C.
+
+**Phạm vi:**
+
+- Warehouse với ID Guid, Code/Name/IsActive và các trường thông tin cần thiết theo contract; audit fields do server quản lý.
+- Rows, create/update/list/retrieve/delete handlers và behaviors của Serenity; permission keys tách đọc/tạo/sửa/xóa.
+- Unique Code, validation, partial update, rollback khi lỗi, conflict/concurrency contract được công bố và kiểm chứng.
+- Kiểm chứng race giữa Warehouse write và revoke theo `ACC-REVOKE-012`; áp dụng guard từ 01C vào transaction nghiệp vụ thật và ghi rõ thứ tự commit được bảo đảm.
+- Tái sử dụng concurrency support upstream khi phù hợp đã xác minh; không tự nhận một Row bất kỳ đã có chống lost update.
+- Record scope được kiểm tra nếu nghiệp vụ bật phạm vi đó; không phát minh mô hình tenant sản phẩm chưa được chốt.
+
+**Đầu ra:** schema/migration, endpoint/handler code, fixtures, OpenAPI cập nhật, test tích hợp SQL.
+
+**Hoàn thành khi:** CRUD và lookup dùng cùng quyền; payload không ghi đè trường server-owned; hai editor cạnh tranh cho kết quả theo concurrency contract; failure rollback giữ dữ liệu đúng. Không có nghiệp vụ bắt buộc chỉ tồn tại ở UI.
+
+## SAPI-03B — Hai client sử dụng API xuyên suốt
+
+**Mục tiêu:** chứng minh độc lập runtime và cùng semantics nghiệp vụ.
+
+**Phụ thuộc:** 03A.
+
+**Phạm vi:**
+
+- Web client tối thiểu và .NET client tối thiểu: login, list/detail, create/update/delete theo quyền, refresh, logout.
+- Native authorization qua browser hệ thống; bảo vệ token phù hợp loại client.
+- Giữ nhập liệu/draft ở client khi cần đăng nhập lại; không replay mutation sau timeout một cách mù quáng.
+- Mở nhiều tab/request để kiểm tra refresh coordination và user/session switching.
+
+**Đầu ra:** client sources, instructions và E2E evidence theo source HEAD.
+
+**Hoàn thành khi:** cả hai client đạt cùng kết quả CRUD/errors/permission; không cần `corelib` hoặc Razor/DynamicScript UI để gọi business API; đổi user không dùng lại dữ liệu/authorization cache của user trước.
+
+## SAPI-04A — Recovery và vận hành một host
+
+**Mục tiêu:** baseline tiếp tục đúng sau restart, lỗi hạ tầng và thay khóa.
+
+**Phụ thuộc:** 03B.
+
+**Phạm vi:**
+
+- Persistent signing/encryption keys và cookie Data Protection keys; controlled key rotation, cleanup/retention.
+- Restart giữa các bước refresh/revocation; SQL unavailable; retry các công việc thu hồi chưa hoàn tất.
+- Fresh database và nâng schema dữ liệu synthetic; thứ tự migration, backup/restore rehearsal phù hợp môi trường thử.
+- Đóng gói và cấu hình một host; health/logs không chứa credentials; tối thiểu hóa demo/dev-only surface.
+
+**Đầu ra:** package provenance, runbook lệnh thật, evidence restart/rotation/restore và failure cases.
+
+**Hoàn thành khi:** restart không sinh khóa mới làm mất phiên ngoài chính sách; rotation không nhận token sai/chấp nhận khóa đã hết phạm vi; account-state outage fail closed; backup/restore/revocation recovery có kết quả dữ liệu được đối chiếu. Không suy ra production acceptance từ synthetic run.
+
+## SAPI-04B — Nâng cấp và closeout baseline
+
+**Mục tiêu:** bàn giao một baseline có khả năng duy trì khi upstream thay đổi.
+
+**Phụ thuộc:** 04A.
+
+**Phạm vi:**
+
+- Chạy acceptance/regression bắt buộc trên final HEAD và môi trường được ghi nhận.
+- Upgrade rehearsal trong nhánh thử nghiệm với một candidate upstream đã xác minh. Nếu chưa có candidate phù hợp, ghi rõ case nâng cấp thực tế là NOT_VERIFIED/BLOCKED; có thể kiểm tra riêng pipeline phát hiện drift bằng thay đổi contract có kiểm soát, nhưng kết quả đó không thay thế bằng chứng nâng cấp và không đủ để đóng 04B.
+- Kiểm tra source/license provenance, dependency inventory, patch register, SDK compatibility và khả năng rollback package/schema theo runbook.
+- Đóng hồ sơ từng increment, cập nhật roadmap, giới hạn còn lại và hướng mở rộng.
+
+**Đầu ra:** baseline closeout, source/artifact manifests, release handoff notes và technical backlog có chủ đích.
+
+**Hoàn thành khi:** mọi case bắt buộc đạt kết quả đúng với bằng chứng trên final HEAD, kể cả rehearsal nâng cấp thực tế; 0 patch core được xác nhận hoặc từng patch có hồ sơ; người nhận có thể chạy lại luồng Warehouse trên hai client từ hướng dẫn. Case bắt buộc còn NOT_VERIFIED/BLOCKED giữ increment chưa VERIFIED/CLOSED; ghi blocker hoặc ngoại lệ không tự biến case đó thành PASS. Nếu thay đổi phạm vi nghiệm thu, phải cập nhật quyết định và matrix một cách tường minh trước khi đánh giá lại. Merge alone không thay thế chứng cứ final HEAD.
+
+## Chứng cứ và điều kiện chung
+
+Với mỗi increment, cập nhật [closeout](../templates/increment-closeout.md) bằng commit, môi trường, lệnh chạy, raw artifact location và kết quả quan sát. Không commit token, mật khẩu, dump thật hoặc production data. Các tài liệu tham chiếu nguồn là SOURCE_REVIEWED; tất cả kết luận runtime ban đầu vẫn NOT_VERIFIED.

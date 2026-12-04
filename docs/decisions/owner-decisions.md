@@ -1,0 +1,58 @@
+﻿# Quyết định nền của chủ dự án
+
+Ngày ghi nhận: **04/12/2026** (Asia/Bangkok). Repo chính: [chung6a8m/serenity-api](https://github.com/chung6a8m/serenity-api). Bối cảnh: `serenity-v10-api`.
+
+## Nguồn và mức chấp thuận
+
+Chủ dự án yêu cầu tận dụng tối đa Serenity, chấp nhận patch nhỏ nhất có thể, thêm JWT access token ngắn hạn/refresh token và hỗ trợ client độc lập. Sau phân tích kiến trúc, chủ dự án trả lời: **“Tôi đồng ý với đề xuất trên. Bạn tạo các tài liệu cần thiết, roadmap … Commit”** vào repository này.
+
+Sự chấp thuận áp dụng cho hướng kiến trúc và việc tạo/commit bộ tài liệu nền. Đây không phải xác nhận runtime đã PASS, không phải quyết định triển khai production và không phải chỉ thị tự triển khai mọi increment trong cùng lượt.
+
+## Các quyết định được chấp thuận
+
+| ID | Quyết định | Tài liệu chi tiết |
+| --- | --- | --- |
+| OWN-SAPI-01 | Tái sử dụng Serenity framework và Serene application source; mục tiêu 0 patch upstream | [ADR-001](ADR-001-serenity-reuse.md) |
+| OWN-SAPI-02 | Một ASP.NET Core host .NET 10, module rõ trách nhiệm; admin UI là tùy chọn, có login surface cho code flow | [Kiến trúc](../architecture/overview.md) |
+| OWN-SAPI-03 | OpenIddict Authorization Code + PKCE; JWT access token ngắn hạn và refresh token | [ADR-002](ADR-002-authentication.md) |
+| OWN-SAPI-04 | Giữ user/role/permission của Serene; official OpenIddict EF Core store và AuthDbContext riêng | [ADR-002](ADR-002-authentication.md) |
+| OWN-SAPI-05 | Business API bearer-only, đánh giá quyền nghiệp vụ phía server, quản lý đầy đủ vòng đời phiên | [Xác thực](../security/authentication-lifecycle.md) |
+| OWN-SAPI-06 | Giữ native Serenity CRUD cho nơi phù hợp; DTO riêng cho commands, me/session và contract cần ổn định | [ADR-003](ADR-003-independent-api-contract.md) |
+| OWN-SAPI-07 | Client độc lập về UI/runtime/build/phát hành; OpenAPI và SDK cần được kiểm chứng | [Client integration](../contracts/client-integration.md) |
+| OWN-SAPI-08 | Warehouse là vertical slice đầu tiên; chứng minh API với web và client .NET nhỏ | [Roadmap](../roadmap/increments.md) |
+| OWN-SAPI-09 | Hoàn thiện password hashing, account-state enforcement, revocation, CSRF và phân quyền dữ liệu trong mã ứng dụng | [Xác thực](../security/authentication-lifecycle.md) |
+| OWN-SAPI-10 | Pin phiên bản, có bằng chứng về recovery/upgrade và giới hạn xác nhận trước closeout | [Evidence policy](../verification/evidence-policy.md) |
+
+## Lựa chọn triển khai ban đầu
+
+Các lựa chọn sau cụ thể hóa hướng đã chấp thuận. Chúng là **project baseline**, không phải mô tả defaults của upstream và chưa có bằng chứng runtime:
+
+| Nội dung | Baseline | Chủ thể chứng minh |
+| --- | --- | --- |
+| Serenity nguồn | Tag 10.12.0 / commit 96f7432b8a8616bc545c010dcc47346d38a6c21b | SAPI-00A |
+| Serene scaffold | Source trong commit trên; metadata template/package được xác minh riêng | SAPI-00A |
+| OpenIddict candidate | 7.10.1 / commit 101aeb482264eed64c1b4b34bf8be11a50ff826b | SAPI-00A |
+| SDK | .NET 10; exact SDK, package graph và tool manifest được khóa sau restore/build ở SAPI-00A | SAPI-00A |
+| Dữ liệu phát triển | SQL Server, synthetic fixtures; exact server image/version/digest ghi vào evidence | SAPI-00A |
+| Access / idle / absolute | 5 phút / 7 ngày / 30 ngày; absolute tính từ đầu phiên | SAPI-01B |
+| Refresh reuse | Baseline strict: RefreshTokenReuseLeeway = null; phối hợp single-flight; mất response không xác định thì đăng nhập lại | SAPI-01B |
+| Trạng thái bị thu hồi | Kiểm tra token/grant entries và account/session state; outage của security authority không được tự cho phép | SAPI-01B: family/replay; SAPI-01C: thay đổi tài khoản và session API |
+| API list limits | Default 50, maximum 200; explicit internal export paths được xét riêng | SAPI-02C |
+| Client đầu tiên | Web client tối thiểu và .NET client tối thiểu, chưa áp đặt UI framework sản phẩm | SAPI-00C / SAPI-03B |
+| Production | Chưa chọn nhà cung cấp/topology/phiên bản DB production; không phải blocker cho synthetic local/CI proof | SAPI-04A / yêu cầu triển khai thực tế |
+
+Giá trị refresh strict là lựa chọn giảm phạm vi triển khai ban đầu: đổi lại một response refresh bị mất có thể buộc người dùng đăng nhập lại. Nếu cần retry có grace window, thay đổi có chủ đích bằng ADR và test tương ứng; không tự tăng leeway để làm test xanh.
+
+## Những kết luận chưa được phép suy ra
+
+- 0 patch core mới là mục tiêu kiến trúc, chưa phải kết quả build/integration.
+- Metadata source và release hiện hữu không chứng minh packages đã restore hoặc deployment đã chạy.
+- Cookie session hooks của Serenity không tự bảo đảm thu hồi JWT.
+- API độc lập không đồng nghĩa bỏ mọi trang đăng nhập của authorization server.
+- Không có quyết định mua/đưa các package Pro vào dependency mặc định.
+- Không có quyết định tự chuyển user database sang ASP.NET Identity hoặc đổi DAL nghiệp vụ sang EF Core.
+- Không có mô hình tenant/organization sản phẩm được chốt trong bộ baseline này; record-scope checks phải được thiết kế khi nghiệp vụ yêu cầu.
+
+## Cách thay đổi quyết định
+
+Cập nhật ADR và bảng này khi cần thay đổi ranh giới kiến trúc, protocol hoặc semantics đã chốt. Các lựa chọn kỹ thuật trong phạm vi increment (tên file phụ trợ, framework test tương thích, cấu hình host thông thường) do người triển khai xử lý và ghi lại; không biến thành một vòng xin phép cho từng bước. Nếu có giới hạn upstream thực sự, hoàn tất reproduction và phương án cụ thể trước khi trình bày trade-off.

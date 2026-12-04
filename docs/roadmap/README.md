@@ -1,0 +1,57 @@
+﻿# Roadmap triển khai
+
+Ngày baseline: **04/12/2026**. Trạng thái chung: **DOCS_BASELINED / APPLICATION_NOT_STARTED**.
+
+Tài liệu này là mục lục và thứ tự thực hiện; [increment cards](increments.md) là nguồn chi tiết về phạm vi, đầu ra và điều kiện hoàn thành. Các yêu cầu kỹ thuật nằm trong [architecture](../architecture/overview.md), [authentication lifecycle](../security/authentication-lifecycle.md) và [API contract](../contracts/api-contract.md).
+
+## Kết quả chương trình
+
+Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh token qua OpenIddict, sử dụng được từ ít nhất hai client không phụ thuộc runtime frontend Serenity. Mục tiêu 0 patch core phải được chứng minh. Warehouse là vertical slice dùng để kiểm chứng các ranh giới này.
+
+## Các increment
+
+| Increment | Mục tiêu độc lập | Phụ thuộc | Trạng thái ứng dụng |
+| --- | --- | --- | --- |
+| SAPI-00A | Host, nguồn và toolchain có thể tái lập | Bộ tài liệu nền | NOT_STARTED |
+| SAPI-00B | Chứng minh login → bearer → principal → permission → Warehouse/List | 00A | NOT_STARTED |
+| SAPI-00C | Chứng minh JSON contract và client không dùng corelib | 00B | NOT_STARTED |
+| SAPI-01A | Membership, password hashing và account policies thống nhất | 00C | NOT_STARTED |
+| SAPI-01B | Refresh rotation, expiry và persistence có semantics rõ | 01A | NOT_STARTED |
+| SAPI-01C | Thu hồi và account-state enforcement có bằng chứng | 01B | NOT_STARTED |
+| SAPI-02A | HTTP/authentication/CSRF boundary nhất quán | 01C | NOT_STARTED |
+| SAPI-02B | OpenAPI và SDK phản ánh contract thực tế | 02A | NOT_STARTED |
+| SAPI-02C | Lookup, giới hạn truy vấn và phạm vi endpoints phụ được kiểm soát | 02B | NOT_STARTED |
+| SAPI-03A | Warehouse CRUD hoàn chỉnh qua Serenity handlers | 02C | NOT_STARTED |
+| SAPI-03B | Web và .NET client dùng cùng API xuyên suốt | 03A | NOT_STARTED |
+| SAPI-04A | Restart, khóa, migration và lỗi hạ tầng có recovery | 03B | NOT_STARTED |
+| SAPI-04B | Kiểm chứng nâng cấp và bàn giao baseline | 04A | NOT_STARTED |
+
+## Trình tự và cách chia PR
+
+1. **SAPI-00A–00C:** chứng minh các ranh giới khó trước khi mở rộng nghiệp vụ.
+2. **SAPI-01A–01C:** hoàn thiện identity/token/session. Prototype trước đó chưa đủ để kết luận security acceptance.
+3. **SAPI-02A–02C:** đóng contract và phạm vi API để client có thể phát triển độc lập.
+4. **SAPI-03A–03B:** hoàn thiện nghiệp vụ mẫu và hai client sử dụng thật.
+5. **SAPI-04A–04B:** bằng chứng recovery, nâng cấp và bàn giao.
+
+Mỗi increment ưu tiên một PR từ nhánh mặc định mới nhất. Khi một increment cần chia tiếp, giữ mã cha, thêm hậu tố và chỉ tách nếu có đầu ra kiểm chứng độc lập. Có thể nghiên cứu/soạn test song song, nhưng không tuyên bố increment sau hoàn tất khi dependency chức năng của nó chưa có bằng chứng.
+
+## Trạng thái và việc cập nhật
+
+- `NOT_STARTED`: chưa triển khai.
+- `IN_PROGRESS`: đã bắt đầu trên một nhánh/PR cụ thể.
+- `IMPLEMENTED_CANDIDATE`: source đã có nhưng thiếu một hoặc nhiều bằng chứng bắt buộc.
+- `VERIFIED`: các điều kiện của increment đã được chứng minh trên HEAD được ghi nhận; ghi rõ LOCAL_VERIFIED/CI_VERIFIED.
+- `MERGED`: source/evidence tương ứng đã được merge hoặc commit theo chỉ thị; không đồng nghĩa kiểm chứng sau merge đã chạy.
+- `CLOSED`: closeout liên kết commit đã tích hợp và các kiểm chứng cần thiết cho trạng thái đó.
+- `BLOCKED`: còn trở ngại cụ thể, có reproduction/thiếu capability được ghi rõ.
+
+Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào tài liệu. Sử dụng [acceptance matrix](../verification/acceptance-matrix.md), [evidence policy](../verification/evidence-policy.md) và [closeout template](../templates/increment-closeout.md).
+
+## Công việc tiếp theo có thể giao ngay
+
+**SAPI-00A** theo [kế hoạch chứng minh SAPI-00](../superpowers/plans/2026-12-04-sapi-00-proof.md). Sau khi hoàn tất 00A, sử dụng các phiên bản/tool manifests đã khóa để thực hiện 00B và 00C trên PR riêng.
+
+## Ngoài baseline hiện tại
+
+Nghiệp vụ bán hàng/kho vận đầy đủ, mô hình multi-tenant sản phẩm, SSO với nhà cung cấp ngoài, BFF cho sản phẩm, server nhiều node, ứng dụng mobile sản phẩm và production deployment được bổ sung khi có yêu cầu thực tế. Các kiến trúc này không được giả định là đã triển khai hoặc là điều kiện xin phép lại cho local/CI proof hiện tại.
