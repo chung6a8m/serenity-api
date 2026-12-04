@@ -1,0 +1,155 @@
+﻿using Microsoft.AspNetCore;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using OpenIddict.Abstractions;
+using OpenIddict.Server.AspNetCore;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using static OpenIddict.Abstractions.OpenIddictConstants;
+
+namespace SerenityApi.Authentication;
+
+[ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+public sealed class AuthorizationController(
+    IApiPrincipalAdapter principalAdapter,
+    IOpenIddictApplicationManager applications,
+    IAntiforgery antiforgery) : Controller
+{
+    private const string CookieScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+    private const string ServerScheme = OpenIddictServerAspNetCoreDefaults.AuthenticationScheme;
+
+    [HttpGet("/connect/authorize")]
+    [HttpPost("/connect/authorize")]
+    public async Task<IActionResult> Authorize([FromForm] string? decision, CancellationToken cancellationToken)
+    {
+        var request = HttpContext.GetOpenIddictServerRequest()
+            ?? throw new InvalidOperationException("The authorization request was not validated by OpenIddict.");
+        var cookie = await HttpContext.AuthenticateAsync(CookieScheme);
+        var currentUser = await ResolveCookieUserAsync(cookie, cancellationToken);
+        if (currentUser is null)
+        {
+            if (!HttpMethods.IsGet(Request.Method) || request.HasPromptValue(PromptValues.None))
+                return ProtocolError(Errors.LoginRequired);
+
+            return Challenge(new AuthenticationProperties { RedirectUri = AuthorizationUrl() }, CookieScheme);
+        }
+
+        if (request.HasPromptValue(PromptValues.None))
+            return ProtocolError(Errors.ConsentRequired);
+
+        if (HttpMethods.IsGet(Request.Method))
+        {
+            var client = await applications.FindByClientIdAsync(request.ClientId!, cancellationToken);
+            if (client is null)
+                return ProtocolError(Errors.AccessDenied);
+
+            // The request reached this action after OpenIddict validated the client and redirect URI.
+            var redirectUri = request.RedirectUri;
+            if (string.IsNullOrEmpty(redirectUri))
+            {
+                var registered = await applications.GetRedirectUrisAsync(client, cancellationToken);
+                if (registered.Length != 1)
+                    return ProtocolError(Errors.InvalidRequest);
+
+                redirectUri = registered[0];
+            }
+
+            var displayName = await applications.GetDisplayNameAsync(client, cancellationToken) ?? request.ClientId!;
+            return ConsentPage(displayName, currentUser.Identity!.Name!, request, new Uri(redirectUri));
+        }
+
+        if (!string.Equals(decision, "Allow", StringComparison.Ordinal))
+            return ProtocolError(Errors.AccessDenied);
+
+        var identity = new ClaimsIdentity(ServerScheme);
+        identity.SetClaim(Claims.Subject, currentUser.FindFirstValue(ClaimTypes.NameIdentifier));
+        identity.SetScopes(request.GetScopes());
+        if (request.HasScope(ProofAuthentication.WarehouseScope))
+            identity.SetResources(ProofAuthentication.WarehouseAudience);
+
+        // OpenIddict persists the ad-hoc authorization and carries its ID into the code.
+        // The access token only needs the stable subject; permissions and username
+        // are resolved for each API request.
+        return SignIn(new ClaimsPrincipal(identity), ServerScheme);
+    }
+
+    [HttpPost("/connect/token")]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> Exchange(CancellationToken cancellationToken)
+    {
+        var request = HttpContext.GetOpenIddictServerRequest()
+            ?? throw new InvalidOperationException("The token request was not validated by OpenIddict.");
+        if (!request.IsAuthorizationCodeGrantType())
+            return ProtocolError(Errors.UnsupportedGrantType);
+
+        var code = await HttpContext.AuthenticateAsync(ServerScheme);
+        if (!code.Succeeded || code.Principal is null ||
+            await principalAdapter.ResolveAsync(code.Principal, cancellationToken) is null)
+        {
+            return ProtocolError(Errors.InvalidGrant);
+        }
+
+        return SignIn(code.Principal, ServerScheme);
+    }
+
+    private ValueTask<ClaimsPrincipal?> ResolveCookieUserAsync(AuthenticateResult cookie,
+        CancellationToken cancellationToken)
+    {
+        if (!cookie.Succeeded || cookie.Principal?.FindFirstValue(ClaimTypes.NameIdentifier) is not { } userId)
+            return ValueTask.FromResult<ClaimsPrincipal?>(null);
+
+        var subject = new ClaimsPrincipal(new ClaimsIdentity([new Claim(Claims.Subject, userId)], CookieScheme));
+        return principalAdapter.ResolveAsync(subject, cancellationToken);
+    }
+
+    private string AuthorizationUrl() =>
+        Request.PathBase.Add(Request.Path).ToUriComponent() + Request.QueryString.ToUriComponent();
+
+    private ContentResult ConsentPage(string client, string username, OpenIddictRequest request, Uri redirectUri)
+    {
+        var formAction = HtmlEncoder.Default.Encode(Request.PathBase.Add(Request.Path).ToUriComponent());
+        var encodedClient = HtmlEncoder.Default.Encode(client);
+        var encodedUsername = HtmlEncoder.Default.Encode(username);
+        var encodedScopes = HtmlEncoder.Default.Encode(string.Join(", ", request.GetScopes()));
+        var accessRequest = string.IsNullOrEmpty(encodedScopes)
+            ? "requests authorization."
+            : $"requests access to {encodedScopes}.";
+        var token = AuthenticationHtml.AntiforgeryInput(antiforgery, HttpContext);
+        var protocolFields = AuthorizationFormFields(request);
+        return AuthenticationHtml.Page(Response, "Authorize access", $"""
+            <p>Signed in as <strong>{encodedUsername}</strong>.</p>
+            <p><strong>{encodedClient}</strong> {accessRequest}</p>
+            <form action="{formAction}" method="post">
+              {token}
+              {protocolFields}
+              <button type="submit" name="Decision" value="Allow">Allow</button>
+              <button type="submit" name="Decision" value="Deny">Deny</button>
+            </form>
+            """, consentRedirectUri: redirectUri);
+    }
+
+    private static string AuthorizationFormFields(OpenIddictRequest request)
+    {
+        (string Name, string? Value)[] parameters =
+        [
+            (Parameters.ClientId, request.ClientId),
+            (Parameters.CodeChallenge, request.CodeChallenge),
+            (Parameters.CodeChallengeMethod, request.CodeChallengeMethod),
+            (Parameters.Nonce, request.Nonce),
+            (Parameters.Prompt, request.Prompt),
+            (Parameters.RedirectUri, request.RedirectUri),
+            (Parameters.ResponseMode, request.ResponseMode),
+            (Parameters.ResponseType, request.ResponseType),
+            (Parameters.Scope, request.Scope),
+            (Parameters.State, request.State)
+        ];
+        return string.Join('\n', parameters.Where(parameter => parameter.Value is not null)
+            .Select(parameter => AuthenticationHtml.HiddenInput(parameter.Name, parameter.Value!)));
+    }
+
+    private ForbidResult ProtocolError(string error) => Forbid(new AuthenticationProperties(new Dictionary<string, string?>
+    {
+        [OpenIddictServerAspNetCoreConstants.Properties.Error] = error
+    }), ServerScheme);
+}

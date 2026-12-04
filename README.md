@@ -2,7 +2,7 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
-**Trạng thái: SAPI-00A đã kiểm chứng local.** Repository có host .NET 10, migration membership trên SQL Server synthetic và smoke test. Chạy theo [hướng dẫn bootstrap](docs/operations/bootstrap.md) và xem [hồ sơ kiểm chứng](docs/evidence/SAPI-00A/closeout.md).
+**Trạng thái: SAPI-00B đã kiểm chứng local.** Host .NET 10 có luồng đăng nhập Serene, OpenIddict Authorization Code + PKCE và Warehouse List qua bearer. Chạy theo [hướng dẫn bootstrap](docs/operations/bootstrap.md) và xem [hồ sơ SAPI-00B](docs/evidence/SAPI-00B/closeout.md).
 
 ## Quyết định nền
 
@@ -39,7 +39,7 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 
 ## Baseline và các increment tiếp theo
 
-**SAPI-00A — Baseline có thể tái lập.** Host từ Serene source đã pin, toolchain và package locks đi kèm smoke test khởi động với dữ liệu synthetic. SAPI-00B chứng minh luồng đăng nhập → principal → quyền → Warehouse/List. SAPI-00C chứng minh JSON/OpenAPI và client độc lập.
+**SAPI-00A** thiết lập host từ Serene source đã pin và toolchain tái lập. **SAPI-00B** chứng minh luồng đăng nhập → principal → quyền → Warehouse/List. **SAPI-00C** tiếp tục với JSON/OpenAPI và client độc lập.
 
 Từng increment có PR riêng theo [AGENTS.md](AGENTS.md). Việc baseline tài liệu không đồng nghĩa một increment ứng dụng đã PASS hoặc môi trường production đã được nghiệm thu.
 

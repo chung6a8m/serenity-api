@@ -5,6 +5,7 @@
 *.yml text eol=lf
 *.yaml text eol=lf
 *.sh text eol=lf
+*.mjs text eol=lf
 *.toml text eol=lf
 *.props text eol=lf
 *.targets text eol=lf
@@ -24,3 +25,4 @@ web/** text eol=lf
 *.pdf binary
 *.zip binary
 *.pfx binary
+docs/evidence/SAPI-00B/browser-review.txt text eol=lf

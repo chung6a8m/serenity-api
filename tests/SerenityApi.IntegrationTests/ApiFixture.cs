@@ -1,13 +1,20 @@
 ﻿using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Serenity.Abstractions;
+using SerenityApi.Authentication;
+using System.Security.Claims;
 using SerenityApi.Initialization;
 using Xunit;
 
 namespace SerenityApi.IntegrationTests;
 
-public sealed class ApiFixture : IAsyncLifetime
+public class ApiFixture : IAsyncLifetime
 {
     private string? adminConnectionString;
     private bool databaseCreated;
@@ -18,7 +25,9 @@ public sealed class ApiFixture : IAsyncLifetime
 
     internal WebApplicationFactory<Program> Host { get; private set; } = null!;
 
-    public async ValueTask InitializeAsync()
+    protected virtual bool EnableAuthentication => false;
+
+    public virtual async ValueTask InitializeAsync()
     {
         var serverConnection = Environment.GetEnvironmentVariable("SAPI_SQL_TEST_CONNECTION");
         if (string.IsNullOrWhiteSpace(serverConnection))
@@ -36,29 +45,67 @@ public sealed class ApiFixture : IAsyncLifetime
 
         builder.InitialCatalog = DatabaseName;
         ConnectionString = builder.ConnectionString;
-        Host = CreateHost();
-        BootstrapMigrations.Apply(Host.Services);
+        await StartHostAsync();
     }
 
     public HttpClient CreateClient() => Host.CreateClient(new WebApplicationFactoryClientOptions
     {
-        AllowAutoRedirect = false
+        AllowAutoRedirect = false,
+        BaseAddress = EnableAuthentication ? new Uri("https://localhost") : new Uri("http://localhost")
     });
 
-    internal WebApplicationFactory<Program> CreateHost() => new BootstrapHost(ConnectionString);
+    internal WebApplicationFactory<Program> CreateHost() => new BootstrapHost(ConnectionString, EnableAuthentication);
 
-    private sealed class BootstrapHost(string connectionString) : WebApplicationFactory<Program>
+    internal async Task RestartAsync(CancellationToken cancellationToken)
+    {
+        await Host.DisposeAsync();
+        await StartHostAsync(cancellationToken);
+    }
+
+    private async Task StartHostAsync(CancellationToken cancellationToken = default)
+    {
+        Host = CreateHost();
+        BootstrapMigrations.Apply(Host.Services);
+        if (EnableAuthentication)
+            await AuthenticationMigration.ApplyAsync(Host.Services, cancellationToken);
+    }
+
+    private sealed class BootstrapHost(string connectionString, bool enableAuthentication) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
+            builder.UseSetting("Authentication:EnableProofClient", enableAuthentication ? "true" : "false");
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:Default:ConnectionString"] = connectionString,
                     ["ConnectionStrings:Default:ProviderName"] = "Microsoft.Data.SqlClient"
                 }));
+
+            if (enableAuthentication)
+            {
+                // Query strings during the protocol exchange can contain authorization codes.
+                builder.ConfigureLogging(logging => logging.ClearProviders());
+                builder.ConfigureServices(services => services.Configure<MvcOptions>(options =>
+                    options.Filters.Add(new WarehouseCallerFilter())));
+            }
         }
+    }
+
+    private sealed class WarehouseCallerFilter : IActionFilter
+    {
+        public void OnActionExecuting(ActionExecutingContext context)
+        {
+            if (!context.HttpContext.Request.Path.Equals("/api/v1/Warehouse/List", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var user = context.HttpContext.RequestServices.GetRequiredService<IUserAccessor>().User;
+            context.HttpContext.Response.Headers["X-Test-User-Id"] = user?.FindFirstValue(ClaimTypes.NameIdentifier);
+            context.HttpContext.Response.Headers["X-Test-Username"] = user?.Identity?.Name;
+        }
+
+        public void OnActionExecuted(ActionExecutedContext context) { }
     }
 
     public async ValueTask DisposeAsync()
@@ -81,5 +128,23 @@ public sealed class ApiFixture : IAsyncLifetime
                 await command.ExecuteNonQueryAsync();
             }
         }
+    }
+}
+
+public sealed class AuthenticationFixture : ApiFixture
+{
+    protected override bool EnableAuthentication => true;
+
+    public override async ValueTask InitializeAsync()
+    {
+        await base.InitializeAsync();
+        await using var connection = new SqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        using var seed = connection.CreateCommand();
+        seed.CommandText = """
+            INSERT INTO dbo.Warehouses (WarehouseId, Code, Name)
+            VALUES ('00000000-0000-4000-8000-000000000001', 'SAPI-DEMO', 'Synthetic Warehouse');
+            """;
+        await seed.ExecuteNonQueryAsync();
     }
 }
