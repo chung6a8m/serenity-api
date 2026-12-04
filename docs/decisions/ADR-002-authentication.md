@@ -4,8 +4,8 @@
 |---|---|
 | Ngày | 2026-12-04, Asia/Bangkok |
 | Trạng thái quyết định | `ACCEPTED` cho baseline kiến trúc |
-| Trạng thái triển khai | `NOT_STARTED` |
-| Bằng chứng chạy thực tế | `NOT_VERIFIED` |
+| Trạng thái triển khai | Proof Authorization Code + PKCE và Warehouse List (SAPI-00B) |
+| Bằng chứng chạy thực tế | [`LOCAL_VERIFIED` cho proof SAPI-00B](../evidence/SAPI-00B/closeout.md) |
 | OpenIddict candidate pin | `7.10.1`, commit `101aeb482264eed64c1b4b34bf8be11a50ff826b` |
 | Policy chi tiết duy nhất | [authentication-lifecycle](../security/authentication-lifecycle.md) |
 
