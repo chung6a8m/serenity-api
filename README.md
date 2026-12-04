@@ -2,7 +2,7 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
-**[SAPI-03 đã CLOSED](docs/evidence/SAPI-03/closeout.md)** trong phạm vi Development proof: PR #10–#11 đã merge; Main CI trên `fe553ec1f3c416c10de802c73fc2b46aac81fca3` đạt SQL/TestServer 186/186, .NET SDK/native 19/19, TypeScript 20/20, web 3/3 và tooling 6/6, 0 fail/skip. Warehouse CRUD sử dụng Serenity handlers/UoW, OpenAPI 1.2.0 và hai client độc lập. Nine functional acceptance IDs đạt PASS · LOCAL_VERIFIED; mutation `ACC-MUTATION-005` vẫn NOT_VERIFIED. [Hồ sơ milestone](docs/evidence/SAPI-03/closeout.md).
+**[SAPI-03 đã CLOSED](docs/evidence/SAPI-03/closeout.md)** trong phạm vi Development proof: PR #10–#11 đã merge; Main CI trên `fe553ec1f3c416c10de802c73fc2b46aac81fca3` đạt SQL/TestServer 186/186, .NET SDK/native 19/19, TypeScript 20/20, web 3/3 và tooling 6/6, 0 fail/skip. Warehouse CRUD sử dụng Serenity handlers/UoW, OpenAPI 1.2.0 và hai client độc lập. Chín acceptance ID chức năng đạt PASS · LOCAL_VERIFIED; mutation `ACC-MUTATION-005` vẫn NOT_VERIFIED. [Hồ sơ milestone](docs/evidence/SAPI-03/closeout.md).
 
 **[SAPI-02 đã CLOSED](docs/evidence/SAPI-02/closeout.md) trong phạm vi Development proof** sau khi PR #7–#9 merge và Main CI đạt lần lượt 125/125, 140/140, 170/170 SQL/TestServer tests. Host công bố OpenAPI 3.1 phiên bản 1.1.0 (bảy operation), SDK TypeScript/.NET độc lập và Lookup Warehouse có giới hạn, cùng phạm vi đọc với List/Retrieve. Xem [hồ sơ milestone](docs/evidence/SAPI-02/closeout.md), [kiểm kê endpoint](docs/evidence/SAPI-02C/endpoint-inventory.md) và [hướng dẫn bootstrap](docs/operations/bootstrap.md).
 
