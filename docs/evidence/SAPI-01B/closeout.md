@@ -57,6 +57,8 @@ node scripts/contract-client-proof.mjs
 
 Điều kiện chạy runner nằm trong [hướng dẫn bootstrap](../../operations/bootstrap.md). Integration paths nằm trong [RefreshLifecycleTests](../../../tests/SerenityApi.IntegrationTests/RefreshLifecycleTests.cs) và [AuthenticationProofTests.TokenLifecycle](../../../tests/SerenityApi.IntegrationTests/AuthenticationProofTests.TokenLifecycle.cs). Các console log local nằm dưới `artifacts/SAPI-01B/`. Workflow CI chạy integration test và build hai probe, còn Chrome proof chạy local. [Biên nhận và console đã lọc](client-proof.md) [Checks của PR #5](https://github.com/chung6a8m/serenity-api/pull/5/checks)
 
+Lượt CI đầu sau review chạy 83 ca, hai ca cookie nhận HTTP 400 ở lần đổi code ban đầu. Fixture đã cấp code từ TestServer con và gửi code tới TestServer cha. Bản sửa fixture dùng hai HTTP client trên cùng TestServer, giữ nguyên kiểm tra cookie, PKCE và deadline. Hai ca chạy lại trên SQL local đạt 2/2. [Lượt CI đầu sau review](https://github.com/chung6a8m/serenity-api/actions/runs/47340383784)
+
 #### SHA-256 của log local sau review
 
 Log nằm dưới `artifacts/SAPI-01B/review/`.

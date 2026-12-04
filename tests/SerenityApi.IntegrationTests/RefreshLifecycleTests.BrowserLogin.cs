@@ -26,7 +26,11 @@ public sealed partial class RefreshLifecycleTests
             AllowAutoRedirect = false,
             BaseAddress = new Uri("https://localhost")
         });
-        using var tokenClient = fixture.CreateClient();
+        using var tokenClient = host.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = browser.BaseAddress!,
+            HandleCookies = false
+        });
 
         var initial = NewBrowserRequest();
         var initialCode = await GrantCode(browser, user, initial);
