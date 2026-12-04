@@ -1,5 +1,6 @@
 ﻿using System.Security.Claims;
 using SerenityApi.Administration;
+using SerenityApi.Authentication;
 
 namespace SerenityApi.AppServices;
 
@@ -25,4 +26,16 @@ public class PermissionService(ITwoLevelCache cache,
     protected override TimeSpan GetUserPermissionsCacheDuration() => PermissionGeneration.CacheDuration;
 
     protected override TimeSpan GetUserRolesCacheDuration() => PermissionGeneration.CacheDuration;
+
+    protected override bool? UserHasPermission(ClaimsPrincipal user, string permission)
+    {
+        try
+        {
+            return base.UserHasPermission(user, permission);
+        }
+        catch (Exception exception) when (SecurityAuthorityUnavailableException.IsSqlFailure(exception))
+        {
+            throw new SecurityAuthorityUnavailableException(exception);
+        }
+    }
 }

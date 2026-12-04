@@ -18,7 +18,7 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 | SAPI-01A | Membership, password hashing và account policies thống nhất | 00C | [CLOSED](../evidence/SAPI-01A/closeout.md) |
 | SAPI-01B | Refresh rotation, expiry và persistence có semantics rõ | 01A | [CLOSED](../evidence/SAPI-01B/closeout.md) |
 | SAPI-01C | Thu hồi và account-state enforcement có bằng chứng | 01B | [CLOSED](../evidence/SAPI-01C/closeout.md) |
-| SAPI-02A | HTTP/authentication/CSRF boundary nhất quán | 01C | NOT_STARTED |
+| SAPI-02A | HTTP/authentication/CSRF boundary nhất quán | 01C | [VERIFIED](../evidence/SAPI-02A/closeout.md) |
 | SAPI-02B | OpenAPI và SDK phản ánh contract thực tế | 02A | NOT_STARTED |
 | SAPI-02C | Lookup, giới hạn truy vấn và phạm vi endpoints phụ được kiểm soát | 02B | NOT_STARTED |
 | SAPI-03A | Warehouse CRUD hoàn chỉnh qua Serenity handlers | 02C | NOT_STARTED |
@@ -54,7 +54,7 @@ Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào t�
 
 ## Công việc tiếp theo có thể giao ngay
 
-**SAPI-02A — NOT_STARTED** là increment tiếp theo; SAPI-01C đã CLOSED. Xem [increment card SAPI-02A](increments.md#sapi-02a--biên-http-scheme-và-csrf).
+**SAPI-02B** phụ thuộc SAPI-02A. [Hồ sơ SAPI-02A](../evidence/SAPI-02A/closeout.md) ghi các kết quả kiểm chứng và trạng thái tích hợp.
 
 ## Ngoài baseline hiện tại
 

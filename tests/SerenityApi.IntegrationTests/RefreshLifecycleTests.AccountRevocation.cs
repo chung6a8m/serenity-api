@@ -153,6 +153,9 @@ public sealed partial class RefreshLifecycleTests
 
         using var rejected = await pending;
         Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
+        var challenge = Assert.Single(rejected.Headers.WwwAuthenticate);
+        Assert.Equal("Bearer", challenge.Scheme);
+        Assert.Contains("error=\"invalid_token\"", challenge.Parameter);
         Assert.Equal(recordedRevision, await ReadAccountRevision(owner));
         await AssertApiStatus(api, renewed.AccessToken, HttpStatusCode.OK);
         await Rotate(api, renewed.RefreshToken);

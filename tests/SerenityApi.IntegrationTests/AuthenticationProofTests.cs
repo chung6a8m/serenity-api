@@ -133,6 +133,10 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
         using var response = await client.SendAsync(request, Cancellation);
         await AssertBearerChallenge(response);
         Assert.Equal(WebProbeOrigin, Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
+        var exposed = Assert.Single(response.Headers.GetValues("Access-Control-Expose-Headers"))
+            .Split(',', StringSplitOptions.TrimEntries);
+        Assert.Contains("WWW-Authenticate", exposed, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("Retry-After", exposed, StringComparer.OrdinalIgnoreCase);
         Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
     }
 
@@ -279,6 +283,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
         using var deniedBearerAndReaderCookie = await List(readerClient, deniedToken);
         Assert.Equal(HttpStatusCode.Forbidden, deniedBearerAndReaderCookie.StatusCode);
         Assert.True(deniedBearerAndReaderCookie.Headers.CacheControl?.NoStore);
+        Assert.False(deniedBearerAndReaderCookie.Headers.Contains("X-Test-User-Id"));
         using var denial = await ReadJson(deniedBearerAndReaderCookie);
         Assert.Equal("AccessDenied", denial.RootElement.GetProperty("Error").GetProperty("Code").GetString());
         Assert.False(denial.RootElement.TryGetProperty("Entities", out _));

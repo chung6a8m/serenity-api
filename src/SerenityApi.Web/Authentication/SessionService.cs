@@ -7,21 +7,21 @@ public sealed class SessionService(AuthDbContext database, TimeProvider clock)
     internal Task<SessionInfo[]> ListAsync(string subject, long revision, Guid current, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        return database.TokenFamilies.Where(family => family.Subject == subject && family.SecurityRevision == revision &&
+        var active = database.TokenFamilies.Where(family => family.Subject == subject && family.SecurityRevision == revision &&
                 family.RevokedAt == null && family.IdleExpiresAt > now && family.AbsoluteExpiresAt > now)
             .OrderByDescending(family => family.Id == current)
             .ThenByDescending(family => family.LastSeenAt ?? family.CreatedAt).ThenBy(family => family.Id)
             .Select(family => new SessionInfo(family.Id, family.Id == current, family.CreatedAt,
-                family.LastSeenAt ?? family.CreatedAt, family.AbsoluteExpiresAt, family.ClientId))
-            .ToArrayAsync(cancellationToken);
+                family.LastSeenAt ?? family.CreatedAt, family.AbsoluteExpiresAt, family.ClientId));
+        return SecurityAuthorityUnavailableException.ReadAsync(() => active.ToArrayAsync(cancellationToken));
     }
 
     internal async Task<bool> RevokeAsync(string subject, long revision, Guid id, CancellationToken cancellationToken)
     {
         var target = database.TokenFamilies.Where(family => family.Id == id && family.Subject == subject);
-        var owned = await target.Where(family => family.SecurityRevision == null || family.SecurityRevision <= revision)
-            .Select(family => new { family.BrowserLoginId, family.SecurityRevision, family.RevokedAt })
-            .SingleOrDefaultAsync(cancellationToken);
+        var ownership = target.Where(family => family.SecurityRevision == null || family.SecurityRevision <= revision)
+            .Select(family => new { family.BrowserLoginId, family.SecurityRevision, family.RevokedAt });
+        var owned = await SecurityAuthorityUnavailableException.ReadAsync(() => ownership.SingleOrDefaultAsync(cancellationToken));
         if (owned is null)
             return false;
         if (owned.RevokedAt != null || owned.SecurityRevision != revision)

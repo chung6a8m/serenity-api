@@ -1,6 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
 using Serenity.Extensions.DependencyInjection;
-using Microsoft.EntityFrameworkCore;
 using SerenityApi.Authentication;
 using SerenityApi.Initialization;
 using System.Data.Common;
@@ -37,6 +36,7 @@ public partial class Program
         app.InitializeLocalTexts();
         if (proofEnabled)
         {
+            app.UseApiHttpBoundary();
             app.Use(async (context, next) =>
             {
                 if (!context.Request.IsHttps)
@@ -50,29 +50,15 @@ public partial class Program
                     await next(context);
                 }
                 catch (Exception exception) when (!context.Response.HasStarted &&
-                    (context.Request.Path.StartsWithSegments("/connect") || context.Request.Path.StartsWithSegments("/api/v1") ||
+                    (context.Request.Path.StartsWithSegments("/connect") ||
                         context.Request.Path.StartsWithSegments("/Account")) &&
-                    exception is SqlException or DbUpdateException { InnerException: SqlException })
+                    (exception is SecurityAuthorityUnavailableException || SecurityAuthorityUnavailableException.IsSqlFailure(exception)))
                 {
-                    app.Logger.LogWarning("SQL state was unavailable while processing an authentication or API request.");
+                    app.Logger.LogWarning("SQL state was unavailable while processing an authentication request.");
                     context.Response.Headers.CacheControl = "no-store";
                     context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                    if (context.Request.Path.StartsWithSegments("/api/v1"))
-                    {
-                        await context.Response.WriteAsJsonAsync(new ServiceResponse
-                        {
-                            Error = new ServiceError
-                            {
-                                Code = "SecurityAuthorityUnavailable",
-                                Message = "A required data store is temporarily unavailable."
-                            }
-                        }, JSON.Defaults.Strict, context.RequestAborted);
-                    }
-                    else
-                    {
-                        await context.Response.WriteAsJsonAsync(new { error = "temporarily_unavailable" },
-                            context.RequestAborted);
-                    }
+                    await context.Response.WriteAsJsonAsync(new { error = "temporarily_unavailable" },
+                        context.RequestAborted);
                 }
             });
             app.UseCors();

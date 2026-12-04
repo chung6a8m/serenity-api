@@ -1,5 +1,4 @@
 ﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Cors;
 using OpenIddict.Validation.AspNetCore;
 using System.Security.Claims;
@@ -14,14 +13,12 @@ namespace SerenityApi.Authentication;
 [IgnoreAntiforgeryToken]
 public sealed class SessionController(SessionService sessions, AccountSecurityStore accountSecurity) : Controller
 {
-    private const string BearerScheme = OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme;
-
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken cancellationToken)
     {
         if (!TryReadCaller(out var subject, out var revision) ||
             !Guid.TryParseExact(User.FindFirstValue(TokenFamily.IdClaim), "D", out var current))
-            return await RejectedCallerAsync();
+            return ApiBearer.InvalidTokenChallenge();
 
         return StrictJson(new { Entities = await sessions.ListAsync(subject, revision, current, cancellationToken) },
             StatusCodes.Status200OK);
@@ -31,7 +28,7 @@ public sealed class SessionController(SessionService sessions, AccountSecuritySt
     public async Task<IActionResult> Revoke(CancellationToken cancellationToken)
     {
         if (!TryReadCaller(out var subject, out var revision))
-            return await RejectedCallerAsync();
+            return ApiBearer.InvalidTokenChallenge();
         if (!Request.HasJsonContentType())
             return StatusCode(StatusCodes.Status415UnsupportedMediaType);
         if (await ReadRequestAsync<RevokeSessionRequest>(cancellationToken) is not { } request ||
@@ -47,13 +44,13 @@ public sealed class SessionController(SessionService sessions, AccountSecuritySt
     public async Task<IActionResult> RevokeAll(CancellationToken cancellationToken)
     {
         if (!TryReadCaller(out var subject, out var revision) || !AccountRevision.TryReadSubject(subject, out var userId))
-            return await RejectedCallerAsync();
+            return ApiBearer.InvalidTokenChallenge();
         if (!Request.HasJsonContentType())
             return StatusCode(StatusCodes.Status415UnsupportedMediaType);
         if (await ReadRequestAsync<RevokeAllSessionsRequest>(cancellationToken) is null)
             return InvalidRequest();
         if (accountSecurity.RevokeAll(userId, revision) is null)
-            return await RejectedCallerAsync();
+            return ApiBearer.InvalidTokenChallenge();
 
         return StrictJson(new ServiceResponse(), StatusCodes.Status200OK);
     }
@@ -74,12 +71,6 @@ public sealed class SessionController(SessionService sessions, AccountSecuritySt
         {
             return null;
         }
-    }
-
-    private async Task<IActionResult> RejectedCallerAsync()
-    {
-        await HttpContext.ChallengeAsync(BearerScheme);
-        return Error(StatusCodes.Status401Unauthorized, "NotLoggedIn", "A valid bearer token is required.");
     }
 
     private JsonResult InvalidRequest() => Error(StatusCodes.Status400BadRequest, "InvalidRequest",

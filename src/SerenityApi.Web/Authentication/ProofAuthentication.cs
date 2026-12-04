@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Net.Http.Headers;
@@ -8,6 +8,7 @@ using OpenIddict.Abstractions;
 using OpenIddict.Server;
 using OpenIddict.Validation;
 using OpenIddict.Validation.AspNetCore;
+using SerenityApi.Initialization;
 using SerenityApi.Warehouse;
 using Serenity.Extensions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -22,6 +23,7 @@ internal static class ProofAuthentication
     internal const string WebProbeOrigin = "http://127.0.0.1:4173";
     internal const string WebProbeRedirectUri = WebProbeOrigin + "/callback";
     internal const string WebProbeCorsPolicy = "WebProbe";
+    internal const string TokenCorsPolicy = "WebProbeToken";
     internal const string SessionCorsPolicy = "WebProbeSessions";
     internal const string DotNetProbeClientId = "sapi-dotnet-probe";
     internal const string DotNetProbeRedirectUri = "http://127.0.0.1:4174/callback";
@@ -30,6 +32,24 @@ internal static class ProofAuthentication
 
     internal static void AddProofAuthentication(this IServiceCollection services)
     {
+        const string requestAuthentication = "ProofRequestAuthentication";
+        services.AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = requestAuthentication;
+                options.DefaultChallengeScheme = requestAuthentication;
+                options.DefaultForbidScheme = requestAuthentication;
+            })
+            .AddPolicyScheme(requestAuthentication, null, options => options.ForwardDefaultSelector = context =>
+                ApiHttpBoundary.AppliesTo(context)
+                    ? ApiBearerAuthenticationHandler.SchemeName
+                    : CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddScheme<AuthenticationSchemeOptions, ApiBearerAuthenticationHandler>(
+                ApiBearerAuthenticationHandler.SchemeName, options =>
+                {
+                    options.ForwardChallenge = ApiBearerAuthenticationHandler.BearerScheme;
+                    options.ForwardForbid = ApiBearerAuthenticationHandler.BearerScheme;
+                });
+
         services.AddDbContext<AuthDbContext>((provider, options) =>
         {
             var connection = provider.GetRequiredService<IConfiguration>()["ConnectionStrings:Default:ConnectionString"];
@@ -47,7 +67,6 @@ internal static class ProofAuthentication
         services.AddScoped<TokenFamilyCleanup>();
         services.AddHostedService<TokenFamilyCleanupWorker>();
         services.AddSingleton<LoginSourceThrottle>();
-        services.AddSingleton<IAuthorizationMiddlewareResultHandler, WarehouseAuthorizationResultHandler>();
         services.AddHttpContextAccessor();
         services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
             .Configure<TimeProvider>((options, clock) =>
@@ -68,12 +87,17 @@ internal static class ProofAuthentication
         services.Configure<AntiforgeryOptions>(options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
         services.AddCors(options =>
         {
-            options.AddPolicy(WebProbeCorsPolicy, policy => policy
+            options.AddPolicy(TokenCorsPolicy, policy => policy
                 .WithOrigins(WebProbeOrigin).WithMethods(HttpMethods.Post)
                 .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType));
+            options.AddPolicy(WebProbeCorsPolicy, policy => policy
+                .WithOrigins(WebProbeOrigin).WithMethods(HttpMethods.Post)
+                .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType)
+                .WithExposedHeaders(HeaderNames.WWWAuthenticate, HeaderNames.RetryAfter));
             options.AddPolicy(SessionCorsPolicy, policy => policy
                 .WithOrigins(WebProbeOrigin).WithMethods(HttpMethods.Get, HttpMethods.Post)
-                .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType));
+                .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType)
+                .WithExposedHeaders(HeaderNames.WWWAuthenticate, HeaderNames.RetryAfter));
         });
 
         services.AddOpenIddict()
