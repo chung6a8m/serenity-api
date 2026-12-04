@@ -40,7 +40,8 @@ public class BootstrapTests(ApiFixture fixture) : IClassFixture<ApiFixture>
             .Select(endpoint => endpoint.RoutePattern.RawText);
         Assert.Equal("/health/live", Assert.Single(routes));
         foreach (var route in new[] { "/Account/Login", "/Administration/User", "/Services/Administration/User/List",
-            "/DynamicData/UserData", "/Northwind/Order", "/BasicSamples", "/api/v1/Warehouse/List" })
+            "/DynamicData/UserData", "/Northwind/Order", "/BasicSamples", "/api/v1/Warehouse/List",
+            "/api/v1/Warehouse/Retrieve", "/openapi/warehouse-proof.json" })
         {
             using var absent = await client.GetAsync(route, TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.NotFound, absent.StatusCode);

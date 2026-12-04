@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Net.Http.Headers;
 using OpenIddict.Abstractions;
 using OpenIddict.Validation;
 using OpenIddict.Validation.AspNetCore;
@@ -14,6 +15,12 @@ internal static class ProofAuthentication
 {
     internal const string ClientId = "sapi-proof";
     internal const string RedirectUri = "https://client.example.test/callback";
+    internal const string WebProbeClientId = "sapi-web-probe";
+    internal const string WebProbeOrigin = "http://127.0.0.1:4173";
+    internal const string WebProbeRedirectUri = WebProbeOrigin + "/callback";
+    internal const string WebProbeCorsPolicy = "WebProbe";
+    internal const string DotNetProbeClientId = "sapi-dotnet-probe";
+    internal const string DotNetProbeRedirectUri = "http://127.0.0.1:4174/callback";
     internal const string WarehouseAudience = "warehouse-api";
     internal const string WarehouseScope = "warehouse.read";
 
@@ -31,6 +38,10 @@ internal static class ProofAuthentication
         services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme,
             options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
         services.Configure<AntiforgeryOptions>(options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
+        services.AddCors(options => options.AddPolicy(WebProbeCorsPolicy, policy => policy
+            .WithOrigins(WebProbeOrigin)
+            .WithMethods(HttpMethods.Post)
+            .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType)));
 
         services.AddOpenIddict()
             .AddCore(options => options.UseEntityFrameworkCore().UseDbContext<AuthDbContext>())

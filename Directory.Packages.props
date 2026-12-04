@@ -9,6 +9,7 @@
     <PackageVersion Include="Serenity.Extensions" Version="[10.12.0]" />
     <PackageVersion Include="Serenity.Net.Web" Version="[10.12.0]" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="[10.0.15]" />
+    <PackageVersion Include="JsonSchema.Net" Version="[9.7.1]" />
     <PackageVersion Include="xunit.v3" Version="[4.0.3]" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="[10.0.15]" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="[10.0.15]" />

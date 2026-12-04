@@ -24,14 +24,25 @@ public static class AuthenticationMigration
         }
 
         var applications = scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
-        if (await applications.FindByClientIdAsync(ProofAuthentication.ClientId, cancellationToken) is null)
+        (string ClientId, string DisplayName, string RedirectUri, string ApplicationType)[] clients =
+        [
+            (ProofAuthentication.ClientId, "SAPI proof client", ProofAuthentication.RedirectUri, ApplicationTypes.Web),
+            (ProofAuthentication.WebProbeClientId, "SAPI web probe", ProofAuthentication.WebProbeRedirectUri, ApplicationTypes.Web),
+            (ProofAuthentication.DotNetProbeClientId, "SAPI .NET probe", ProofAuthentication.DotNetProbeRedirectUri, ApplicationTypes.Native)
+        ];
+
+        foreach (var client in clients)
         {
+            if (await applications.FindByClientIdAsync(client.ClientId, cancellationToken) is not null)
+                continue;
+
             await applications.CreateAsync(new OpenIddictApplicationDescriptor
             {
-                ClientId = ProofAuthentication.ClientId,
+                ApplicationType = client.ApplicationType,
+                ClientId = client.ClientId,
                 ClientType = ClientTypes.Public,
-                DisplayName = "SAPI proof client",
-                RedirectUris = { new Uri(ProofAuthentication.RedirectUri) },
+                DisplayName = client.DisplayName,
+                RedirectUris = { new Uri(client.RedirectUri) },
                 Permissions =
                 {
                     Permissions.Endpoints.Authorization,
