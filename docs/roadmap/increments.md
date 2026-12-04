@@ -68,6 +68,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 
 ## SAPI-01A — Membership và password policies
 
+**Trạng thái** [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-01A/closeout.md).
+
 **Mục tiêu:** mọi đường tạo/kiểm tra/đổi mật khẩu và yêu cầu đăng nhập sử dụng chính sách thống nhất.
 
 **Phụ thuộc:** 00C.
