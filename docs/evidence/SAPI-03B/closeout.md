@@ -60,3 +60,12 @@ Logs local nằm ở `artifacts/sapi03b/`, ngoài Git.
 - Chrome local chạy qua bộ driver Playwright của repository. Windows DPAPI được kiểm chứng local. Phạm vi hỗ trợ lưu refresh bền vững của CLI là Windows.
 - Bộ driver đã loại bỏ đường báo lỗi TLS từng làm hiện thông tin xác thực của một fixture synthetic trong một lượt thử. Runner đã dọn database của lượt đó. Bản ghi kiểm chứng chỉ lấy từ các lần chạy đã sửa đường báo lỗi.
 - E2E Chrome/Windows giữ mức LOCAL_VERIFIED. Trạng thái CLOSED cần source tích hợp và bằng chứng tương ứng trên `main`.
+
+## Kiểm chứng sau review PR #11
+
+Hai regression chạy ngày 05/12/2026 theo Asia/Bangkok với source `fa25cb6f901b14452da6a5833b4a86e1263aaa48` và môi trường Windows/Chrome/SQL ở trên. Lệnh `node scripts/contract-client-proof.mjs --warehouse` đạt **PASS · LOCAL_VERIFIED**.
+
+- **Web HTTP 408 sau commit**. Driver chuyển POST Create đến Kestrel và chờ phản hồi thành công trước khi trả HTTP 408 cho browser. Web giữ bản nháp, khóa Save, bỏ qua yêu cầu submit tiếp theo và đọc lại bản ghi khi người dùng chọn đối chiếu. SQL xác nhận chỉ có một bản ghi được tạo.
+- **Bảo toàn bản nháp CLI**. `new` và `edit` giữ nguyên bản nháp đã chỉnh sửa và hướng người dùng chạy `discard` hoặc `save`. Proof thực hiện cả hai lệnh bị chặn, rồi kiểm tra chuyển bản nháp sau `discard` và giữ trường hợp `Note: null` đã nhập.
+
+Log local `artifacts/sapi03b-review/warehouse-e2e.txt` có SHA-256 `c9213fafc6f8145a87b02687bd5057b0cd1afff7cc1a607b6db5429d7b5607a8`. Driver Chrome/Kestrel và DPAPI Windows vẫn thuộc kiểm chứng local.
