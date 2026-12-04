@@ -25,8 +25,9 @@ public sealed class MeController(ISqlConnections connections, IPermissionService
 
         using var connection = connections.NewFor<UserRow>();
         var fields = UserRow.Fields;
-        var user = await connection.TryByIdAsync<UserRow>(userId, query =>
-            query.Select(fields.DisplayName, fields.IsActive, fields.SecurityRevision), cancellationToken);
+        var user = await SecurityAuthorityUnavailableException.ReadAsync(() =>
+            connection.TryByIdAsync<UserRow>(userId, query =>
+                query.Select(fields.DisplayName, fields.IsActive, fields.SecurityRevision), cancellationToken));
         if (user is not { IsActive: 1, DisplayName: not null } || user.SecurityRevision != revision)
             return ApiBearer.InvalidTokenChallenge();
 

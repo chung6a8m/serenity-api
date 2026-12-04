@@ -173,6 +173,7 @@ Nguồn `ServiceAuthorizeAttribute` trả `400` cùng `NotLoggedIn` hoặc `Acce
 | Quá kích thước/quá tần suất | `413`/`429` khi mở giới hạn tương ứng | Hợp đồng riêng với reverse proxy; `Retry-After` nếu áp dụng |
 | Media type không thuộc contract của route | `415` | Kiểm tra tại biên API; không áp quy tắc JSON cho token endpoint dùng form theo giao thức |
 | Không đọc được trạng thái bảo mật có thẩm quyền | `503` | `Error.Code = SecurityAuthorityUnavailable`; không chạy nghiệp vụ hoặc cấp token dựa trên cached allow; lỗi `/connect/*` vẫn theo OAuth |
+| Dịch vụ tạm thời không khả dụng vì lý do khác | `503` | Biên API dùng `Error.Code = ServiceUnavailable` khi ứng dụng trả status mà chưa có body. |
 | Lỗi ngoài dự kiến | `500` | `Error.Code = InternalError`, thông điệp an toàn và correlation ID trong `Error.ErrorId` |
 
 Ví dụ error shape:
@@ -187,6 +188,8 @@ Ví dụ error shape:
 ```
 
 Biên `/api/v1` trả `ServiceError` cho challenge trước action, lỗi native Serenity và lỗi HTTP rỗng của host. `WWW-Authenticate`, `Allow` và `Retry-After` được giữ khi có. API đặt `Cache-Control: no-store`. `/connect/*` giữ mã và body OAuth/OIDC. Proxy và lỗi mạng có thể trả response ngoài envelope API. [Kiểm chứng SAPI-02A](../evidence/SAPI-02A/closeout.md)
+
+Các endpoint API khai báo bearer scheme tường minh. Nếu metadata chỉ có `[Authorize]` mặc định, biên `/api/v1` vẫn dùng bearer cho authenticate, challenge và forbid. Các mặc định tương ứng của UI dùng cookie.
 
 ## 8. `/me` và quản lý phiên
 

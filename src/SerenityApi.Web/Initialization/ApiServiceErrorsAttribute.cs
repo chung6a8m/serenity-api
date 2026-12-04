@@ -26,8 +26,7 @@ internal sealed class ApiServiceErrorsAttribute : ExceptionFilterAttribute, IAsy
         else
         {
             var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<ApiServiceErrorsAttribute>>();
-            status = ApiHttpBoundary.UnexpectedExceptionStatus(context.HttpContext, context.Exception, logger);
-            response = ApiHttpBoundary.ErrorForStatus(context.HttpContext, status);
+            (status, response) = ApiHttpBoundary.ErrorForException(context.HttpContext, context.Exception, logger);
         }
 
         context.Result = new ResultWithStatus<ServiceResponse>(status, response);

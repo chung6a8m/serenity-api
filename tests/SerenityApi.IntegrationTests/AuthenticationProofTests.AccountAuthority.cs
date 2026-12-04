@@ -58,6 +58,30 @@ public sealed partial class AuthenticationProofTests
         await AssertWarehouseResult(result, user);
     }
 
+    [Fact]
+    public async Task PermissionAuthorityOutageRemainsDistinctFromUnexpectedSqlFailure()
+    {
+        var user = await CreateUser("permission-authority-outage", allowRead: true);
+        using var browser = fixture.CreateClient();
+        var token = await GrantAccessToken(browser, user);
+        using var api = fixture.CreateClient();
+        using var initial = await List(api, token);
+        await AssertWarehouseResult(initial, user);
+
+        await RenameSqlObjectAsync("dbo.PermissionGeneration", "UnavailablePermissionAuthority");
+        try
+        {
+            using var unavailable = await List(api, token);
+            await AssertBoundaryError(unavailable, HttpStatusCode.ServiceUnavailable, "SecurityAuthorityUnavailable");
+            Assert.Empty(unavailable.Headers.WwwAuthenticate);
+            Assert.False(unavailable.Headers.Contains("X-Test-User-Id"));
+        }
+        finally
+        {
+            await RenameSqlObjectAsync("dbo.UnavailablePermissionAuthority", "PermissionGeneration");
+        }
+    }
+
     private async Task RenameSqlObjectAsync(string currentName, string newName)
     {
         await using var connection = await OpenSql();

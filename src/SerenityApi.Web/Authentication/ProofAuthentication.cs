@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -32,11 +33,22 @@ internal static class ProofAuthentication
     internal static void AddProofAuthentication(this IServiceCollection services)
     {
         const string requestAuthentication = "ProofRequestAuthentication";
-        services.AddAuthentication(options => options.DefaultAuthenticateScheme = requestAuthentication)
+        services.AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = requestAuthentication;
+                options.DefaultChallengeScheme = requestAuthentication;
+                options.DefaultForbidScheme = requestAuthentication;
+            })
             .AddPolicyScheme(requestAuthentication, null, options => options.ForwardDefaultSelector = context =>
                 ApiHttpBoundary.AppliesTo(context)
-                    ? OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme
-                    : CookieAuthenticationDefaults.AuthenticationScheme);
+                    ? ApiBearerAuthenticationHandler.SchemeName
+                    : CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddScheme<AuthenticationSchemeOptions, ApiBearerAuthenticationHandler>(
+                ApiBearerAuthenticationHandler.SchemeName, options =>
+                {
+                    options.ForwardChallenge = ApiBearerAuthenticationHandler.BearerScheme;
+                    options.ForwardForbid = ApiBearerAuthenticationHandler.BearerScheme;
+                });
 
         services.AddDbContext<AuthDbContext>((provider, options) =>
         {

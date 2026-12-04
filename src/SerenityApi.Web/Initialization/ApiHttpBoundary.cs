@@ -1,5 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
-using Microsoft.EntityFrameworkCore;
+﻿using SerenityApi.Authentication;
 
 namespace SerenityApi.Initialization;
 
@@ -24,28 +23,36 @@ internal static class ApiHttpBoundary
             catch (Exception exception) when (!context.Response.HasStarted &&
                 !context.RequestAborted.IsCancellationRequested)
             {
-                var status = StatusCodes.Status503ServiceUnavailable;
-                if (IsSqlFailure(exception))
-                    app.Logger.LogWarning("SQL state was unavailable for API request {TraceId}.", context.TraceIdentifier);
-                else
-                    status = UnexpectedExceptionStatus(context, exception, app.Logger);
+                var (status, error) = ErrorForException(context, exception, app.Logger);
                 context.Response.StatusCode = status;
-                await WriteAsync(context, ErrorForStatus(context, status));
+                await WriteAsync(context, error);
             }
         });
     });
 
-    internal static bool IsSqlFailure(Exception exception) =>
-        exception is SqlException or DbUpdateException { InnerException: SqlException };
-
-    internal static int UnexpectedExceptionStatus(HttpContext context, Exception exception, ILogger logger)
+    internal static (int Status, ServiceResponse Response) ErrorForException(HttpContext context,
+        Exception exception, ILogger logger)
     {
+        if (exception is SecurityAuthorityUnavailableException)
+        {
+            logger.LogWarning("Security authority was unavailable for API request {TraceId}.", context.TraceIdentifier);
+            return (StatusCodes.Status503ServiceUnavailable, new ServiceResponse
+            {
+                Error = new ServiceError
+                {
+                    Code = "SecurityAuthorityUnavailable",
+                    Message = "The security authority is temporarily unavailable.",
+                    ErrorId = context.TraceIdentifier
+                }
+            });
+        }
+
         if (exception is BadHttpRequestException { StatusCode: >= 400 and < 500 } badRequest)
-            return badRequest.StatusCode;
+            return (badRequest.StatusCode, ErrorForStatus(context, badRequest.StatusCode));
 
         logger.LogError("API request {TraceId} failed with {ExceptionType}.",
             context.TraceIdentifier, exception.GetType().FullName);
-        return StatusCodes.Status500InternalServerError;
+        return (StatusCodes.Status500InternalServerError, ErrorForStatus(context, StatusCodes.Status500InternalServerError));
     }
 
     internal static ServiceResponse ErrorForStatus(HttpContext context, int status)
@@ -61,7 +68,7 @@ internal static class ApiHttpBoundary
             413 => ("RequestTooLarge", "The request body exceeds the allowed size."),
             415 => ("UnsupportedMediaType", "The request body has an unsupported media type or encoding."),
             429 => ("TooManyRequests", "The request rate exceeds the allowed limit."),
-            503 => ("SecurityAuthorityUnavailable", "A required data store is temporarily unavailable."),
+            503 => ("ServiceUnavailable", "The service is temporarily unavailable."),
             >= 500 => ("InternalError", "An unexpected error occurred."),
             _ => ("RequestFailed", "The request could not be completed.")
         };
