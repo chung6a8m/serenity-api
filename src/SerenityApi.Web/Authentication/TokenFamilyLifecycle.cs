@@ -71,9 +71,16 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
             if (!AccountRevision.TryReadSubject(subject, out var userId) ||
                 !AccountRevision.TryRead(principal, out var revision) ||
                 !BrowserLogin.TryRead(principal, out var login) ||
-                !await CanCreateFamilyAsync(userId, revision, login.Id, now, context.CancellationToken) ||
-                await login.RequiresFreshCredentialsAsync(database, subject, clientId, clock.GetUtcNow(),
-                    context.CancellationToken))
+                await LockBrowserLoginDeadlineAsync(userId, revision, login.Id, context.CancellationToken) is not { } storedDeadline)
+            {
+                context.Reject(Errors.InvalidGrant);
+                return;
+            }
+
+            if (storedDeadline < login.AbsoluteExpiresAt)
+                login = login with { AbsoluteExpiresAt = storedDeadline };
+            if (await login.RequiresFreshCredentialsAsync(database, subject, clientId, clock.GetUtcNow(),
+                context.CancellationToken))
             {
                 context.Reject(Errors.InvalidGrant);
                 return;
@@ -144,7 +151,7 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
         principal.SetClaim(TokenFamily.GenerationClaim, (generation + 1).ToString(CultureInfo.InvariantCulture));
     }
 
-    private async Task<bool> CanCreateFamilyAsync(int userId, long revision, Guid loginId, DateTimeOffset now,
+    private async Task<DateTimeOffset?> LockBrowserLoginDeadlineAsync(int userId, long revision, Guid loginId,
         CancellationToken cancellationToken)
     {
         // Use the existing issuance transaction on Default. Hold shared locks in account,
@@ -153,12 +160,13 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
             SELECT UserId AS [Value] FROM dbo.Users WITH (HOLDLOCK)
             WHERE UserId = {userId} AND SecurityRevision = {revision} AND IsActive = 1
             """).AnyAsync(cancellationToken))
-            return false;
+            return null;
 
         return await database.BrowserLoginSessions.FromSqlInterpolated($"""
             SELECT Id, AbsoluteExpiresAt, RevokedAt FROM auth.BrowserLoginSessions WITH (HOLDLOCK)
             WHERE Id = {loginId}
-            """).AnyAsync(session => session.RevokedAt == null && session.AbsoluteExpiresAt > now, cancellationToken);
+            """).Where(session => session.RevokedAt == null)
+            .Select(session => (DateTimeOffset?)session.AbsoluteExpiresAt).SingleOrDefaultAsync(cancellationToken);
     }
 
     internal void CapTokenExpirations(ProcessSignInContext context)

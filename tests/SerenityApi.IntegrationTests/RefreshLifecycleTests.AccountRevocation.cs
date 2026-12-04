@@ -83,6 +83,46 @@ public sealed partial class RefreshLifecycleTests
     }
 
     [Fact]
+    public async Task RevokingFamilyRequiresFreshCredentialsForItsBrowserAndClient()
+    {
+        fixture.Clock.Reset();
+        var owner = await CreateUser(fixture, "family-browser", allowRead: true);
+        using var browser = fixture.CreateClient();
+        using var api = fixture.CreateClient();
+        var target = await SignInBrowser(browser, api, owner);
+        var targetId = Assert.Single(await ReadSessions(api, target.AccessToken)).Id;
+
+        var secondClient = AuthorizationRequest.Create(clientId: ProofAuthentication.DotNetProbeClientId,
+            redirectUri: ProofAuthentication.DotNetProbeRedirectUri, scope: "warehouse.read offline_access");
+        var secondClientCode = await ConsentForExistingLogin(browser, secondClient);
+        using var secondExchange = await ExchangeCode(api, secondClientCode, secondClient.Verifier,
+            ProofAuthentication.DotNetProbeClientId, ProofAuthentication.DotNetProbeRedirectUri);
+        var otherClientTokens = await ReadTokenPair(secondExchange);
+
+        var pendingRequest = NewBrowserRequest();
+        var pendingCode = await ConsentForExistingLogin(browser, pendingRequest);
+        using var revoked = await RevokeFamily(api, target.AccessToken, targetId);
+        Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
+
+        using var staleCode = await ExchangeCode(api, pendingCode, pendingRequest.Verifier, ClientId, Callback);
+        await AssertGrantError(staleCode);
+        await GetLoginUrl(browser, NewBrowserRequest());
+        await AssertRevoked(api, target);
+
+        await AssertApiStatus(api, otherClientTokens.AccessToken, HttpStatusCode.OK);
+        var anotherRequest = AuthorizationRequest.Create(clientId: ProofAuthentication.DotNetProbeClientId,
+            redirectUri: ProofAuthentication.DotNetProbeRedirectUri, scope: "warehouse.read offline_access");
+        var anotherCode = await ConsentForExistingLogin(browser, anotherRequest);
+        using var anotherExchange = await ExchangeCode(api, anotherCode, anotherRequest.Verifier,
+            ProofAuthentication.DotNetProbeClientId, ProofAuthentication.DotNetProbeRedirectUri);
+        var otherClientFamily = await ReadTokenPair(anotherExchange);
+        await AssertApiStatus(api, otherClientFamily.AccessToken, HttpStatusCode.OK);
+
+        var fresh = await SignInBrowser(browser, api, owner);
+        await AssertApiStatus(api, fresh.AccessToken, HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task StaleInFlightRevokeAllDoesNotRevokeFamiliesOfANewerAccountRevision()
     {
         fixture.Clock.Reset();

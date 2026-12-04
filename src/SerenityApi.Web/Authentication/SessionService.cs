@@ -19,10 +19,30 @@ public sealed class SessionService(AuthDbContext database, TimeProvider clock)
     internal async Task<bool> RevokeAsync(string subject, long revision, Guid id, CancellationToken cancellationToken)
     {
         var target = database.TokenFamilies.Where(family => family.Id == id && family.Subject == subject);
+        var owned = await target.Where(family => family.SecurityRevision == null || family.SecurityRevision <= revision)
+            .Select(family => new { family.BrowserLoginId, family.SecurityRevision, family.RevokedAt })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (owned is null)
+            return false;
+        if (owned.RevokedAt != null || owned.SecurityRevision != revision)
+            return true;
+
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        if (owned.BrowserLoginId is { } loginId)
+        {
+            // Code exchange holds a shared lock on this row through family creation.
+            // Serialize explicit revocation with that issuance check for the same login.
+            await database.Database.SqlQuery<Guid>($"""
+                SELECT Id AS [Value] FROM auth.BrowserLoginSessions WITH (XLOCK, HOLDLOCK)
+                WHERE Id = {loginId}
+                """).SingleOrDefaultAsync(cancellationToken);
+        }
+
         var now = clock.GetUtcNow();
-        return await target.Where(family => family.RevokedAt == null && family.SecurityRevision == revision)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(family => family.RevokedAt, now), cancellationToken) > 0 ||
-            await target.AnyAsync(family => family.SecurityRevision == null || family.SecurityRevision <= revision, cancellationToken);
+        await target.Where(family => family.RevokedAt == null && family.SecurityRevision == revision)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(family => family.RevokedAt, now), cancellationToken);
+        await transaction.CommitAsync(CancellationToken.None);
+        return true;
     }
 
     internal async Task EndBrowserLoginAsync(BrowserLogin login, string subject, CancellationToken cancellationToken)

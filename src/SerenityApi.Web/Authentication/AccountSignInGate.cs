@@ -9,6 +9,7 @@ public sealed class AccountSignInGate(
     IApiPrincipalAdapter principalAdapter,
     UserCredentials credentials,
     AuthDbContext database,
+    TimeProvider clock,
     IEnumerable<IPasswordSignInPolicy> signInPolicies,
     IEnumerable<IAccountSetupRequirement> setupRequirements)
 {
@@ -16,11 +17,16 @@ public sealed class AccountSignInGate(
     {
         if (cookie?.Identity?.IsAuthenticated != true ||
             !BrowserLogin.TryRead(cookie, out var login) ||
+            login.AbsoluteExpiresAt <= clock.GetUtcNow() ||
             await ResolveAsync(cookie, cancellationToken) is not { } principal)
             return null;
 
-        return await database.BrowserLoginSessions.AnyAsync(session => session.Id == login.Id &&
-            session.RevokedAt == null, cancellationToken) ? principal : null;
+        var storedDeadline = await database.BrowserLoginSessions.Where(session => session.Id == login.Id &&
+                session.RevokedAt == null)
+            .Select(session => (DateTimeOffset?)session.AbsoluteExpiresAt).SingleOrDefaultAsync(cancellationToken);
+
+        var now = clock.GetUtcNow();
+        return login.AbsoluteExpiresAt > now && storedDeadline > now ? principal : null;
     }
 
     public async ValueTask<ClaimsPrincipal?> ResolveAsync(ClaimsPrincipal authenticatedSubject,

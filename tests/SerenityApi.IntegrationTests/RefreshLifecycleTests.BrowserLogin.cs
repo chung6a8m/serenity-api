@@ -59,8 +59,11 @@ public sealed partial class RefreshLifecycleTests
         var beforeDeadlineCode = ReadAuthorizationCode(consent, inFlight);
         fixture.Clock.Advance(TimeSpan.FromSeconds(1));
 
-        using var stillSignedIn = await browser.GetAsync("/Account/ChangePassword", Cancellation);
-        Assert.Equal(HttpStatusCode.OK, stillSignedIn.StatusCode);
+        using var passwordPage = await browser.GetAsync("/Account/ChangePassword", Cancellation);
+        Assert.Equal(absolute ? HttpStatusCode.Forbidden : HttpStatusCode.OK, passwordPage.StatusCode);
+        if (absolute)
+            Assert.DoesNotContain(passwordPage.Headers.TryGetValues("Set-Cookie", out var cookies) ? cookies : [],
+                cookie => cookie.StartsWith(".AspNetAuth=", StringComparison.Ordinal));
 
         var withoutPrompt = NewBrowserRequest();
         await GetLoginUrl(browser, withoutPrompt);
@@ -79,6 +82,35 @@ public sealed partial class RefreshLifecycleTests
         using var fresh = await ExchangeCode(tokenClient, freshCode, withoutPrompt.Verifier, ClientId, Callback);
         var reauthenticated = await ReadTokenPair(fresh);
         await AssertApiStatus(tokenClient, reauthenticated.AccessToken, HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task PersistedBrowserLoginDeadlineBlocksAnOtherwiseCurrentCookieAndCode()
+    {
+        fixture.Clock.Reset();
+        var user = await CreateUser(fixture, "sql-browser-deadline", allowRead: true);
+        using var browser = fixture.CreateClient();
+        using var api = fixture.CreateClient();
+        await SignInBrowser(browser, api, user);
+
+        var pending = NewBrowserRequest();
+        var pendingCode = await ConsentForExistingLogin(browser, pending);
+        var familyId = (await ReadFamily(user)).Id;
+        await using (var scope = fixture.Host.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+            var loginId = await database.TokenFamilies.Where(family => family.Id == familyId)
+                .Select(family => family.BrowserLoginId).SingleAsync(Cancellation);
+            var deadline = fixture.Clock.GetUtcNow();
+            Assert.Equal(1, await database.BrowserLoginSessions.Where(session => session.Id == loginId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(session => session.AbsoluteExpiresAt, deadline), Cancellation));
+        }
+
+        using var passwordPage = await browser.GetAsync("/Account/ChangePassword", Cancellation);
+        Assert.Equal(HttpStatusCode.Forbidden, passwordPage.StatusCode);
+        await GetLoginUrl(browser, NewBrowserRequest());
+        using var staleCode = await ExchangeCode(api, pendingCode, pending.Verifier, ClientId, Callback);
+        await AssertGrantError(staleCode);
     }
 
     [Fact]

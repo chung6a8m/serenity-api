@@ -206,6 +206,8 @@ Các route session của SAPI-01C chọn bearer scheme tường minh và dùng D
 
 Session list và response thao tác cá nhân đều `no-store`. Revoke trả thành công sau khi trạng thái chặn được ghi bền vững. Một bearer còn hợp lệ có thể revoke lại family cũ thuộc chính tài khoản theo hợp đồng idempotent của lệnh này. Revoke-all bao gồm bearer đang gọi và vô hiệu hóa các cookie đã cấp trước lúc commit. Trình duyệt dùng form `POST /Account/Logout` có antiforgery để chấm dứt lần đăng nhập trình duyệt hiện tại và các family đã cấp từ lần đăng nhập đó.
 
+Sau khi thu hồi một family, lần đăng nhập trình duyệt đã cấp family đó phải xác thực lại trước khi cấp token mới cho cùng client. Authorization code đã cấp từ lần đăng nhập đó cho cùng client cũng bị từ chối khi đổi lấy token. Các client khác trên cùng cookie tiếp tục hoạt động nếu phiên của chúng còn hiệu lực.
+
 ## 9. Lookup, file và các mặt API bổ sung
 
 Serenity có đường dynamic data JSON và lookup script; không được kết luận toàn bộ lookup chỉ có JavaScript. Tuy nhiên, baseline cho client độc lập ưu tiên lookup JSON có permission rõ ràng, chỉ trả ID/nhãn cần thiết và có tìm kiếm/phân trang giới hạn. Mọi lookup phải dùng cùng phạm vi dữ liệu với CRUD. Cổng `02C` inventory các script và route được giữ lại, route bị tắt và dữ liệu được cache. Nguồn: [DynamicScriptMiddleware][src-dynamic-data], [LookupScript][src-lookup].

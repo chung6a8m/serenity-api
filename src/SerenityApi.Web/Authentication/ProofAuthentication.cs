@@ -49,20 +49,22 @@ internal static class ProofAuthentication
         services.AddSingleton<LoginSourceThrottle>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, WarehouseAuthorizationResultHandler>();
         services.AddHttpContextAccessor();
-        services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, (CookieAuthenticationOptions options) =>
-        {
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-            options.Events.OnCheckSlidingExpiration = async context =>
+        services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
+            .Configure<TimeProvider>((options, clock) =>
             {
-                if (!context.ShouldRenew)
-                    return;
+                options.TimeProvider = clock;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                options.Events.OnCheckSlidingExpiration = async context =>
+                {
+                    if (!context.ShouldRenew)
+                        return;
 
-                var gate = context.HttpContext.RequestServices.GetRequiredService<AccountSignInGate>();
-                context.ShouldRenew = await gate.ResolveCookieAsync(
-                    context.Principal,
-                    context.HttpContext.RequestAborted) is not null;
-            };
-        });
+                    var gate = context.HttpContext.RequestServices.GetRequiredService<AccountSignInGate>();
+                    context.ShouldRenew = await gate.ResolveCookieAsync(
+                        context.Principal,
+                        context.HttpContext.RequestAborted) is not null;
+                };
+            });
         services.Configure<AntiforgeryOptions>(options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
         services.AddCors(options =>
         {
