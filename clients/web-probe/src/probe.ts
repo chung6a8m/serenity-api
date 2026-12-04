@@ -2,9 +2,13 @@ import * as oauth from 'oauth4webapi';
 import { ApiClient, type WarehouseRow } from '../../typescript-sdk/src/generated.js';
 import { RefreshSession, ReauthenticationRequired } from '../../typescript-sdk/src/refresh-session.js';
 import { ApiError, ApiTransport } from '../../typescript-sdk/src/transport.js';
+import { openWarehouse } from './warehouse.js';
+import type { WarehouseContinuation } from './warehouse-draft.js';
 
 type Mode = 'reader' | 'denied';
-type Transaction = { mode: Mode; state: string; verifier: string; expires: number };
+type SignInMode = Mode | 'warehouse';
+type Transaction = { mode: SignInMode; state: string; verifier: string; expires: number;
+  continuation?: WarehouseContinuation };
 
 const callback = new URL('/callback', location.origin);
 const client: oauth.Client = { client_id: 'sapi-web-probe' };
@@ -13,22 +17,24 @@ const warehouseId = '00000000-0000-4000-8000-000000000001';
 const result = document.querySelector<HTMLElement>('#result')!;
 const refreshButton = document.querySelector<HTMLButtonElement>('#refresh')!;
 const signInAgain = document.querySelector<HTMLButtonElement>('#reauthenticate')!;
+const actions = document.querySelector<HTMLElement>('#actions')!;
 let stage = 'load configuration';
 
 function assert(condition: unknown): asserts condition {
   if (!condition) throw new Error();
 }
 
-async function authorize(server: oauth.AuthorizationServer, mode: Mode, forceLogin = false) {
+async function authorize(server: oauth.AuthorizationServer, mode: SignInMode, forceLogin = false,
+  continuation?: WarehouseContinuation) {
   const state = oauth.generateRandomState();
   const verifier = oauth.generateRandomCodeVerifier();
-  const transaction: Transaction = { mode, state, verifier, expires: Date.now() + 5 * 60 * 1000 };
+  const transaction: Transaction = { mode, state, verifier, expires: Date.now() + 5 * 60 * 1000, continuation };
   const url = new URL(server.authorization_endpoint!);
   url.search = new URLSearchParams({
     client_id: client.client_id,
     redirect_uri: callback.href,
     response_type: 'code',
-    scope: 'warehouse.read offline_access',
+    scope: mode === 'warehouse' ? 'warehouse.read warehouse.write offline_access' : 'warehouse.read offline_access',
     state,
     code_challenge: await oauth.calculatePKCECodeChallenge(verifier),
     code_challenge_method: 'S256',
@@ -129,16 +135,23 @@ async function run() {
     authorization_endpoint: new URL('/connect/authorize', authority).href,
     token_endpoint: new URL('/connect/token', authority).href,
   };
+  function startSignIn(id: string, mode: SignInMode, forceLogin = false) {
+    const button = document.querySelector<HTMLButtonElement>(`#${id}`)!;
+    button.addEventListener('click', () => {
+      button.disabled = true;
+      stage = 'authorize';
+      authorize(server, mode, forceLogin).catch(fail).finally(() => { button.disabled = false; });
+    });
+  }
+  startSignIn('warehouse-sign-in', 'warehouse');
+  startSignIn('warehouse-switch', 'warehouse', true);
+  startSignIn('reader', 'reader');
+  startSignIn('denied', 'denied');
 
   if (current.pathname !== callback.pathname) {
-    document.querySelector<HTMLElement>('#actions')!.hidden = false;
+    sessionStorage.removeItem(transactionKey);
+    actions.hidden = false;
     result.textContent = '';
-    for (const mode of ['reader', 'denied'] as const) {
-      document.querySelector(`#${mode}`)!.addEventListener('click', () => {
-        stage = 'authorize';
-        authorize(server, mode).catch(fail);
-      }, { once: true });
-    }
     return;
   }
 
@@ -146,8 +159,8 @@ async function run() {
   const entry = sessionStorage.getItem(transactionKey);
   sessionStorage.removeItem(transactionKey);
   assert(entry);
-  const { mode, state, verifier, expires } = JSON.parse(entry) as Transaction;
-  assert((mode === 'reader' || mode === 'denied') && typeof state === 'string' &&
+  const { mode, state, verifier, expires, continuation } = JSON.parse(entry) as Transaction;
+  assert((mode === 'reader' || mode === 'denied' || mode === 'warehouse') && typeof state === 'string' &&
     typeof verifier === 'string' && Date.now() < expires);
   const parameters = oauth.validateAuthResponse(server, client, current, state);
   stage = 'token exchange';
@@ -159,12 +172,30 @@ async function run() {
       tokenRequestOptions());
     return tokenSet(await oauth.processRefreshTokenResponse(server, client, response));
   });
+  window.addEventListener('pagehide', () => session.clear(), { once: true });
   const api = new ApiClient(new ApiTransport(authority, session.getAccessToken));
+  if (mode === 'warehouse') {
+    history.replaceState(null, '', '/');
+    const restart = document.querySelector<HTMLElement>('#restart')!;
+    restart.hidden = false;
+    await openWarehouse(api, session, continuation, draft => {
+      signInAgain.hidden = false;
+      result.textContent = 'Sign in again to continue.';
+      signInAgain.addEventListener('click', () => authorize(server, mode, true, draft).catch(fail), { once: true });
+    }, () => {
+      history.replaceState(null, '', '/');
+      actions.hidden = false;
+      result.textContent = '';
+      restart.hidden = true;
+    });
+    return;
+  }
+  const proofMode = mode;
   async function check(forceRefresh: boolean) {
     refreshButton.hidden = true;
     if (forceRefresh) result.textContent = 'Refreshing session…';
     try {
-      await verifyWarehouse(api, mode, session, forceRefresh);
+      await verifyWarehouse(api, proofMode, session, forceRefresh);
       refreshButton.hidden = false;
     } catch (error) {
       if (!(error instanceof ReauthenticationRequired)) throw error;
@@ -179,4 +210,7 @@ async function run() {
   document.querySelector<HTMLElement>('#restart')!.hidden = false;
 }
 
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.replace('/');
+});
 run().catch(fail);

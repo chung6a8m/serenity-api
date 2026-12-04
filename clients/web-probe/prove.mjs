@@ -1,11 +1,9 @@
-import { spawn, spawnSync } from 'node:child_process';
-import { X509Certificate } from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { Agent, request as httpsRequest } from 'node:https';
 import { createInterface } from 'node:readline';
-import { getCACertificates } from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { createProofAgent, forwardProofPost } from './proof-forward.mjs';
 
 const authority = process.env.SAPI_PROBE_AUTHORITY;
 const probeOrigin = 'http://127.0.0.1:4173';
@@ -71,51 +69,6 @@ async function restartAuthority() {
   const reply = once(process, 'message', { signal: AbortSignal.timeout(10_000) });
   process.send('restart authority');
   if ((await reply)[0] !== 'authority restarted') throw new Error('Could not restart the authority.');
-}
-
-function forwardTokenRequest(proxy, original) {
-  const data = original.postDataBuffer();
-  return new Promise((resolve, reject) => {
-    const response = httpsRequest(original.url(), {
-      agent: proxy,
-      method: 'POST',
-      headers: {
-        accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded',
-        'content-length': data.length, origin: probeOrigin,
-      },
-      signal: AbortSignal.timeout(10_000),
-    }, async upstream => {
-      try {
-        const chunks = [];
-        for await (const chunk of upstream) chunks.push(chunk);
-        const headers = {};
-        for (const name of ['content-type', 'cache-control', 'pragma', 'access-control-allow-origin']) {
-          if (upstream.headers[name]) headers[name] = upstream.headers[name];
-        }
-        resolve({ status: upstream.statusCode, headers, body: Buffer.concat(chunks) });
-      } catch (error) {
-        reject(error);
-      }
-    });
-    response.once('error', reject);
-    response.end(data);
-  });
-}
-
-function createTokenProxy() {
-  const systemTrust = getCACertificates('system');
-  if (new URL(authority).hostname === 'localhost') {
-    // Windows may have several self-issued localhost certificates with the same subject.
-    // Select the development certificate identified by .NET from the trusted public certificates.
-    const check = spawnSync('dotnet', ['dev-certs', 'https', '--check', '--trust'], {
-      encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000, windowsHide: true,
-    });
-    const thumbprint = check.stdout?.match(/\b[0-9a-f]{40}\b/i)?.[0].toUpperCase();
-    const certificate = check.status === 0 && thumbprint && systemTrust.find(pem =>
-      new X509Certificate(pem).fingerprint.replaceAll(':', '') === thumbprint);
-    if (certificate) return new Agent({ ca: certificate });
-  }
-  return new Agent({ ca: [...systemTrust, ...getCACertificates('default')] });
 }
 
 let browser;
@@ -206,7 +159,7 @@ try {
   stage = 'web single-flight refresh and lost response';
   const refreshContext = await browser.newContext();
   const refreshPage = await refreshContext.newPage();
-  proxy = createTokenProxy();
+  proxy = createProofAgent(authority);
   let refreshRequests = 0;
   let droppedResponse = false;
   let restarted = false;
@@ -224,7 +177,7 @@ try {
       if (grant === 'authorization_code' && process.connected && !restarted) {
         // The browser receives the original token response after Kestrel restarts on the same origin.
         operation = 'forward code exchange';
-        const exchange = await forwardTokenRequest(proxy, browserRequest);
+        const exchange = await forwardProofPost(proxy, authority, browserRequest);
         if (exchange.status === 200) {
           operation = 'restart Kestrel';
           await restartAuthority();
@@ -242,7 +195,7 @@ try {
       // Let the real authority complete rotation, then withhold its response until the
       // browser aborts the request using the client's own timeout.
       operation = 'forward refresh';
-      const upstream = await forwardTokenRequest(proxy, browserRequest);
+      const upstream = await forwardProofPost(proxy, authority, browserRequest);
       droppedResponse = upstream.status === 200;
     } catch {
       // Network diagnostics can contain request credentials or the token endpoint body.

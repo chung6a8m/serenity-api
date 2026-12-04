@@ -1,6 +1,31 @@
-﻿# .NET probe Warehouse và refresh
+﻿# Client .NET Warehouse
 
 Probe dùng [SDK sinh từ OpenAPI](../dotnet-sdk/Generated.cs) để gọi Warehouse, `/me` và session list, kiểm tra payload PascalCase và giải mã service errors. Duende.IdentityModel 8.1.0 tạo request authorize và đổi code. Kestrel chỉ lắng nghe loopback để nhận callback của system browser. Probe có lockfile riêng và chạy độc lập với solution server.
+
+## Làm việc với Warehouse
+
+Sau khi chuẩn bị host Development ở mục dưới, chạy client:
+
+```powershell
+dotnet run --project clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --no-build -- warehouse
+```
+
+Đăng nhập bằng browser hệ thống và chấp thuận `warehouse.read warehouse.write offline_access`. Nhập `help` để xem lệnh tại dấu nhắc `Ready.`. Các lệnh dùng cùng SDK 1.2.0 và quyền thực thi do server kiểm tra.
+
+| Thao tác | Lệnh |
+| --- | --- |
+| Đọc theo trang, mở chi tiết | `list [skip] [take]`, `show <WarehouseId>`. Mặc định 50, tối đa 200 bản ghi mỗi trang. |
+| Tạo bản nháp mới | `new`, `set code WH-001`, `set name Warehouse One`, `set note Example`, `save`. |
+| Sửa bản ghi | `edit <WarehouseId>`, `set name Updated name`, `save`. Lệnh chỉ gửi các trường đã chỉnh cùng phiên bản đã đọc. `clear-note` ghi `null`. Bỏ qua Note giữ nguyên giá trị. |
+| Xem hoặc bỏ nội dung nhập | `draft`, `discard`. Khi có xung đột phiên bản, dùng `show <WarehouseId>` để đối chiếu. Dùng `rebase` nếu muốn tiếp tục với phiên bản vừa xem. |
+| Xóa bản ghi | `show <WarehouseId>` rồi `delete <WarehouseId>`, hoặc gửi `delete <WarehouseId> <Version>` với phiên bản đã kiểm tra. |
+| Quản lý phiên | `sessions`, `revoke <SessionId>`, `logout` hoặc `logout-all`. |
+| Kiểm tra refresh và đổi tài khoản | `refresh` chạy hai lần lấy token đồng thời trong một family. `signin` mở lượt authorization tương tác mới. |
+
+Khi API trả 401 hoặc xoay refresh mất phản hồi, nhập `signin` để tiếp tục. Nếu dịch vụ tạm thời gián đoạn trong bước kiểm tra hồ sơ sau khi đổi code, dùng `signin` để thử lại bước kiểm tra với phiên đang chờ xác nhận. Client giữ bản nháp trong bộ nhớ và chỉ hiển thị lại sau khi server xác nhận cùng subject. Khi thao tác ghi mất phản hồi, dùng `list` hoặc `show` để xác định trạng thái trước khi gửi thao tác mới. Khi logout offline, CLI xóa trạng thái cục bộ và báo chưa xác nhận thu hồi ở server. Cookie SSO thuộc browser hệ thống.
+
+Access token chỉ ở bộ nhớ. Trên Windows, vault mặc định dùng DPAPI CurrentUser với một file refresh được mã hóa cho từng HTTPS authority ở `%LOCALAPPDATA%\SerenityApi\DotnetProbe`. Một tiến trình Windows giữ lease độc quyền của vault theo authority, kể cả khi tiến trình chỉ đang chờ lệnh. `exit` giữ refresh đã mã hóa để có thể tiếp tục phiên khi chạy lại. Logout xóa file refresh. Client xóa refresh đã lưu trước mỗi lần gọi rotation, rồi lưu refresh mới sau phản hồi hợp lệ. Đặt `SAPI_PROBE_MEMORY_ONLY=1` để chạy tiến trình có family độc lập. Mỗi tiến trình chế độ này cần đăng nhập khi chạy lại. Các nền tảng ngoài Windows cũng dùng chế độ bộ nhớ. Hai tiến trình có thể hoạt động đồng thời sau khi mỗi tiến trình hoàn thành lượt đăng nhập riêng qua cổng callback 4174.
+
 
 ## Build và chạy thủ công
 

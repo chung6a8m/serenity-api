@@ -18,6 +18,8 @@ const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/callback', ['index.html', 'text/html; charset=utf-8']],
   ['/probe.js', ['dist/web-probe/src/probe.js', 'text/javascript']],
+  ['/warehouse.js', ['dist/web-probe/src/warehouse.js', 'text/javascript']],
+  ['/warehouse-draft.js', ['dist/web-probe/src/warehouse-draft.js', 'text/javascript']],
   ['/typescript-sdk/src/generated.js', ['dist/typescript-sdk/src/generated.js', 'text/javascript']],
   ['/typescript-sdk/src/refresh-session.js', ['dist/typescript-sdk/src/refresh-session.js', 'text/javascript']],
   ['/typescript-sdk/src/transport.js', ['dist/typescript-sdk/src/transport.js', 'text/javascript']],

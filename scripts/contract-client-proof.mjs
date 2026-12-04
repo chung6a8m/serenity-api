@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 
 const sqlServer = 'localhost';
 const database = 'SapiClients_' + randomBytes(16).toString('hex');
+const warehouseProof = process.argv.includes('--warehouse');
 const hostDll = resolve('src/SerenityApi.Web/bin/Debug/net10.0/SerenityApi.Web.dll');
 const hostEnvironment = {
   ...process.env,
@@ -80,12 +81,16 @@ try {
   stage = 'seed synthetic warehouse and users';
   const reader = account('reader');
   const denied = account('denied');
-  const users = [reader, denied].map(user =>
+  const writer = account('writer');
+  const users = (warehouseProof ? [reader, denied, writer] : [reader, denied]).map(user =>
     "('" + user.username + "', '" + user.username.toUpperCase() + "', '" + user.username + "', 'site', '" +
     user.hash + "', '" + user.salt + "', SYSUTCDATETIME(), 1, 1)").join(',\n');
   if (!sql(database, [
     'INSERT dbo.Users (Username, NormalizedUsername, DisplayName, Source, PasswordHash, PasswordSalt, InsertDate, InsertUserId, IsActive) VALUES ' + users + ';',
     "INSERT dbo.UserPermissions (UserId, PermissionKey, Granted) SELECT UserId, 'Warehouse:Read', 1 FROM dbo.Users WHERE Username = '" + reader.username + "';",
+    ...(warehouseProof ? [
+      "INSERT dbo.UserPermissions (UserId, PermissionKey, Granted) SELECT UserId, permission.Name, 1 FROM dbo.Users CROSS JOIN (VALUES ('Warehouse:Read'), ('Warehouse:Create'), ('Warehouse:Update'), ('Warehouse:Delete')) permission(Name) WHERE Username = '" + writer.username + "';"
+    ] : []),
     "INSERT dbo.Warehouses (WarehouseId, Code, Name, Note) VALUES ('00000000-0000-4000-8000-000000000001', 'SAPI-DEMO', 'Synthetic Warehouse', 'Synthetic note');",
   ].join('\n'))) throw new Error();
 
@@ -94,7 +99,8 @@ try {
   const authority = await authorityOf(host);
 
   stage = 'run web and .NET probes';
-  const driver = spawn(process.execPath, [resolve('clients/web-probe/prove.mjs')], {
+  const driver = spawn(process.execPath, [resolve(warehouseProof ?
+    'clients/web-probe/prove-warehouse.mjs' : 'clients/web-probe/prove.mjs')], {
     cwd: resolve('clients/web-probe'),
     windowsHide: true,
     stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
@@ -105,9 +111,13 @@ try {
       SAPI_PROBE_READER_PASSWORD: reader.password,
       SAPI_PROBE_DENIED_USER: denied.username,
       SAPI_PROBE_DENIED_PASSWORD: denied.password,
+      ...(warehouseProof ? {
+        SAPI_PROBE_WRITER_USER: writer.username,
+        SAPI_PROBE_WRITER_PASSWORD: writer.password,
+      } : {}),
     },
   });
-  let restart;
+  let authorityChange;
   async function restartAuthority() {
     try {
       await stopHost(host);
@@ -119,39 +129,67 @@ try {
     }
   }
   driver.once('message', message => {
-    if (message === 'restart authority') restart = restartAuthority();
+    if (message === 'restart authority' && !warehouseProof) authorityChange = restartAuthority();
+    if (message === 'stop authority' && warehouseProof) authorityChange = stopHost(host).then(() => {
+      if (driver.connected) driver.send('authority stopped');
+    });
   });
   const [exitCode] = await once(driver, 'exit');
-  await restart;
+  await authorityChange;
   if (exitCode !== 0) throw new Error();
 
-  stage = 'verify committed refresh after lost response';
-  if (!sql(database, `
-    DECLARE @refreshType nvarchar(150) = 'urn:ietf:params:oauth:token-type:refresh_token';
-    IF NOT EXISTS (
-      SELECT 1 FROM auth.TokenFamilies AS family
-      JOIN dbo.Users AS account ON family.Subject = CONVERT(nvarchar(16), account.UserId)
-      WHERE account.Username = 'sapi-client-reader' AND family.ClientId = 'sapi-web-probe'
-        AND family.RefreshGeneration = 2 AND family.RevokedAt IS NULL
-        AND 2 = (SELECT COUNT(*) FROM auth.OpenIddictTokens AS token
-          WHERE token.AuthorizationId = family.AuthorizationId AND token.Type = @refreshType
-            AND token.Status = 'redeemed' AND token.RedemptionDate IS NOT NULL)
-        AND 1 = (SELECT COUNT(*) FROM auth.OpenIddictTokens AS token
-          WHERE token.AuthorizationId = family.AuthorizationId AND token.Type = @refreshType
-            AND token.Status = 'valid')
-    ) THROW 50001, 'Expected two redeemed refresh entries and a valid successor in the original family.', 1;
-    IF NOT EXISTS (
-      SELECT 1 FROM auth.TokenFamilies AS family
-      JOIN dbo.Users AS account ON family.Subject = CONVERT(nvarchar(16), account.UserId)
-      WHERE account.Username = 'sapi-client-reader' AND family.ClientId = 'sapi-dotnet-probe'
-        AND family.RefreshGeneration = 1 AND family.RevokedAt IS NULL
-        AND 1 = (SELECT COUNT(*) FROM auth.OpenIddictTokens AS token
-          WHERE token.AuthorizationId = family.AuthorizationId AND token.Type = @refreshType
-            AND token.Status = 'redeemed' AND token.RedemptionDate IS NOT NULL)
-    ) THROW 50002, 'Expected one redeemed refresh entry for the .NET reader.', 1;
-  `)) throw new Error();
-  console.log('SQL confirmed the lost response followed a committed rotation and the original family stayed unrevoked');
-  console.log('SQL confirmed the .NET reader committed exactly one refresh across its concurrent callers');
+  if (warehouseProof) {
+    stage = 'verify committed Warehouse write with dropped response';
+    if (!sql(database, `
+      IF 1 <> (SELECT COUNT(*) FROM dbo.Warehouses
+        JOIN dbo.Users ON dbo.Warehouses.ReadOwnerUserId = dbo.Users.UserId
+        WHERE Code = 'SAPI-WEB-LOST' AND Username = 'sapi-client-writer')
+        THROW 50003, 'Expected exactly one committed Warehouse write.', 1;
+      IF EXISTS (SELECT 1 FROM dbo.Warehouses WHERE Code IN ('SAPI-WEB-CHECK', 'SAPI-NET-CHECK', 'SAPI-READER-DENIED'))
+        THROW 50004, 'Expected the accepted creates to be deleted and the denied create to be absent.', 1;
+      IF 3 <> (SELECT COUNT(*) FROM auth.TokenFamilies AS family
+        JOIN dbo.Users AS account ON family.Subject = CONVERT(nvarchar(16), account.UserId)
+        WHERE account.Username = 'sapi-client-writer' AND family.ClientId = 'sapi-web-probe'
+          AND family.RefreshGeneration = 1)
+        THROW 50005, 'Expected exactly one committed rotation per exercised web family.', 1;
+      IF NOT EXISTS (SELECT 1 FROM auth.TokenFamilies AS family
+        JOIN dbo.Users AS account ON family.Subject = CONVERT(nvarchar(16), account.UserId)
+        WHERE account.Username = 'sapi-client-writer' AND family.ClientId = 'sapi-dotnet-probe'
+          AND family.RefreshGeneration = 2 AND family.RevokedAt IS NOT NULL)
+        THROW 50006, 'Expected native explicit refresh and vault resume on the same family, then revocation.', 1;
+    `)) throw new Error();
+    console.log('SQL confirmed the dropped write response followed exactly one committed Create, both CRUD rows were deleted, and the denied write made no changes');
+    console.log('SQL confirmed one committed rotation in each of three web families, including the family with a dropped response');
+    console.log('SQL confirmed the native family rotated once in each process and was revoked');
+  } else {
+    stage = 'verify committed refresh after lost response';
+    if (!sql(database, `
+      DECLARE @refreshType nvarchar(150) = 'urn:ietf:params:oauth:token-type:refresh_token';
+      IF NOT EXISTS (
+        SELECT 1 FROM auth.TokenFamilies AS family
+        JOIN dbo.Users AS account ON family.Subject = CONVERT(nvarchar(16), account.UserId)
+        WHERE account.Username = 'sapi-client-reader' AND family.ClientId = 'sapi-web-probe'
+          AND family.RefreshGeneration = 2 AND family.RevokedAt IS NULL
+          AND 2 = (SELECT COUNT(*) FROM auth.OpenIddictTokens AS token
+            WHERE token.AuthorizationId = family.AuthorizationId AND token.Type = @refreshType
+              AND token.Status = 'redeemed' AND token.RedemptionDate IS NOT NULL)
+          AND 1 = (SELECT COUNT(*) FROM auth.OpenIddictTokens AS token
+            WHERE token.AuthorizationId = family.AuthorizationId AND token.Type = @refreshType
+              AND token.Status = 'valid')
+      ) THROW 50001, 'Expected two redeemed refresh entries and a valid successor in the original family.', 1;
+      IF NOT EXISTS (
+        SELECT 1 FROM auth.TokenFamilies AS family
+        JOIN dbo.Users AS account ON family.Subject = CONVERT(nvarchar(16), account.UserId)
+        WHERE account.Username = 'sapi-client-reader' AND family.ClientId = 'sapi-dotnet-probe'
+          AND family.RefreshGeneration = 1 AND family.RevokedAt IS NULL
+          AND 1 = (SELECT COUNT(*) FROM auth.OpenIddictTokens AS token
+            WHERE token.AuthorizationId = family.AuthorizationId AND token.Type = @refreshType
+              AND token.Status = 'redeemed' AND token.RedemptionDate IS NOT NULL)
+      ) THROW 50002, 'Expected one redeemed refresh entry for the .NET reader.', 1;
+    `)) throw new Error();
+    console.log('SQL confirmed the lost response followed a committed rotation and the original family stayed unrevoked');
+    console.log('SQL confirmed the .NET reader committed exactly one refresh across its concurrent callers');
+  }
 } catch {
   console.error('Client proof failed at: ' + stage);
   process.exitCode = 1;

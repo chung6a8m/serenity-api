@@ -11,5 +11,6 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="../../clients/dotnet-sdk/SerenityApi.Sdk.csproj" />
+    <ProjectReference Include="../../clients/dotnet-probe/SerenityApi.DotnetProbe.csproj" />
   </ItemGroup>
 </Project>
