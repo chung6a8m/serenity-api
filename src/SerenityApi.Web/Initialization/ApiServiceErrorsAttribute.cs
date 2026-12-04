@@ -17,8 +17,12 @@ internal sealed class ApiServiceErrorsAttribute : ExceptionFilterAttribute, IAsy
         ServiceResponse response;
         if (context.Exception is ValidationError validation)
         {
-            if (validation.ErrorCode == "EntityNotFound")
-                status = StatusCodes.Status404NotFound;
+            status = validation.ErrorCode switch
+            {
+                "EntityNotFound" => StatusCodes.Status404NotFound,
+                "WarehouseVersionConflict" or "DuplicateWarehouseCode" => StatusCodes.Status409Conflict,
+                _ => status
+            };
             response = validation.ConvertToResponse<ServiceResponse>(context.HttpContext);
             if (response.Error is not null)
                 response.Error.Details = null;

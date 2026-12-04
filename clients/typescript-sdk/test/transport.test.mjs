@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { ApiError, ApiProtocolError, ApiTransport, DecimalNumber, readWireJson, writeWireJson } from '../dist/transport.js';
+import { ApiClient } from '../dist/generated.js';
 import { ReauthenticationRequired, RefreshSession } from '../dist/refresh-session.js';
 import { ApiClient as FixtureApiClient } from './dist/test/support/generated.js';
 
@@ -67,6 +68,27 @@ test('distinguishes proxy HTTP errors, non-JSON successes and a lost response', 
   await assert.rejects(transport.send('GET', '/api/v1/me'), ApiProtocolError);
   await assert.rejects(transport.send('POST', '/api/v1/sessions/revoke-all', {}), lostResponse);
   assert.equal(calls, 3);
+});
+
+test('Warehouse Update preserves null and false without replaying a lost response', async () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const version = '00000000-0000-4000-8000-000000000002';
+  const lostResponse = new TypeError('response lost after sending the update');
+  let calls = 0;
+  const transport = new ApiTransport(authority, getAccessToken, async (url, options) => {
+    calls++;
+    assert.equal(url.href, authority + '/api/v1/Warehouse/Update');
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), {
+      EntityId: id, Version: version, Entity: { Note: null, IsActive: false },
+    });
+    throw lostResponse;
+  });
+
+  await assert.rejects(new ApiClient(transport).warehouseUpdate({
+    EntityId: id, Version: version, Entity: { Code: undefined, Note: null, IsActive: false },
+  }), lostResponse);
+  assert.equal(calls, 1);
 });
 
 test('does not forward a bearer to another origin or send an already-cancelled request', async () => {

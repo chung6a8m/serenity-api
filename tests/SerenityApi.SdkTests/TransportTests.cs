@@ -116,6 +116,37 @@ public class TransportTests
     }
 
     [Fact]
+    public async Task WarehouseUpdatePreservesNullAndFalseAndDoesNotReplayAfterLostResponse()
+    {
+        var id = Guid.Parse("00000000-0000-4000-8000-000000000001");
+        var version = Guid.Parse("00000000-0000-4000-8000-000000000002");
+        var calls = 0;
+        using var client = CreateClient(async (request, cancellationToken) =>
+        {
+            calls++;
+            Assert.Equal(new Uri(Authority, "/api/v1/Warehouse/Update"), request.RequestUri);
+            Assert.Equal(HttpMethod.Post, request.Method);
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+            Assert.Equal(id, body.RootElement.GetProperty("EntityId").GetGuid());
+            Assert.Equal(version, body.RootElement.GetProperty("Version").GetGuid());
+            AssertFixtureEntity(JsonSerializer.SerializeToElement(new { Note = (string?)null, IsActive = false }),
+                body.RootElement.GetProperty("Entity"));
+            throw new HttpRequestException("response lost after sending the update");
+        });
+        var warehouse = new ApiClient(CreateTransport(client));
+        var update = new WarehouseUpdateInput
+        {
+            EntityId = id,
+            Version = version,
+            Entity = new WarehouseUpdateEntity { Note = new Optional<string?>(null), IsActive = false }
+        };
+
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            warehouse.WarehouseUpdateAsync(update, TestContext.Current.CancellationToken));
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
     public async Task UnknownCharsetOnErrorRetainsStatusAndRetryAfter()
     {
         using var client = CreateClient((_, _) =>

@@ -24,6 +24,13 @@ internal static class ApiOpenApiSchemas
             ("EntityId", Text("uuid")),
             ("ExcludeColumns", ExcludedWarehouseColumns()),
             ("IncludeColumns", Nullable(ArrayOf(WarehouseColumn(), maxItems: 4)))), "EntityId");
+        var updateEntity = Object(
+            ("Code", WarehouseText(32)),
+            ("Name", WarehouseText(256)),
+            ("Note", Describe(Nullable(WarehouseText(1000, nonBlank: false)),
+                "Omit to keep the existing note. Send null to clear it.")),
+            ("IsActive", Boolean()));
+        updateEntity["minProperties"] = 1;
 
         return new JsonObject
         {
@@ -34,11 +41,30 @@ internal static class ApiOpenApiSchemas
                 ("Code", Nullable(Text(maxLength: 32))),
                 ("Name", Nullable(Text(maxLength: 256))),
                 ("Note", Nullable(Text(maxLength: 1000)))),
-            ["WarehouseRow"] = Object(
+            ["WarehouseRow"] = Require(Object(
                 ("WarehouseId", Text("uuid")),
                 ("Code", Text(maxLength: 32)),
                 ("Name", Text(maxLength: 256)),
-                ("Note", Describe(Text(maxLength: 1000), "Omitted when null or excluded from selection."))),
+                ("Note", Describe(Text(maxLength: 1000), "Omitted when null or excluded from selection.")),
+                ("IsActive", Boolean()),
+                ("Version", Describe(NonEmptyUuid(), "Opaque version to supply on Update or Delete."))), "IsActive", "Version"),
+            ["WarehouseCreateEntity"] = Require(Object(
+                ("Code", WarehouseText(32)),
+                ("Name", WarehouseText(256)),
+                ("Note", Nullable(WarehouseText(1000, nonBlank: false))),
+                ("IsActive", new JsonObject { ["type"] = "boolean", ["default"] = true })), "Code", "Name"),
+            ["WarehouseUpdateEntity"] = updateEntity,
+            ["WarehouseCreateInput"] = Require(Object(("Entity", Ref("WarehouseCreateEntity"))), "Entity"),
+            ["WarehouseUpdateInput"] = Require(Object(
+                ("EntityId", NonEmptyUuid()),
+                ("Version", NonEmptyUuid()),
+                ("Entity", Ref("WarehouseUpdateEntity"))), "EntityId", "Version", "Entity"),
+            ["WarehouseDeleteInput"] = Require(Object(("EntityId", NonEmptyUuid()), ("Version", NonEmptyUuid())),
+                "EntityId", "Version"),
+            ["WarehouseSaveResponse"] = Require(Object(
+                ("EntityId", NonEmptyUuid()),
+                ("Version", Describe(NonEmptyUuid(), "New opaque version to supply on a later Update or Delete."))),
+                "EntityId", "Version"),
             ["WarehousePage"] = Require(Object(
                 ("Entities", ArrayOf(Ref("WarehouseRow"), maxItems: 200)),
                 ("TotalCount", Int32(minimum: 0)),
@@ -188,6 +214,22 @@ internal static class ApiOpenApiSchemas
             schema["maxLength"] = maxLength;
         return schema;
     }
+
+    private static JsonObject WarehouseText(int maxLength, bool nonBlank = true)
+    {
+        var schema = Text(maxLength: maxLength);
+        schema["x-max-utf16-length"] = maxLength;
+        if (nonBlank)
+            schema["pattern"] = @"\S";
+        return schema;
+    }
+
+    private static JsonObject NonEmptyUuid() => new()
+    {
+        ["type"] = "string",
+        ["format"] = "uuid",
+        ["not"] = new JsonObject { ["const"] = "00000000-0000-0000-0000-000000000000" }
+    };
 
     private static JsonObject ArrayOf(JsonObject item, int? maxItems = null)
     {

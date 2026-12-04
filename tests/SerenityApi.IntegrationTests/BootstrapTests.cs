@@ -35,7 +35,7 @@ public class BootstrapTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         Assert.Equal(new long[]
             {
                 20141103140000, 20141111113000, 20261105120000, 20261105130000, 20261204140000,
-                20261204143000, 20261204150000, 20261204160000
+                20261204143000, 20261204150000, 20261204160000, 20261205100000
             },
             SqlMapper.Query<long>(connection, "SELECT Version FROM VersionInfo ORDER BY Version"));
 
@@ -45,7 +45,8 @@ public class BootstrapTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         Assert.Equal("/health/live", Assert.Single(routes));
         foreach (var route in new[] { "/Account/Login", "/Administration/User", "/Services/Administration/User/List",
             "/DynamicData/UserData", "/Northwind/Order", "/BasicSamples", "/api/v1/Warehouse/List",
-            "/api/v1/Warehouse/Retrieve", "/openapi/warehouse-proof.json" })
+            "/api/v1/Warehouse/Retrieve", "/api/v1/Warehouse/Create", "/api/v1/Warehouse/Update",
+            "/api/v1/Warehouse/Delete", "/openapi/warehouse-proof.json" })
         {
             using var absent = await client.GetAsync(route, TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.NotFound, absent.StatusCode);

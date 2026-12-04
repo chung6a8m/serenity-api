@@ -1,6 +1,6 @@
 ﻿# Increment cards
 
-Trạng thái hiện tại gồm **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**, **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)** và **[SAPI-02 CLOSED](../evidence/SAPI-02/closeout.md)** (gồm **[02A](../evidence/SAPI-02A/closeout.md)**, **[02B](../evidence/SAPI-02B/closeout.md)**, **[02C](../evidence/SAPI-02C/closeout.md)**). Các increment từ SAPI-03A giữ `NOT_STARTED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
+Trạng thái hiện tại gồm **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**, **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)** và **[SAPI-02 CLOSED](../evidence/SAPI-02/closeout.md)** (gồm **[02A](../evidence/SAPI-02A/closeout.md)**, **[02B](../evidence/SAPI-02B/closeout.md)**, **[02C](../evidence/SAPI-02C/closeout.md)**). **[SAPI-03A VERIFIED](../evidence/SAPI-03A/closeout.md)**. Các increment từ SAPI-03B giữ `NOT_STARTED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
 
 Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi chung: source/fixtures synthetic, một host, không deployment production. Người triển khai đọc [owner decisions](../decisions/owner-decisions.md) và tài liệu kỹ thuật liên quan; không suy diễn card thành một framework mới.
 
@@ -184,6 +184,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 **Hoàn thành khi:** client không bypass limits từ JSON; không đọc password/audit/security fields hoặc record ngoài scope bằng IncludeColumns/lookup/export; không có route mẫu bị lộ ngoài inventory. Có thể hoàn thành bằng việc tắt file/export chưa cần, không bắt buộc xây subsystem file đầy đủ.
 
 ## SAPI-03A — Warehouse CRUD hoàn chỉnh
+
+**Trạng thái:** [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-03A/closeout.md).
 
 **Mục tiêu:** một module danh mục đủ chất lượng để làm mẫu nhân rộng.
 

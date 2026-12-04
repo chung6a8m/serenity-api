@@ -43,7 +43,9 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 
 **[SAPI-01A — Membership và password policies](docs/evidence/SAPI-01A/closeout.md)**, **[SAPI-01B — Token, refresh và thời hạn phiên](docs/evidence/SAPI-01B/closeout.md)** và **[SAPI-01C — Thu hồi phiên và trạng thái tài khoản](docs/evidence/SAPI-01C/closeout.md)** đã CLOSED sau khi PR #4–#6 merge và Main CI lần lượt đạt 60/60, 84/84, 110/110. Xem [hồ sơ milestone SAPI-01](docs/evidence/SAPI-01/closeout.md) để phân biệt CI và local proofs. Từng increment ứng dụng có PR riêng theo [AGENTS.md](AGENTS.md).
 
-**SAPI-02A — HTTP/CSRF**, **SAPI-02B — OpenAPI/SDK** và **SAPI-02C — Lookup/limits/inventory** đã CLOSED theo [hồ sơ SAPI-02](docs/evidence/SAPI-02/closeout.md). CI trên source tích hợp cuối xác nhận SQL/TestServer 170/170, .NET SDK 17/17, TypeScript SDK 19/19 và tooling 6/6. Các chứng minh Chrome/Kestrel HTTPS vẫn mang provenance LOCAL_VERIFIED; file/upload/export đang đóng. **Tiếp theo: SAPI-03A — Warehouse CRUD**, chưa triển khai.
+**SAPI-02A — HTTP/CSRF**, **SAPI-02B — OpenAPI/SDK** và **SAPI-02C — Lookup/limits/inventory** đã CLOSED theo [hồ sơ SAPI-02](docs/evidence/SAPI-02/closeout.md). CI trên source tích hợp cuối xác nhận SQL/TestServer 170/170, .NET SDK 17/17, TypeScript SDK 19/19 và tooling 6/6. Các chứng minh Chrome/Kestrel HTTPS của SAPI-02 giữ mức LOCAL_VERIFIED.
+
+**SAPI-03A — Warehouse CRUD** bổ sung tạo, sửa và xóa qua Serenity, phiên bản bản ghi, kiểm tra phạm vi và xác nhận commit. OpenAPI 1.2.0 công bố mười operation. Phạm vi kiểm chứng và trạng thái tích hợp được ghi trong [hồ sơ SAPI-03A](docs/evidence/SAPI-03A/closeout.md).
 
 ## Phạm vi repository
 

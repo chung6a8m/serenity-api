@@ -29,6 +29,7 @@ internal static class ProofAuthentication
     internal const string DotNetProbeRedirectUri = "http://127.0.0.1:4174/callback";
     internal const string WarehouseAudience = "warehouse-api";
     internal const string WarehouseScope = "warehouse.read";
+    internal const string WarehouseWriteScope = "warehouse.write";
 
     internal static void AddProofAuthentication(this IServiceCollection services)
     {
@@ -161,6 +162,10 @@ internal static class ProofAuthentication
         services.AddAuthorizationBuilder().AddPolicy(WarehouseEndpoint.ReadPolicy, policy => policy
             .AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)
             .RequireAuthenticatedUser()
-            .RequireAssertion(context => context.User.HasScope(WarehouseScope)));
+            .RequireAssertion(context => context.User.HasScope(WarehouseScope)))
+            .AddPolicy(WarehouseEndpoint.WritePolicy, policy => policy
+                .AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context => context.User.HasScope(WarehouseWriteScope)));
     }
 }
