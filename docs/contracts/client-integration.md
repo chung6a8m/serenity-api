@@ -88,6 +88,8 @@ Schema phải biểu diễn đúng `EntityId`, decimal, ngày/thời điểm, op
 
 Client phân trang dựa trên `Take` thực tế và cờ/tổng đúng semantics của request. Không suy luận hết dữ liệu chỉ từ `TotalCount = 0` khi đã tắt tính tổng. Không gửi `Take = 0` với kỳ vọng tải toàn bộ; baseline dùng trang mặc định 50 và trần 200.
 
+Warehouse Update/Delete dùng `EntityId` từ `WarehouseId` đã đọc và `Version` từ cùng bản ghi. Với `409 WarehouseVersionConflict`, đọc lại bản ghi rồi để người dùng đối chiếu với bản nháp. Với `409 DuplicateWarehouseCode`, giữ bản nháp và yêu cầu chọn code khác. C# gửi `new Optional<string?>(null)` để xóa `Note`, hoặc bỏ thuộc tính này để giữ giá trị. TypeScript dùng `Note: null` hoặc bỏ thuộc tính tương ứng.
+
 ## 6. Refresh, cạnh tranh và retry
 
 Policy phiên baseline: access token 5 phút, refresh idle 7 ngày, absolute lifetime 30 ngày; cách tính và thời điểm thu hồi theo tài liệu xác thực. Client không tự gia hạn absolute lifetime bằng hoạt động nền.
@@ -158,6 +160,10 @@ CI tái xuất artifact từ host và so byte với snapshot, rồi kiểm tra f
 Đối với thay đổi có chủ đích, CI đối chiếu cả SHA-256 của baseline và candidate theo [lịch sử chuyển đổi contract](api-v1.transitions.json) và in tất cả JSON Pointer thay đổi. Nếu một trong hai artifact đổi byte, cặp đã ghi hết hiệu lực. Lệnh `compare` không kèm tệp chuyển đổi vẫn trả mã lỗi khi phát hiện khác biệt cấu trúc.
 
 SAPI-02C dùng contract `1.1.0` trên cùng `/api/v1` của Development proof. Một số payload được schema `1.0.0` chấp nhận giờ trả `400 InvalidRequest` hoặc `413 RequestTooLarge` khi vượt giới hạn thực thi. Client cần gửi các giá trị trong giới hạn `1.1.0` và giảm kích thước request nếu gặp `413`. Sinh lại SDK từ artifact mới để gọi Lookup và dùng `More` để phân trang. [Giới hạn và tham số công khai](api-contract.md#5-list-filter-sort-và-giới-hạn).
+
+SAPI-03A dùng contract `1.2.0` cùng đường dẫn `/api/v1`. Contract giữ các request đọc đã hỗ trợ và bổ sung `IsActive`, `Version` vào List/Retrieve. Client kiểm tra response theo schema đóng `1.1.0` cần chuyển sang schema mới. SDK mới có ba thao tác Warehouse Create/Update/Delete. Khi gọi các thao tác này, client cần xin thêm `warehouse.write` trong authorization flow và giữ `warehouse.read`. Access token đã cấp chỉ có `warehouse.read` tiếp tục gọi các thao tác đọc. [Hợp đồng ghi Warehouse](api-contract.md#6-ghi-dữ-liệu-và-transaction).
+
+Khi nâng cấp, áp dụng migration và triển khai host `1.2.0` trước khi phát hành client dùng SDK `1.2.0`. SDK .NET `1.2.0` yêu cầu có `IsActive` và `Version` trong bản ghi List/Retrieve. Trong thời gian chuyển tiếp, SDK `1.1.0` chịu được các field response bổ sung và có thể tiếp tục đọc trên host mới.
 
 Client gửi field theo schema mà nó biết; backend tiếp tục strict với request không thuộc contract. Đối với response, SDK nên chịu được field bổ sung không dùng đến khi điều này không làm mất ràng buộc kiểu. Không vô hiệu hóa strict request server để che một thay đổi không tương thích của SDK.
 

@@ -1,4 +1,5 @@
 ﻿using Json.Schema;
+using Microsoft.Data.SqlClient;
 using SerenityApi.Warehouse;
 using System.Net;
 using System.Net.Http.Headers;
@@ -28,7 +29,8 @@ public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClass
         var paths = openApi["paths"]!.AsObject();
         Assert.Equal(
             [
-                "/api/v1/Warehouse/List", "/api/v1/Warehouse/Lookup", "/api/v1/Warehouse/Retrieve", "/api/v1/me",
+                "/api/v1/Warehouse/Create", "/api/v1/Warehouse/Delete", "/api/v1/Warehouse/List", "/api/v1/Warehouse/Lookup",
+                "/api/v1/Warehouse/Retrieve", "/api/v1/Warehouse/Update", "/api/v1/me",
                 "/api/v1/sessions", "/api/v1/sessions/revoke", "/api/v1/sessions/revoke-all"
             ],
             paths.Select(path => path.Key).Order(StringComparer.Ordinal));
@@ -63,9 +65,67 @@ public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClass
         var retrieve = await CheckAsync("WarehouseRetrieve", "/api/v1/Warehouse/Retrieve", HttpMethod.Post, token,
             $$"""{"EntityId":"{{id}}","ExcludeColumns":["Note"]}""");
         Assert.Equal(id, retrieve["Entity"]!["WarehouseId"]!.GetValue<string>());
+        Assert.True(retrieve["Entity"]!["IsActive"]!.GetValue<bool>());
+        Assert.True(Guid.TryParseExact(retrieve["Entity"]!["Version"]!.GetValue<string>(), "D", out var version));
+        Assert.NotEqual(Guid.Empty, version);
 
         var me = await CheckAsync("GetMe", "/api/v1/me", HttpMethod.Get, token);
         Assert.Equal(WarehousePermissionKeys.Read, Assert.Single(me["Permissions"]!.AsArray())!.GetValue<string>());
+
+        var writer = await AuthenticationProofTests.CreateUser(fixture, "openapi-writer", allowRead: true);
+        await using (var connection = new SqlConnection(fixture.ConnectionString))
+        {
+            await connection.OpenAsync(Cancellation);
+            using var grant = connection.CreateCommand();
+            grant.CommandText = """
+                INSERT INTO dbo.UserPermissions (UserId, PermissionKey, Granted)
+                VALUES (@id, 'Warehouse:Create', 1), (@id, 'Warehouse:Update', 1), (@id, 'Warehouse:Delete', 1);
+                """;
+            grant.Parameters.AddWithValue("@id", writer.Id);
+            Assert.Equal(3, await grant.ExecuteNonQueryAsync(Cancellation));
+        }
+        using var writerClient = fixture.CreateClient();
+        var authorization = AuthenticationProofTests.AuthorizationRequest.Create(scope: "warehouse.read warehouse.write");
+        var authorizationCode = await AuthenticationProofTests.GrantCode(writerClient, writer, authorization);
+        using var exchange = await AuthenticationProofTests.ExchangeCode(writerClient, authorizationCode, authorization.Verifier);
+        Assert.Equal(HttpStatusCode.OK, exchange.StatusCode);
+        using var tokenResponse = await AuthenticationProofTests.ReadJson(exchange);
+        var writerToken = tokenResponse.RootElement.GetProperty("access_token").GetString()!;
+        const string createBody = """{"Entity":{"Code":"OPENAPI-WRITE","Name":"Contract write","Note":"Keep me"}}""";
+        Assert.Equal("AccessDenied", (await CheckAsync("WarehouseCreate", "/api/v1/Warehouse/Create", HttpMethod.Post,
+            token, createBody, HttpStatusCode.Forbidden))["Error"]!["Code"]!.GetValue<string>());
+        var created = await CheckAsync("WarehouseCreate", "/api/v1/Warehouse/Create", HttpMethod.Post, writerToken, createBody);
+        var createdId = created["EntityId"]!.GetValue<string>();
+        var createdVersion = created["Version"]!.GetValue<string>();
+        var duplicate = await CheckAsync("WarehouseCreate", "/api/v1/Warehouse/Create", HttpMethod.Post, writerToken,
+            createBody, HttpStatusCode.Conflict);
+        Assert.Equal("DuplicateWarehouseCode", duplicate["Error"]!["Code"]!.GetValue<string>());
+
+        var updateBody = $$$"""{"EntityId":"{{{createdId}}}","Version":"{{{createdVersion}}}","Entity":{"Note":null,"IsActive":false}}""";
+        var updated = await CheckAsync("WarehouseUpdate", "/api/v1/Warehouse/Update", HttpMethod.Post, writerToken, updateBody);
+        var updatedVersion = updated["Version"]!.GetValue<string>();
+        Assert.NotEqual(createdVersion, updatedVersion);
+        var stale = await CheckAsync("WarehouseUpdate", "/api/v1/Warehouse/Update", HttpMethod.Post, writerToken,
+            updateBody, HttpStatusCode.Conflict);
+        Assert.Equal("WarehouseVersionConflict", stale["Error"]!["Code"]!.GetValue<string>());
+        var afterUpdate = await CheckAsync("WarehouseRetrieve", "/api/v1/Warehouse/Retrieve", HttpMethod.Post, writerToken,
+            $$"""{"EntityId":"{{createdId}}"}""");
+        Assert.Equal(updatedVersion, afterUpdate["Entity"]!["Version"]!.GetValue<string>());
+        Assert.False(afterUpdate["Entity"]!["IsActive"]!.GetValue<bool>());
+        Assert.False(afterUpdate["Entity"]!.AsObject().ContainsKey("Note"));
+        var deleted = await CheckAsync("WarehouseDelete", "/api/v1/Warehouse/Delete", HttpMethod.Post, writerToken,
+            $$"""{"EntityId":"{{createdId}}","Version":"{{updatedVersion}}"}""");
+        Assert.Empty(deleted.AsObject());
+
+        foreach (var action in new[] { "Create", "Update", "Delete" })
+        {
+            var operation = paths[$"/api/v1/Warehouse/{action}"]!["post"]!;
+            Assert.False(operation["x-safe-to-replay"]!.GetValue<bool>());
+            Assert.Equal(new[] { "warehouse.read", "warehouse.write" },
+                operation["x-required-scopes"]!.AsArray().Select(node => node!.GetValue<string>()));
+            Assert.Equal(new[] { WarehousePermissionKeys.Read, "Warehouse:" + action },
+                operation["x-required-permissions"]!.AsArray().Select(node => node!.GetValue<string>()));
+        }
 
         var sessions = await CheckAsync("ListSessions", "/api/v1/sessions", HttpMethod.Get, token);
         Assert.True(Assert.Single(sessions["Entities"]!.AsArray())!["IsCurrent"]!.GetValue<bool>());
@@ -104,7 +164,9 @@ public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClass
                 Assert.Null(metadata["requestBody"]);
 
             using var observed = await client.SendAsync(request, Cancellation);
-            Assert.Equal(status, observed.StatusCode);
+            var responseBody = await observed.Content.ReadAsStringAsync(Cancellation);
+            Assert.True(status == observed.StatusCode,
+                $"{operationId}: expected {(int)status}, received {(int)observed.StatusCode}. Body: {responseBody}");
             Assert.True(observed.Headers.CacheControl?.NoStore);
             Assert.Equal("application/json", observed.Content.Headers.ContentType?.MediaType);
             var expected = metadata["responses"]![((int)status).ToString(System.Globalization.CultureInfo.InvariantCulture)]!;
@@ -116,7 +178,7 @@ public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClass
                 Assert.NotNull(expected["headers"]!["WWW-Authenticate"]);
                 Assert.Contains(observed.Headers.WwwAuthenticate, challenge => challenge.Scheme == "Bearer");
             }
-            var payload = JsonNode.Parse(await observed.Content.ReadAsStringAsync(Cancellation))!;
+            var payload = JsonNode.Parse(responseBody)!;
             Assert.True(SchemaAllows(expected["content"]!["application/json"]!["schema"]!,
                 JsonSerializer.SerializeToElement(payload)), $"Schema rejected {operationId} response with status {status}.");
             return payload;

@@ -56,6 +56,16 @@ internal static class BootstrapServices
         services.AddUserProvider<UserAccessor, UserRetrieveService>();
         services.AddHttpContextItemsAccessor();
         services.AddLocalTextInitializer();
+        services.AddSingleton<IImplicitBehaviorRegistry, BusinessImplicitBehaviorRegistry>();
         services.AddServiceHandlers();
+    }
+
+    // Serenity instantiates implicit behaviors before checking their row metadata.
+    // This host leaves file processing and its storage dependencies disabled.
+    private sealed class BusinessImplicitBehaviorRegistry(ITypeSource types)
+        : DefaultImplicitBehaviorRegistry(types), IImplicitBehaviorRegistry
+    {
+        IEnumerable<Type> IImplicitBehaviorRegistry.GetTypes() =>
+            GetTypes().Where(type => !typeof(FileUploadBehavior).IsAssignableFrom(type));
     }
 }

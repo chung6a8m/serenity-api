@@ -16,15 +16,16 @@ Các nhãn dùng trong tài liệu:
 
 ## 2. Route, phương thức và lớp xử lý
 
-Các đường dẫn dưới đây là lựa chọn của ứng dụng, không phải các route tự có khi cài Serenity. `Warehouse` là lát cắt nghiệp vụ đầu tiên để chứng minh toàn bộ đường đi; schema cột và quy tắc nghiệp vụ sẽ được chốt ở `03A`.
+Các đường dẫn công khai của ứng dụng nằm trong profile Development proof. `Warehouse` là module nghiệp vụ đầu tiên dùng native Serenity handlers cho cả đọc và ghi.
 
-| Phương thức và route đề xuất | Request | Response thành công | Lớp xử lý |
+| Phương thức và route | Request | Response thành công | Lớp xử lý |
 | --- | --- | --- | --- |
-| `POST /api/v1/Warehouse/List` | `ListRequest` | `ListResponse<WarehouseRow>` | Native list handler và behavior |
-| `POST /api/v1/Warehouse/Retrieve` | `RetrieveRequest` | `RetrieveResponse<WarehouseRow>` | Native retrieve handler và behavior |
-| `POST /api/v1/Warehouse/Create` | `SaveRequest<WarehouseRow>` | `SaveResponse` | Native save handler, chế độ create, `IUnitOfWork` |
-| `POST /api/v1/Warehouse/Update` | `SaveRequest<WarehouseRow>` | `SaveResponse` | Native save handler, chế độ update, `IUnitOfWork` |
-| `POST /api/v1/Warehouse/Delete` | `DeleteRequest` | `DeleteResponse` | Native delete handler và `IUnitOfWork` |
+| `POST /api/v1/Warehouse/List` | `ListInput` | `WarehousePage` | Native list handler |
+| `POST /api/v1/Warehouse/Lookup` | `WarehouseLookupRequest` | `WarehouseLookupResponse` | Cùng phạm vi dữ liệu với List |
+| `POST /api/v1/Warehouse/Retrieve` | `RetrieveInput` | `WarehouseDetail` | Native retrieve handler |
+| `POST /api/v1/Warehouse/Create` | `WarehouseCreateInput` | `WarehouseSaveResponse` | Native save handler, chế độ create, `IUnitOfWork` |
+| `POST /api/v1/Warehouse/Update` | `WarehouseUpdateInput` | `WarehouseSaveResponse` | Native save handler, chế độ update, `IUnitOfWork` |
+| `POST /api/v1/Warehouse/Delete` | `WarehouseDeleteInput` | `{}` | Native delete handler và `IUnitOfWork` |
 | `GET /api/v1/me` | Không có body | DTO danh tính tối thiểu | Endpoint ứng dụng, kiểm tra bearer tường minh |
 | `GET /api/v1/sessions` | Không có body | DTO danh sách phiên của chính người gọi | Endpoint ứng dụng và session service |
 | `POST /api/v1/sessions/revoke` | DTO có `SessionId` | `ServiceResponse` | Thu hồi đúng phiên thuộc người gọi |
@@ -32,18 +33,18 @@ Các đường dẫn dưới đây là lựa chọn của ứng dụng, không p
 
 Native CRUD dùng JSON request và action name. Đây không phải cam kết REST với `GET /warehouses`, `PATCH` hoặc HTTP `DELETE`. Nếu sau này cần facade REST, facade đó phải có hợp đồng và phép ánh xạ riêng; không thay đổi ngầm hành vi v1.
 
-Fixture Warehouse ở SAPI-00C có `WarehouseId`, `Code`, `Name` và `Note`. Response ghi tên field PascalCase, bỏ `Note` khi giá trị SQL là `NULL` hoặc khi field bị loại khỏi selection. Test với Row converter giữ được chênh lệch assignment giữa thiếu field và `"Note":null` khi đọc JSON. Bảng dưới đây mô tả contract dự kiến cho Warehouse ở `03A`.
+List và Retrieve trả các field Warehouse dưới đây. Response ghi tên field PascalCase và bỏ `Note` khi giá trị SQL là `NULL` hoặc khi field bị loại khỏi selection.
 
-| Field dự kiến | Hợp đồng cần hiện thực và kiểm chứng |
+| Field | Hợp đồng |
 | --- | --- |
-| `WarehouseId` | UUID string trên wire, do server cấp; tên field cuối cùng đồng bộ với Row/schema |
-| `Code` | Chuỗi bắt buộc, tối đa 32 ký tự; unique theo quy tắc chuẩn hóa và phạm vi nghiệp vụ được chốt ở `03A` |
-| `Name` | Chuỗi bắt buộc, tối đa 256 ký tự |
-| `IsActive` | Boolean; quyền chuyển trạng thái theo rule của operation |
-| `Address`, `Phone`, `Note` | Tùy chọn; giới hạn tương ứng 500, 64, 1000 ký tự; nullable và semantics chuỗi rỗng được kiểm chứng |
-| Audit field | Thời điểm UTC và actor do server quản lý; client không tự gán |
+| `WarehouseId` | UUID do server cấp. |
+| `Code` | Bắt buộc khi tạo, tối đa 32 ký tự và duy nhất. |
+| `Name` | Bắt buộc khi tạo, tối đa 256 ký tự. |
+| `IsActive` | Boolean, mặc định `true` khi tạo. Bản ghi có giá trị `false` vẫn xuất hiện ở List, Retrieve và Lookup nếu người gọi có quyền thấy bản ghi. |
+| `Note` | Tùy chọn, cho phép `null`, tối đa 1.000 ký tự. |
+| `Version` | UUID do server cấp để kiểm tra cạnh tranh ghi. |
 
-Không thêm tenant field hoặc schema hàng tồn kho chỉ từ tên `Warehouse`. Scope isolation và concurrency được thiết kế rõ ở `03A`; bảng trên là fixture tối thiểu phục vụ proof API, chưa phải toàn bộ domain sản phẩm.
+Server quản lý phạm vi bản ghi và audit UTC. Các trường lưu trữ này nằm ngoài hợp đồng đọc và ghi.
 
 `ServiceEndpoint` hiện tạo connection hoặc unit of work từ các tham số `IDbConnection`/`IUnitOfWork`, xử lý commit và dispose trong filter. `JsonRequestAttribute` bind tham số request bằng serializer Serenity. Vì vậy không gắn `[ApiController]` hoặc thay binder hàng loạt khi chưa chứng minh không làm hỏng convention, suy luận tham số và transaction. Cấu hình chính xác sẽ được kiểm tra ở `02A`. Nguồn: [ServiceEndpoint][src-endpoint], [JsonRequestAttribute][src-json-request].
 
@@ -79,15 +80,16 @@ Baseline không mở dictionary extension tùy ý cho public Row. Với request,
 | Gửi property với `null` | Yêu cầu gán null; chỉ hợp lệ nếu schema, quyền ghi và business rule cho phép |
 | Gửi `false`, `0` hoặc chuỗi rỗng | Giá trị được gửi tường minh; không được xử lý như property bị bỏ qua |
 | Response không có một property | Có thể do null bị bỏ, column selection hoặc field chưa được chọn; client không suy luận rằng dữ liệu đã bị xóa |
-| `EntityId` và ID trong `Entity` không khớp | Bị từ chối theo kiểm tra nhất quán; client không chọn bản ghi bằng hai ID mâu thuẫn |
+| `Entity` chứa ID hoặc trường do server quản lý | Request không hợp lệ. Update và Delete nhận ID qua `EntityId` cấp ngoài. |
 
 `SaveRequest<TEntity>` ghi rõ khả năng cập nhật từng phần dựa trên thông tin assignment của Row. Không thay Row bằng một POCO thông thường rồi mặc nhiên coi semantics vẫn giữ nguyên. Nguồn: [SaveRequest][src-save-request].
 
-Ví dụ dưới đây minh họa sparse update theo fixture Warehouse đề xuất, chưa phải payload đã chạy thành công:
+Ví dụ sparse update để xóa `Note` và giữ nguyên các trường khác:
 
 ```json
 {
   "EntityId": "4ecf5c21-85e2-4abe-9d84-3fa7ca3e1558",
+  "Version": "e25e6022-ad46-417e-bbca-fe9c434e7bae",
   "Entity": {
     "Note": null
   }
@@ -152,7 +154,7 @@ Warehouse áp dụng các giới hạn sau trước khi xử lý truy vấn.
 
 | Input | Giới hạn |
 | --- | --- |
-| JSON body của List, Retrieve và Lookup | `Warehouse:MaxJsonBodyBytes` mặc định 16.384 byte. Vượt giới hạn trả `413 RequestTooLarge`. |
+| JSON body của mọi route Warehouse | `Warehouse:MaxJsonBodyBytes` mặc định 16.384 byte. Vượt giới hạn trả `413 RequestTooLarge`. |
 | Column selection và sort | `WarehouseId`, `Code`, `Name`, `Note`. Tối đa bốn phần tử trong mỗi danh sách. Sort dùng tối đa một lần cho mỗi field. Projection phải giữ lại ít nhất một field công khai. |
 | Criteria | Một phép so sánh `[[field], operator, value]` với một field công khai và toán tử `=`, `!=`, `>`, `>=`, `<`, `<=`. |
 | EqualityFilter và giá trị Criteria | UUID dạng `D` cho `WarehouseId`. `Code` tối đa 32, `Name` tối đa 256, `Note` tối đa 1.000 ký tự. `null` trong EqualityFilter bỏ qua field đó. |
@@ -160,13 +162,19 @@ Warehouse áp dụng các giới hạn sau trước khi xử lý truy vấn.
 | Thuộc tính ngoài DTO | Trả `400 InvalidRequest`, gồm các cờ nội bộ về phân trang, xóa mềm, distinct và column selection mode. |
 | Lệnh SQL | Timeout 5 giây cho mỗi lệnh truy vấn Warehouse. |
 
+`IsActive` và `Version` có trong response List/Retrieve. Tập trường hỗ trợ qua selection, sort và filter tiếp tục gồm `WarehouseId`, `Code`, `Name` và `Note`.
+
 ## 6. Ghi dữ liệu và transaction
 
-Create/update chỉ nhận các field được phép ghi cho operation đó. ID do server cấp, quyền/role, trạng thái bảo mật, password hash, audit field và field phân vùng do server quản lý không được client tự gán. Một field tồn tại trên Row không đồng nghĩa field đó được phép ghi qua API.
+Ba thao tác ghi yêu cầu cả hai scope `warehouse.read` và `warehouse.write`, quyền `Warehouse:Read` và lần lượt `Warehouse:Create`, `Warehouse:Update` hoặc `Warehouse:Delete`. Create chỉ nhận `Code`, `Name`, `IsActive` và `Note` trong `Entity`. Update nhận `EntityId`, `Version` và ít nhất một trường trong cùng tập đó. Khi Update, `Note: null` xóa giá trị và thuộc tính vắng giữ giá trị hiện hành. Delete nhận `EntityId` và `Version`. Hai giá trị này có dạng UUID `D` khác UUID rỗng.
+
+Server đo độ dài chuỗi theo đơn vị mã UTF-16 trước khi xử lý, theo giới hạn `x-max-utf16-length` trong schema ghi. `Code` và `Name` được trim và phải còn ít nhất một ký tự sau khi trim. `Note` giữ nội dung đã gửi, kể cả chuỗi rỗng. Chỉ mục unique kiểm tra `Code` trên toàn bộ bảng theo collation của cột trong SQL Server. Code đã tồn tại trả `409 DuplicateWarehouseCode`.
 
 Handler và behavior thực hiện validation, kiểm tra permission, foreign key trong cùng phạm vi dữ liệu và business rule. Các phép ghi thuộc một thao tác nghiệp vụ dùng cùng `IUnitOfWork`; thử nghiệm lỗi giữa chừng phải chứng minh rollback. Không coi thao tác EF Core trong `AuthDbContext` tự động nằm trong transaction Serenity. Những workflow đi qua hai miền lưu trữ cần thứ tự ghi, trạng thái bảo vệ và cơ chế phục hồi riêng trong tài liệu xác thực/vận hành.
 
-Fixture Warehouse yêu cầu `Code` unique; quy tắc chuẩn hóa, phạm vi uniqueness, soft delete và cơ chế optimistic concurrency được chốt ở `03A`. Không tuyên bố có `ETag`, rowversion hay HTTP `409` mặc định. Cổng này phải hiện thực marker/check concurrency phù hợp, công bố payload conflict và kiểm chứng hai client sửa đồng thời. Tùy chọn server-only như bỏ kiểm tra concurrency không được public thành lối thoát cho client.
+Create gán Warehouse mới cho subject hiện tại. Với bản ghi đã có, Update/Delete áp dụng cùng phạm vi với List/Retrieve/Lookup. ID ngoài phạm vi và ID không tồn tại cùng trả `404 EntityNotFound`.
+
+Create/Update trả `{ "EntityId": "…", "Version": "…" }`. Khi hai người sửa cùng một phiên bản, một lần ghi thành công và lần còn lại nhận `409 WarehouseVersionConflict`. Client lấy lại phiên bản mới và cho người dùng đối chiếu thay đổi trước khi gửi lệnh tiếp theo. `Version` là giá trị opaque trong JSON, do ứng dụng sinh và kiểm tra khi ghi. Delete dùng cùng quy tắc phiên bản, xóa bản ghi khỏi bảng và trả `{}` khi thành công.
 
 Baseline chưa có hợp đồng idempotency cho `Create`, `Update`, `Delete`. Khi timeout sau commit hoặc mất response, client phải coi kết quả là chưa biết và đối chiếu trạng thái; không lặp lại mù. Nếu bổ sung idempotency, cần công bố key, phạm vi theo người gọi/operation, thời hạn lưu, ràng buộc payload và response replay trước khi bật retry tự động.
 
@@ -180,8 +188,8 @@ Nguồn `ServiceAuthorizeAttribute` trả `400` cùng `NotLoggedIn` hoặc `Acce
 | Request/validation không hợp lệ | `400` | `Error.Code` ổn định; message có thể được địa phương hóa |
 | Thiếu bearer hoặc bearer không còn hợp lệ | `401` | `Error.Code = NotLoggedIn`; challenge `WWW-Authenticate: Bearer` phù hợp nguyên nhân; không redirect |
 | Đã xác thực, không đủ permission | `403` | `Error.Code = AccessDenied`; không refresh token để thử vượt quyền |
-| Không tìm thấy hoặc cần che bản ghi ngoài phạm vi | `404` theo chính sách endpoint | Không tiết lộ bản ghi thuộc người khác; mã lỗi thống nhất được chốt bằng test |
-| Xung đột nghiệp vụ/concurrency | Chỉ công bố sau `03A` | Không suy ra status chỉ từ exception CLR |
+| Warehouse ngoài phạm vi hoặc không tồn tại | `404` | `Error.Code = EntityNotFound` |
+| Code Warehouse trùng hoặc phiên bản đã thay đổi | `409` | `Error.Code = DuplicateWarehouseCode` hoặc `WarehouseVersionConflict` |
 | Quá kích thước/quá tần suất | `413`/`429` khi mở giới hạn tương ứng | Hợp đồng riêng với reverse proxy; `Retry-After` nếu áp dụng |
 | Media type không thuộc contract của route | `415` | Kiểm tra tại biên API; không áp quy tắc JSON cho token endpoint dùng form theo giao thức |
 | Không đọc được trạng thái bảo mật có thẩm quyền | `503` | `Error.Code = SecurityAuthorityUnavailable`; không chạy nghiệp vụ hoặc cấp token dựa trên cached allow; lỗi `/connect/*` vẫn theo OAuth |
@@ -233,7 +241,7 @@ Upload, download, export, DynamicData, DynJS và admin/demo hiện đóng. Hồ 
 
 ## 10. OpenAPI và tiêu chí phát hành contract
 
-Host xuất OpenAPI 3.1 từ route và bearer metadata, kiểm tra binding Warehouse qua MVC ApiExplorer và định nghĩa schema công khai trong mã ứng dụng. Phiên bản contract `1.1.0` có bảy operation gồm Warehouse List/Lookup/Retrieve, `/me`, session list và hai lệnh thu hồi phiên. [Fixture serializer](serialization-fixture.json) ghi payload test cho Row và giá trị biên. Quy trình xuất, sinh SDK và so sánh baseline nằm trong [tích hợp client](client-integration.md#9-sdk-version-và-quy-trình-phát-hành).
+Host xuất OpenAPI 3.1 từ route và bearer metadata, kiểm tra binding Warehouse qua MVC ApiExplorer và định nghĩa schema công khai trong mã ứng dụng. Phiên bản contract `1.2.0` có mười operation, gồm sáu operation Warehouse, `/me`, session list và hai lệnh thu hồi phiên. [Fixture serializer](serialization-fixture.json) ghi payload test cho Row và giá trị biên. Quy trình xuất, sinh SDK và so sánh baseline nằm trong [tích hợp client](client-integration.md#9-sdk-version-và-quy-trình-phát-hành).
 
 Danh sách kiểm chứng bắt buộc:
 
@@ -246,7 +254,6 @@ Danh sách kiểm chứng bắt buộc:
 - TypeScript client trung lập và C# client sinh/biên dịch từ cùng artifact. `02B` chứng minh auth, các route List/Retrieve đã có và schema fixtures; `03A` bổ sung contract khi Warehouse CRUD hoàn chỉnh; `03B` chạy toàn bộ CRUD và lỗi đại diện ở cả hai client mà không nhập mã UI Serenity.
 - Artifact schema có phiên bản/hash, lưu cùng release và được diff trong build. Thay đổi phá vỡ contract phải có quyết định phiên bản/migration, không chỉ cập nhật snapshot.
 
-Các ví dụ ghi Warehouse trong tài liệu thuộc phạm vi thiết kế SAPI-03A. Bằng chứng sparse update trên SQL sẽ được ghi ở increment đó.
 
 ## Nguồn tham chiếu
 

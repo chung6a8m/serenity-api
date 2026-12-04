@@ -2,10 +2,466 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Serenity API",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Development v1 HTTP contract. Warehouse JSON requests have a configurable body size limit (16 KiB by default). A method unsupported by a published route receives 405 with Allow. OAuth/OIDC has its own protocol contract."
   },
   "paths": {
+    "/api/v1/Warehouse/Create": {
+      "post": {
+        "operationId": "WarehouseCreate",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-safe-to-replay": false,
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarehouseSaveResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body or arguments.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or stale bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              },
+              "WWW-Authenticate": {
+                "required": true,
+                "description": "Bearer challenge; parameters vary with the rejection reason.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The bearer lacks Warehouse scope, read permission, or permission for this operation.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DuplicateWarehouseCode.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body exceeds the configured Warehouse JSON byte limit.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request media type.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Security authority temporarily unavailable.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarehouseCreateInput"
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "warehouse.read",
+          "warehouse.write"
+        ],
+        "x-required-permissions": [
+          "Warehouse:Read",
+          "Warehouse:Create"
+        ]
+      }
+    },
+    "/api/v1/Warehouse/Delete": {
+      "post": {
+        "operationId": "WarehouseDelete",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-safe-to-replay": false,
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body or arguments.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or stale bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              },
+              "WWW-Authenticate": {
+                "required": true,
+                "description": "Bearer challenge; parameters vary with the rejection reason.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The bearer lacks Warehouse scope, read permission, or permission for this operation.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No matching resource is visible to the caller.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WarehouseVersionConflict.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body exceeds the configured Warehouse JSON byte limit.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request media type.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Security authority temporarily unavailable.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarehouseDeleteInput"
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "warehouse.read",
+          "warehouse.write"
+        ],
+        "x-required-permissions": [
+          "Warehouse:Read",
+          "Warehouse:Delete"
+        ]
+      }
+    },
     "/api/v1/Warehouse/List": {
       "post": {
         "operationId": "WarehouseList",
@@ -84,7 +540,7 @@
             }
           },
           "403": {
-            "description": "The bearer lacks Warehouse read scope or permission.",
+            "description": "The bearer lacks Warehouse scope or read permission.",
             "headers": {
               "Cache-Control": {
                 "required": true,
@@ -280,7 +736,7 @@
             }
           },
           "403": {
-            "description": "The bearer lacks Warehouse read scope or permission.",
+            "description": "The bearer lacks Warehouse scope or read permission.",
             "headers": {
               "Cache-Control": {
                 "required": true,
@@ -476,7 +932,7 @@
             }
           },
           "403": {
-            "description": "The bearer lacks Warehouse read scope or permission.",
+            "description": "The bearer lacks Warehouse scope or read permission.",
             "headers": {
               "Cache-Control": {
                 "required": true,
@@ -611,6 +1067,244 @@
         ],
         "x-required-permissions": [
           "Warehouse:Read"
+        ]
+      }
+    },
+    "/api/v1/Warehouse/Update": {
+      "post": {
+        "operationId": "WarehouseUpdate",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-safe-to-replay": false,
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarehouseSaveResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body or arguments.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or stale bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              },
+              "WWW-Authenticate": {
+                "required": true,
+                "description": "Bearer challenge; parameters vary with the rejection reason.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The bearer lacks Warehouse scope, read permission, or permission for this operation.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No matching resource is visible to the caller.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WarehouseVersionConflict or DuplicateWarehouseCode.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body exceeds the configured Warehouse JSON byte limit.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request media type.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Security authority temporarily unavailable.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarehouseUpdateInput"
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "warehouse.read",
+          "warehouse.write"
+        ],
+        "x-required-permissions": [
+          "Warehouse:Read",
+          "Warehouse:Update"
         ]
       }
     },
@@ -1587,9 +2281,178 @@
             "type": "string",
             "maxLength": 1000,
             "description": "Omitted when null or excluded from selection."
+          },
+          "IsActive": {
+            "type": "boolean"
+          },
+          "Version": {
+            "type": "string",
+            "format": "uuid",
+            "not": {
+              "const": "00000000-0000-0000-0000-000000000000"
+            },
+            "description": "Opaque version to supply on Update or Delete."
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "required": [
+          "IsActive",
+          "Version"
+        ]
+      },
+      "WarehouseCreateEntity": {
+        "type": "object",
+        "properties": {
+          "Code": {
+            "type": "string",
+            "maxLength": 32,
+            "x-max-utf16-length": 32,
+            "pattern": "\\S"
+          },
+          "Name": {
+            "type": "string",
+            "maxLength": 256,
+            "x-max-utf16-length": 256,
+            "pattern": "\\S"
+          },
+          "Note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000,
+            "x-max-utf16-length": 1000
+          },
+          "IsActive": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "Code",
+          "Name"
+        ]
+      },
+      "WarehouseUpdateEntity": {
+        "type": "object",
+        "properties": {
+          "Code": {
+            "type": "string",
+            "maxLength": 32,
+            "x-max-utf16-length": 32,
+            "pattern": "\\S"
+          },
+          "Name": {
+            "type": "string",
+            "maxLength": 256,
+            "x-max-utf16-length": 256,
+            "pattern": "\\S"
+          },
+          "Note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000,
+            "x-max-utf16-length": 1000,
+            "description": "Omit to keep the existing note. Send null to clear it."
+          },
+          "IsActive": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "WarehouseCreateInput": {
+        "type": "object",
+        "properties": {
+          "Entity": {
+            "$ref": "#/components/schemas/WarehouseCreateEntity"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "Entity"
+        ]
+      },
+      "WarehouseUpdateInput": {
+        "type": "object",
+        "properties": {
+          "EntityId": {
+            "type": "string",
+            "format": "uuid",
+            "not": {
+              "const": "00000000-0000-0000-0000-000000000000"
+            }
+          },
+          "Version": {
+            "type": "string",
+            "format": "uuid",
+            "not": {
+              "const": "00000000-0000-0000-0000-000000000000"
+            }
+          },
+          "Entity": {
+            "$ref": "#/components/schemas/WarehouseUpdateEntity"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "EntityId",
+          "Version",
+          "Entity"
+        ]
+      },
+      "WarehouseDeleteInput": {
+        "type": "object",
+        "properties": {
+          "EntityId": {
+            "type": "string",
+            "format": "uuid",
+            "not": {
+              "const": "00000000-0000-0000-0000-000000000000"
+            }
+          },
+          "Version": {
+            "type": "string",
+            "format": "uuid",
+            "not": {
+              "const": "00000000-0000-0000-0000-000000000000"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "EntityId",
+          "Version"
+        ]
+      },
+      "WarehouseSaveResponse": {
+        "type": "object",
+        "properties": {
+          "EntityId": {
+            "type": "string",
+            "format": "uuid",
+            "not": {
+              "const": "00000000-0000-0000-0000-000000000000"
+            }
+          },
+          "Version": {
+            "type": "string",
+            "format": "uuid",
+            "not": {
+              "const": "00000000-0000-0000-0000-000000000000"
+            },
+            "description": "New opaque version to supply on a later Update or Delete."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "EntityId",
+          "Version"
+        ]
       },
       "WarehousePage": {
         "type": "object",

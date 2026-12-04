@@ -109,6 +109,12 @@ Vô hiệu hóa tài khoản còn sở hữu Warehouse bằng thao tác trạng 
 
 Khóa ngoại `FK_Warehouses_ReadOwnerUserId_Users` dùng `NO ACTION` và từ chối xóa cứng owner bằng lỗi SQL Server 547. Chạy thao tác xóa cứng trong transaction với `XACT_ABORT ON` để lỗi khóa ngoại rollback cả phần dọn quyền trước đó. Chỉ thực hiện xóa cứng sau khi đã xử lý quyền sở hữu theo quyết định nghiệp vụ được phê duyệt. Gán owner thành `NULL` sẽ chuyển bản ghi sang phạm vi dùng chung. [Vòng đời xác thực](../security/authentication-lifecycle.md)
 
+## Nâng cấp Warehouse lên SAPI-03A
+
+Chạy `--migrate` trước khi khởi động host mới. Migration DefaultDB `20261205100000` giữ phạm vi hiện tại, đặt `IsActive = true` và cấp một `Version` riêng cho từng bản ghi cũ. Audit của bản ghi cũ để trống vì hệ thống chưa ghi nhận người thực hiện và thời điểm. Migration auth đăng ký scope `warehouse.write` cho ba client proof có sẵn. Token đã cấp với `warehouse.read` tiếp tục phục vụ thao tác đọc. Client cần yêu cầu cả hai scope và người dùng cần quyền Serenity tương ứng để ghi.
+
+Theo thứ tự khóa, giao dịch ghi kiểm tra tài khoản rồi đến family, sau đó khóa bản ghi Warehouse cần sửa hoặc xóa. Mọi thao tác sửa dữ liệu Warehouse ngoài API cần duy trì phiên bản bản ghi nếu thay đổi giá trị client có thể chỉnh sửa. `IsActive` biểu diễn tình trạng của Warehouse. Xóa qua API xóa bản ghi vật lý. [Hợp đồng nghiệp vụ Warehouse](../contracts/api-contract.md)
+
 ## Kiểm thử với SQL thật
 
 Trên máy Windows local có SQL Server chạy TCP 1433:

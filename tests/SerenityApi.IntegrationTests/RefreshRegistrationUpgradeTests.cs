@@ -14,12 +14,16 @@ public sealed class RefreshRegistrationUpgradeTests(PreRefreshRegistrationFixtur
     : IClassFixture<PreRefreshRegistrationFixture>
 {
     [Fact]
-    public async Task ExistingProbeRegistrationsGainOnlyRefreshPermissionOnUpgrade()
+    public async Task ExistingProofRegistrationsGainOnlyApplicableRefreshAndWarehouseWritePermissions()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var before = await ReadRegistrations(cancellationToken);
-        Assert.All(before, registration => Assert.DoesNotContain(Permissions.GrantTypes.RefreshToken,
-            registration.Permissions));
+        var writePermission = Permissions.Prefixes.Scope + ProofAuthentication.WarehouseWriteScope;
+        Assert.All(before, registration =>
+        {
+            Assert.DoesNotContain(Permissions.GrantTypes.RefreshToken, registration.Permissions);
+            Assert.DoesNotContain(writePermission, registration.Permissions);
+        });
 
         await fixture.UpgradeAsync(cancellationToken);
         var after = await ReadRegistrations(cancellationToken);
@@ -31,10 +35,10 @@ public sealed class RefreshRegistrationUpgradeTests(PreRefreshRegistrationFixtur
             Assert.Equal(original.Redirect, upgraded.Redirect);
             Assert.Equal(original.ApplicationType, upgraded.ApplicationType);
             Assert.Equal(original.Requirements, upgraded.Requirements);
-            var expectedPermissions = original.ClientId is ProofAuthentication.ClientId
-                ? original.Permissions
-                : original.Permissions.Append(Permissions.GrantTypes.RefreshToken).Order(StringComparer.Ordinal).ToArray();
-            Assert.Equal(expectedPermissions, upgraded.Permissions);
+            var expectedPermissions = original.Permissions.Append(writePermission);
+            if (original.ClientId is not ProofAuthentication.ClientId)
+                expectedPermissions = expectedPermissions.Append(Permissions.GrantTypes.RefreshToken);
+            Assert.Equal(expectedPermissions.Order(StringComparer.Ordinal), upgraded.Permissions);
         }
     }
 

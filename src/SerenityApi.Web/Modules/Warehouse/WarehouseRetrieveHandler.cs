@@ -10,5 +10,5 @@ public sealed class WarehouseRetrieveHandler(IRequestContext context)
     }
 
     protected override bool AllowSelectField(Field field) =>
-        WarehouseRequestFields.IsPublic(field.PublicName) && base.AllowSelectField(field);
+        WarehouseRequestFields.CanRead(field.PublicName) && base.AllowSelectField(field);
 }

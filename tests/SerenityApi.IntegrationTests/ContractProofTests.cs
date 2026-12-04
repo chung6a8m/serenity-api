@@ -92,6 +92,19 @@ public sealed class ContractProofTests(AuthenticationFixture fixture) : IClassFi
         foreach (var specimen in snapshots.Select(pair => pair.Value!["Body"]!["Error"]).OfType<JsonObject>())
             Assert.False(specimen.ContainsKey("Details"));
 
+        // The SAPI-00C artifact is historical. Compare its original wire fields and keep the
+        // full current responses under the versioned schema in OpenApiContractTests.
+        foreach (var (name, specimen) in snapshots)
+        {
+            var body = specimen!["Body"]!;
+            if (name == "List")
+            {
+                foreach (var row in body["Entities"]!.AsArray())
+                    RemoveAdditiveFields(row!.AsObject());
+            }
+            if (body["Entity"] is JsonObject rowEntity)
+                RemoveAdditiveFields(rowEntity);
+        }
         await VerifyOpenApi(readerClient, snapshots);
 
         var output = Environment.GetEnvironmentVariable("SAPI_CONTRACT_CAPTURE");
@@ -104,6 +117,12 @@ public sealed class ContractProofTests(AuthenticationFixture fixture) : IClassFi
                 "Warehouse HTTP specimens changed. Review the observed wire contract before updating the snapshot.");
 
         string ErrorCode(string specimen) => snapshots[specimen]!["Body"]!["Error"]!["Code"]!.GetValue<string>();
+
+        static void RemoveAdditiveFields(JsonObject row)
+        {
+            row.Remove("IsActive");
+            row.Remove("Version");
+        }
     }
 
     private static async Task VerifyOpenApi(HttpClient client, JsonObject snapshots)

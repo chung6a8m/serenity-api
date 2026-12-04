@@ -125,6 +125,8 @@ internal static class WarehouseRequestFields
     internal static int Count => FieldLengths.Count;
 
     internal static bool IsPublic(string? name) => name is not null && FieldLengths.ContainsKey(name);
+    internal static bool CanRead(string? name) => IsPublic(name) ||
+        name is nameof(WarehouseRow.Version) or nameof(WarehouseRow.IsActive);
 
     internal static bool IsWithinTextLimit(string value, int maximum) =>
         value.Length <= maximum || value.EnumerateRunes().Count() <= maximum;

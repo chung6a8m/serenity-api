@@ -597,9 +597,10 @@ public sealed partial class RefreshLifecycleTests
         await Rotate(recoveredApi, fresh.RefreshToken);
     }
 
-    private static async Task<TokenPair> SignInBrowser(HttpClient browser, HttpClient api, FixtureUser user)
+    private static async Task<TokenPair> SignInBrowser(HttpClient browser, HttpClient api, FixtureUser user,
+        AuthorizationRequest? request = null)
     {
-        var request = NewBrowserRequest();
+        request ??= NewBrowserRequest();
         var code = await GrantCode(browser, user, request);
         using var exchange = await ExchangeCode(api, code, request.Verifier, ClientId, Callback);
         return await ReadTokenPair(exchange);
