@@ -28,7 +28,7 @@ Trong một terminal khác, kiểm tra `curl.exe --fail http://127.0.0.1:5080/he
 
 Với SQL Server khác, tạo một database synthetic trống và đặt `ConnectionStrings__Default__ConnectionString` bằng cấu hình cục bộ của môi trường. Đặt `ConnectionStrings__Default__ProviderName` thành `Microsoft.Data.SqlClient`. Chạy lệnh migration trước khi khởi động host. Dùng tài khoản có quyền sửa schema cho lệnh migration và giữ connection string có mật khẩu trong cấu hình riêng của môi trường.
 
-FluentMigrator áp dụng bốn migration theo thứ tự `20141103140000`, `20141111113000`, `20261105120000`, `20261105130000` và ghi vào `VersionInfo`. Seed `sapi-bootstrap` có ID 1, bất hoạt và không có mật khẩu được cấp. Host mặc định chỉ mở health endpoint. Khi cần áp dụng schema, chạy `--migrate` từ một tiến trình duy nhất. Nếu migration lỗi, kiểm tra lịch sử migration tương ứng và sửa nguyên nhân trước khi chạy lại. Database thao tác thủ công mang tên `SapiManual_...` do script in ra và có thể xóa sau khi dừng host.
+FluentMigrator ghi các migration DefaultDB đã áp dụng vào `VersionInfo`. Seed `sapi-bootstrap` có ID 1, bất hoạt và không có mật khẩu được cấp. Host mặc định chỉ mở health endpoint. Khi cần áp dụng schema, chạy `--migrate` từ một tiến trình duy nhất. Nếu migration lỗi, kiểm tra lịch sử migration tương ứng và sửa nguyên nhân trước khi chạy lại. Database thao tác thủ công mang tên `SapiManual_...` do script in ra và có thể xóa sau khi dừng host.
 
 ## Bật proof SAPI-00B trong Development
 
@@ -97,6 +97,12 @@ Khi phát hiện reuse, host commit dấu chặn family trước khi thử dọn
 
 Runner ở phần trên thực hiện thêm proof SAPI-01B cho refresh và đăng nhập lại khi mất phản hồi. Xem cả lệnh chạy các ca riêng ở [hồ sơ SAPI-01B](../evidence/SAPI-01B/closeout.md).
 
+## Nâng cấp proof lên SAPI-02C
+
+Chạy `--migrate` trước khi khởi động host mới. Migration DefaultDB `20261204160000` thêm cột nullable `ReadOwnerUserId` cho `Warehouses`. Các bản ghi hiện có giữ phạm vi đọc dùng chung với người dùng có quyền Warehouse. Khi bản ghi có owner, server giới hạn quyền đọc vào user ID đó trên List, Retrieve và Lookup. Migration đi theo chiều nâng cấp để bảo toàn phạm vi đã gán. [Kiểm kê route](../evidence/SAPI-02C/endpoint-inventory.md)
+
+Khi đã gán owner, chỉ đưa traffic Warehouse đến host có kiểm tra phạm vi đọc. Host trước SAPI-02C bỏ qua `ReadOwnerUserId` khi truy vấn, kể cả trên schema đã nâng cấp.
+
 ## Kiểm thử với SQL thật
 
 Trên máy Windows local có SQL Server chạy TCP 1433:
@@ -106,6 +112,7 @@ $env:SAPI_SQL_TEST_CONNECTION = 'Server=tcp:localhost,1433;Database=master;Integ
 dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-class '*BootstrapTests'
 dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-class '*AuthenticationProofTests'
 dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-class '*ContractProofTests'
+dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-class '*EndpointInventoryTests'
 ```
 
 `TrustServerCertificate=True` ở đây dành cho SQL synthetic local. Với máy chủ khác, cung cấp trust configuration và xác thực phù hợp qua cùng biến môi trường.

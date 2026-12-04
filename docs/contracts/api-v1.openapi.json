@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Serenity API",
-    "version": "1.0.0",
-    "description": "Development v1 HTTP contract. Warehouse schemas describe the supported client subset. A method unsupported by a published route receives 405 with Allow. OAuth/OIDC has its own protocol contract."
+    "version": "1.1.0",
+    "description": "Development v1 HTTP contract. Warehouse JSON requests have a configurable body size limit (16 KiB by default). A method unsupported by a published route receives 405 with Allow. OAuth/OIDC has its own protocol contract."
   },
   "paths": {
     "/api/v1/Warehouse/List": {
@@ -103,6 +103,26 @@
               }
             }
           },
+          "413": {
+            "description": "The request body exceeds the configured Warehouse JSON byte limit.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
           "415": {
             "description": "Unsupported request media type.",
             "headers": {
@@ -170,6 +190,202 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ListInput"
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "warehouse.read"
+        ],
+        "x-required-permissions": [
+          "Warehouse:Read"
+        ]
+      }
+    },
+    "/api/v1/Warehouse/Lookup": {
+      "post": {
+        "operationId": "WarehouseLookup",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-safe-to-replay": true,
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarehouseLookupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body or arguments.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or stale bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              },
+              "WWW-Authenticate": {
+                "required": true,
+                "description": "Bearer challenge; parameters vary with the rejection reason.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The bearer lacks Warehouse read scope or permission.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body exceeds the configured Warehouse JSON byte limit.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request media type.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Security authority temporarily unavailable.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarehouseLookupRequest"
               }
             }
           }
@@ -281,6 +497,26 @@
           },
           "404": {
             "description": "No matching resource is visible to the caller.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body exceeds the configured Warehouse JSON byte limit.",
             "headers": {
               "Cache-Control": {
                 "required": true,
@@ -919,7 +1155,7 @@
             "format": "int32",
             "minimum": 0,
             "maximum": 2147483647,
-            "description": "null has the same meaning as zero."
+            "description": "Omitted or null uses zero."
           },
           "Take": {
             "type": [
@@ -955,7 +1191,80 @@
                 "Name",
                 "Name desc"
               ]
-            }
+            },
+            "maxItems": 4,
+            "uniqueItems": true,
+            "allOf": [
+              {
+                "not": {
+                  "type": "array",
+                  "allOf": [
+                    {
+                      "contains": {
+                        "const": "WarehouseId"
+                      }
+                    },
+                    {
+                      "contains": {
+                        "const": "WarehouseId desc"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "type": "array",
+                  "allOf": [
+                    {
+                      "contains": {
+                        "const": "Code"
+                      }
+                    },
+                    {
+                      "contains": {
+                        "const": "Code desc"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "type": "array",
+                  "allOf": [
+                    {
+                      "contains": {
+                        "const": "Name"
+                      }
+                    },
+                    {
+                      "contains": {
+                        "const": "Name desc"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "type": "array",
+                  "allOf": [
+                    {
+                      "contains": {
+                        "const": "Note"
+                      }
+                    },
+                    {
+                      "contains": {
+                        "const": "Note desc"
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "description": "Each field may appear at most once, regardless of direction."
           },
           "Criteria": {
             "type": [
@@ -992,30 +1301,78 @@
                 ]
               },
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 1000
               }
             ],
-            "if": {
-              "type": "array",
-              "prefixItems": [
-                {
-                  "type": "array",
-                  "items": {
-                    "const": "WarehouseId"
-                  }
+            "allOf": [
+              {
+                "if": {
+                  "prefixItems": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "const": "WarehouseId"
+                      }
+                    }
+                  ]
+                },
+                "then": {
+                  "prefixItems": [
+                    {},
+                    {},
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  ]
                 }
-              ]
-            },
-            "then": {
-              "prefixItems": [
-                {},
-                {},
-                {
-                  "type": "string",
-                  "format": "uuid"
+              },
+              {
+                "if": {
+                  "prefixItems": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "const": "Code"
+                      }
+                    }
+                  ]
+                },
+                "then": {
+                  "prefixItems": [
+                    {},
+                    {},
+                    {
+                      "type": "string",
+                      "maxLength": 32
+                    }
+                  ]
                 }
-              ]
-            },
+              },
+              {
+                "if": {
+                  "prefixItems": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "const": "Name"
+                      }
+                    }
+                  ]
+                },
+                "then": {
+                  "prefixItems": [
+                    {},
+                    {},
+                    {
+                      "type": "string",
+                      "maxLength": 256
+                    }
+                  ]
+                }
+              }
+            ],
             "examples": [
               [
                 [
@@ -1051,7 +1408,34 @@
                 "Name",
                 "Note"
               ]
-            }
+            },
+            "maxItems": 4,
+            "not": {
+              "type": "array",
+              "allOf": [
+                {
+                  "contains": {
+                    "const": "WarehouseId"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "Code"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "Name"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "Note"
+                  }
+                }
+              ]
+            },
+            "description": "At least one public column must remain in the projection."
           },
           "IncludeColumns": {
             "type": [
@@ -1066,13 +1450,15 @@
                 "Name",
                 "Note"
               ]
-            }
+            },
+            "maxItems": 4
           },
           "ContainsText": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "maxLength": 256
           }
         },
         "additionalProperties": false
@@ -1097,7 +1483,34 @@
                 "Name",
                 "Note"
               ]
-            }
+            },
+            "maxItems": 4,
+            "not": {
+              "type": "array",
+              "allOf": [
+                {
+                  "contains": {
+                    "const": "WarehouseId"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "Code"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "Name"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "Note"
+                  }
+                }
+              ]
+            },
+            "description": "At least one public column must remain in the projection."
           },
           "IncludeColumns": {
             "type": [
@@ -1112,7 +1525,8 @@
                 "Name",
                 "Note"
               ]
-            }
+            },
+            "maxItems": 4
           }
         },
         "additionalProperties": false,
@@ -1134,19 +1548,22 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "maxLength": 32
           },
           "Name": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "maxLength": 256
           },
           "Note": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "maxLength": 1000
           }
         },
         "additionalProperties": false
@@ -1181,7 +1598,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WarehouseRow"
-            }
+            },
+            "maxItems": 200
           },
           "TotalCount": {
             "type": "integer",
@@ -1198,8 +1616,8 @@
           "Take": {
             "type": "integer",
             "format": "int32",
-            "minimum": 0,
-            "maximum": 2147483647
+            "minimum": 1,
+            "maximum": 200
           },
           "More": {
             "type": "boolean"
@@ -1223,6 +1641,93 @@
         "additionalProperties": false,
         "required": [
           "Entity"
+        ]
+      },
+      "WarehouseLookupRequest": {
+        "type": "object",
+        "properties": {
+          "Search": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "Searches Code or Name after trimming. Omitted, null or whitespace-only values match all visible warehouses."
+          },
+          "Skip": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Omitted or null uses zero."
+          },
+          "Take": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "The server uses 50 when absent, null or zero and caps positive values at 200."
+          }
+        },
+        "additionalProperties": false
+      },
+      "WarehouseLookupItem": {
+        "type": "object",
+        "properties": {
+          "WarehouseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "Name": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "WarehouseId",
+          "Name"
+        ]
+      },
+      "WarehouseLookupResponse": {
+        "type": "object",
+        "properties": {
+          "Entities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarehouseLookupItem"
+            },
+            "maxItems": 200,
+            "description": "Ordered by Name, then WarehouseId."
+          },
+          "Skip": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "Take": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "More": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "Entities",
+          "Skip",
+          "Take",
+          "More"
         ]
       },
       "MeResponse": {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { generate, compareContracts } from './api-contract.mjs';
+import { generate, compareContracts, matchesTransition } from './api-contract.mjs';
 
 const ref = name => ({ $ref: '#/components/schemas/' + name });
 const json = schema => ({ 'application/json': { schema } });
@@ -97,4 +98,18 @@ test('do not discard schema dialect or literal values during compatibility revie
     '/components/schemas/Payload/properties/Value/enum',
     '/jsonSchemaDialect'
   ]);
+});
+
+test('recognize only the exact directional contract transition', () => {
+  const baseline = JSON.stringify(contract());
+  const changed = contract();
+  delete changed.components.schemas.Payload.properties.Note;
+  const candidate = JSON.stringify(changed);
+  const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+  const transitions = [{ baseline: hash(baseline), candidate: hash(candidate) }];
+  assert.equal(matchesTransition(baseline, candidate, transitions), true);
+  assert.equal(matchesTransition(candidate, baseline, transitions), false);
+  assert.equal(matchesTransition(baseline, candidate + '\n', transitions), false);
+  assert.equal(matchesTransition(baseline + '\n', candidate, transitions), false);
+  assert.throws(() => matchesTransition(baseline, candidate, [{ baseline: hash(baseline), candidate: '*' }]));
 });

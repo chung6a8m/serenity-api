@@ -1,11 +1,15 @@
 ﻿using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
+using System.Buffers;
 using System.Text.Json;
 
 namespace SerenityApi.Warehouse;
 
 [AttributeUsage(AttributeTargets.Method)]
-internal sealed class WarehouseJsonRequestAttribute : JsonRequestAttribute
+internal sealed class WarehouseJsonRequestAttribute : JsonRequestAttribute, IActionModelConvention
 {
     public WarehouseJsonRequestAttribute()
     {
@@ -14,23 +18,54 @@ internal sealed class WarehouseJsonRequestAttribute : JsonRequestAttribute
         AllowGet = false;
     }
 
+    public void Apply(ActionModel action)
+    {
+        var parameter = action.Parameters.Single(parameter => parameter.ParameterName == ParamName);
+        // Advertise the request body while letting Serenity's JSON filter read the bounded stream.
+        parameter.BindingInfo ??= new BindingInfo();
+        parameter.BindingInfo.BindingSource = BindingSource.Body;
+        parameter.BindingInfo.BinderType = typeof(ServiceEndpointNullModelBinder);
+    }
+
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        if (!MediaTypeHeaderValue.TryParse(context.HttpContext.Request.ContentType, out var mediaType) ||
+        var request = context.HttpContext.Request;
+        if (!MediaTypeHeaderValue.TryParse(request.ContentType, out var mediaType) ||
             !mediaType.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase) ||
             (mediaType.Charset.HasValue && !HeaderUtilities.RemoveQuotes(mediaType.Charset).Equals("utf-8",
-                StringComparison.OrdinalIgnoreCase)) || context.HttpContext.Request.Headers.ContainsKey(HeaderNames.ContentEncoding))
+                StringComparison.OrdinalIgnoreCase)) || request.Headers.ContainsKey(HeaderNames.ContentEncoding))
         {
             context.Result = new StatusCodeResult(StatusCodes.Status415UnsupportedMediaType);
             return;
         }
 
+        var limit = context.HttpContext.RequestServices.GetRequiredService<IOptions<WarehouseRequestLimits>>()
+            .Value.MaxJsonBodyBytes;
+        if (request.ContentLength > limit)
+        {
+            RejectTooLarge();
+            return;
+        }
+
+        // Bound actual bytes before the Serenity action filter deserializes the body.
+        var source = request.Body;
+        var buffer = ArrayPool<byte>.Shared.Rent(limit + 1);
         var invoked = false;
         try
         {
+            var length = await source.ReadAtLeastAsync(buffer.AsMemory(0, limit + 1), limit + 1,
+                throwOnEndOfStream: false, cancellationToken: context.HttpContext.RequestAborted);
+            if (length > limit)
+            {
+                RejectTooLarge();
+                return;
+            }
+
+            using var boundedBody = new MemoryStream(buffer, 0, length, writable: false);
+            request.Body = boundedBody;
             await base.OnActionExecutionAsync(context, () =>
             {
-                if (!context.ActionArguments.TryGetValue(ParamName, out var request) || request is null)
+                if (!context.ActionArguments.TryGetValue(ParamName, out var body) || body is null)
                 {
                     RejectBody();
                     return Task.FromResult(new ActionExecutedContext(context, context.Filters, context.Controller)
@@ -48,6 +83,13 @@ internal sealed class WarehouseJsonRequestAttribute : JsonRequestAttribute
         {
             RejectBody();
         }
+        finally
+        {
+            request.Body = source;
+            ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+        }
+
+        void RejectTooLarge() => context.Result = new StatusCodeResult(StatusCodes.Status413PayloadTooLarge);
 
         void RejectBody() =>
             context.Result = new ResultWithStatus<ServiceResponse>(StatusCodes.Status400BadRequest,

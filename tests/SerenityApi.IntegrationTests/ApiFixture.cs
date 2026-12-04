@@ -27,6 +27,8 @@ public class ApiFixture : IAsyncLifetime
 
     protected virtual bool EnableAuthentication => false;
 
+    protected virtual long? BusinessMigrationVersion => null;
+
     public virtual async ValueTask InitializeAsync()
     {
         var serverConnection = Environment.GetEnvironmentVariable("SAPI_SQL_TEST_CONNECTION");
@@ -71,7 +73,7 @@ public class ApiFixture : IAsyncLifetime
     private async Task StartHostAsync(CancellationToken cancellationToken = default)
     {
         Host = CreateHost();
-        BootstrapMigrations.Apply(Host.Services);
+        BootstrapMigrations.Apply(Host.Services, BusinessMigrationVersion);
         if (EnableAuthentication)
             await ApplyAuthenticationMigrationsAsync(Host.Services, cancellationToken);
     }

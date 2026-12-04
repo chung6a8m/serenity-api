@@ -24,8 +24,8 @@ public sealed class ContractProofTests(AuthenticationFixture fixture) : IClassFi
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     [Theory]
-    [InlineData("List", typeof(ListRequest))]
-    [InlineData("Retrieve", typeof(RetrieveRequest))]
+    [InlineData("List", typeof(WarehouseListRequest))]
+    [InlineData("Retrieve", typeof(WarehouseRetrieveRequest))]
     public void ApiExplorerExposesOnlyTheJsonRequest(string action, Type requestType)
     {
         var explorer = fixture.Host.Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>();

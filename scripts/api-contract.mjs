@@ -264,19 +264,33 @@ export function compareContracts(before, after) {
   return changed;
 }
 
+export function matchesTransition(before, after, transitions) {
+  const sha256 = /^[a-f0-9]{64}$/;
+  if (!Array.isArray(transitions) || transitions.some(entry =>
+    !sha256.test(entry?.baseline) || !sha256.test(entry?.candidate)))
+    throw new Error('Contract transitions must contain a baseline and candidate SHA-256 for each entry.');
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  const baseline = digest(before);
+  const candidate = digest(after);
+  return transitions.some(entry => entry.baseline === baseline && entry.candidate === candidate);
+}
+
 function main(args) {
-  const [mode, first, second] = args;
-  if (mode === 'compare' && first && second) {
-    const paths = compareContracts(JSON.parse(readFileSync(first, 'utf8')), JSON.parse(readFileSync(second, 'utf8')));
+  const [mode, first, second, transitionFile] = args;
+  if (mode === 'compare' && first && second && args.length <= 4) {
+    const baseline = readFileSync(first);
+    const candidate = readFileSync(second);
+    const paths = compareContracts(JSON.parse(baseline), JSON.parse(candidate));
     if (paths.length) {
-      process.exitCode = 1;
-      console.error('Contract changes require compatibility review:');
+      const recorded = transitionFile && matchesTransition(baseline, candidate, JSON.parse(readFileSync(transitionFile)));
+      if (!recorded) process.exitCode = 1;
+      console.error(recorded ? 'Recorded contract transition:' : 'Contract changes require compatibility review:');
       for (const path of paths) console.error('  ' + path);
     }
     return;
   }
   if (!['generate', 'check'].includes(mode) || second)
-    throw new Error('Usage: node scripts/api-contract.mjs generate|check [contract.json] or compare BASE.json CANDIDATE.json');
+    throw new Error('Usage: node scripts/api-contract.mjs generate|check [contract.json] or compare BASE.json CANDIDATE.json [TRANSITIONS.json]');
   const bytes = readFileSync(first ?? defaultContract);
   const generated = generate(JSON.parse(bytes), bytes);
   for (const [kind, path] of Object.entries(outputs)) {
