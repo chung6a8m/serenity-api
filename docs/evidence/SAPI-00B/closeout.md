@@ -61,3 +61,11 @@ Các ca password hash migration, refresh rotation, revocation/session, invalidat
 Locked restore và build thành công với 0 warning, 0 error. SQL suite đạt **21/21 PASS**, 0 fail và 0 skip. CI bổ sung bằng chứng SQL/TestServer cho các acceptance trong bảng. Browser smoke dùng bằng chứng local tại commit `9f7e0b3354226548dffb5f7aa4babef7a942a02c`.
 
 [Artifact sapi-bootstrap](https://github.com/chung6a8m/serenity-api/actions/runs/47315619079/artifacts/15829529712) lưu 14 ngày. SHA-256 theo GitHub Actions là `6eac629415722cfd602f080671528151863f42ebf4e9c223c60d433168e32a5f`. Commit ghi bổ sung mục này chỉ thay đổi Markdown.
+
+## Kiểm chứng sau review PR #2
+
+Local, 04/12/2026 lúc 17:38 ICT, source `a02a970a70b671403244dd0d2753e0508f589fcc`. Build có 0 warning và 0 error. SQL Server suite đạt **22/22 PASS**, 0 fail và 0 skip. Ca hồi quy mới đăng ký client thứ hai với callback trên origin khác. Test xác nhận CSP của consent chọn origin tương ứng, consent POST trả code về đúng callback, và callback chỉ đăng ký cho client khác bị trả 400. Trang login tiếp tục dùng `form-action 'self'`. OpenIddict kiểm tra toàn bộ redirect URI. CSP dùng origin cho lượt điều hướng sau POST. [CSP Level 3](https://www.w3.org/TR/CSP3/#match-url-to-source-expression).
+
+Chrome headed và Kestrel HTTPS đã chạy lại luồng với client proof `sapi-proof` trên cùng commit. [Log HTTP/SQL đã lọc](browser-review.txt) công bố phiên bản trình duyệt, các HTTP status, kết quả đọc đúng bản ghi fixture và kiểm tra liên kết token entry với client, grant và người dùng synthetic trong SQL thật. Log được lưu UTF-8/LF, SHA-256 `2e737ec3f7c6dfc68e50dd341c1a36d0b71377377f74953ac8fd23f8daf62592`. Các giá trị credential và URL chứa tham số xác thực được giữ trong tiến trình test. Browser run này là **LOCAL_VERIFIED**. Kiểm tra callback của client thứ hai dùng TestServer.
+
+[Run 47315953309](https://github.com/chung6a8m/serenity-api/actions/runs/47315953309) kiểm chứng head trước review `d19bf6f07a9dca5f5b9efa4c684c1ec928568eb5` với **21/21 PASS** trên SQL Server 2022 qua TestServer. [Artifact CI](https://github.com/chung6a8m/serenity-api/actions/runs/47315953309/artifacts/15831063814) lưu output build và SQL suite.
