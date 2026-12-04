@@ -44,6 +44,10 @@ Build solution và .NET probe đều đạt 0 warning, 0 error. Toàn bộ suite
 
 Logs restore/build/SQL local nằm trong `artifacts/sapi-00c/`. Payload trong repository chỉ ghi request và response của Warehouse với dữ liệu tổng hợp.
 
+## GitHub Actions
+
+[Run 47320746170](https://github.com/chung6a8m/serenity-api/actions/runs/47320746170) của [PR #3](https://github.com/chung6a8m/serenity-api/pull/3), 04/12/2026 lúc 17:57–17:58 ICT, kiểm chứng PR head `99f014cbb605ae26a4e5ef7784ddb072eb738218` qua merge checkout `c3219a0d178a92fb725754c7814e556b7ea37825` trên Ubuntu 24.04 và SQL Server 2022 Developer `16.0.4325.4`. Locked restore và build đạt 0 warning, 0 error. Suite SQL/TestServer **42/42 PASS**, 0 fail, 0 skip. [Artifact CI](https://github.com/chung6a8m/serenity-api/actions/runs/47320746170/artifacts/15833891165) lưu output build và test trong 14 ngày. Đây là kiểm chứng CI của server. Kết quả Chrome/Kestrel dùng lần chạy local ở trên.
+
 ## Giới hạn
 
 SAPI-02B còn phải nghiệm thu OpenAPI và sinh SDK đầy đủ, gồm số/ngày biên xuyên hai client. SAPI-03A kiểm tra sparse update trên SQL. SAPI-01B và 03B bao phủ vòng đời refresh và hai client đầy đủ. Browser proof chỉ được chạy local. CI của PR kiểm thử SQL và TestServer theo [workflow](../../../.github/workflows/bootstrap.yml).
