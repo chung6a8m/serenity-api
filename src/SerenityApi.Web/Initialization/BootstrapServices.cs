@@ -42,7 +42,9 @@ internal static class BootstrapServices
         services.AddSingleton<IPermissionKeyLister, PermissionKeyLister>();
         services.AddRoleListService<RoleListService>();
         services.AddSingleton<IRolePermissionService, RolePermissionService>();
-        services.AddSingleton<IUserPasswordValidator, UserPasswordValidator>();
+        services.AddSingleton<UserCredentials>();
+        services.AddSingleton<UserPasswordValidator>();
+        services.AddSingleton<IUserPasswordValidator>(provider => provider.GetRequiredService<UserPasswordValidator>());
         services.AddUserListService<UserListService>();
         services.AddUserProvider<UserAccessor, UserRetrieveService>();
         services.AddHttpContextItemsAccessor();

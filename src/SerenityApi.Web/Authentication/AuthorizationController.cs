@@ -13,7 +13,7 @@ namespace SerenityApi.Authentication;
 
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class AuthorizationController(
-    IApiPrincipalAdapter principalAdapter,
+    AccountSignInGate signInGate,
     IOpenIddictApplicationManager applications,
     IAntiforgery antiforgery) : Controller
 {
@@ -27,7 +27,7 @@ public sealed class AuthorizationController(
         var request = HttpContext.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException("The authorization request was not validated by OpenIddict.");
         var cookie = await HttpContext.AuthenticateAsync(CookieScheme);
-        var currentUser = await ResolveCookieUserAsync(cookie, cancellationToken);
+        var currentUser = await signInGate.ResolveCookieAsync(cookie.Principal, cancellationToken);
         if (currentUser is null)
         {
             if (!HttpMethods.IsGet(Request.Method) || request.HasPromptValue(PromptValues.None))
@@ -87,22 +87,12 @@ public sealed class AuthorizationController(
 
         var code = await HttpContext.AuthenticateAsync(ServerScheme);
         if (!code.Succeeded || code.Principal is null ||
-            await principalAdapter.ResolveAsync(code.Principal, cancellationToken) is null)
+            await signInGate.ResolveAsync(code.Principal, cancellationToken) is null)
         {
             return ProtocolError(Errors.InvalidGrant);
         }
 
         return SignIn(code.Principal, ServerScheme);
-    }
-
-    private ValueTask<ClaimsPrincipal?> ResolveCookieUserAsync(AuthenticateResult cookie,
-        CancellationToken cancellationToken)
-    {
-        if (!cookie.Succeeded || cookie.Principal?.FindFirstValue(ClaimTypes.NameIdentifier) is not { } userId)
-            return ValueTask.FromResult<ClaimsPrincipal?>(null);
-
-        var subject = new ClaimsPrincipal(new ClaimsIdentity([new Claim(Claims.Subject, userId)], CookieScheme));
-        return principalAdapter.ResolveAsync(subject, cancellationToken);
     }
 
     private string AuthorizationUrl() =>

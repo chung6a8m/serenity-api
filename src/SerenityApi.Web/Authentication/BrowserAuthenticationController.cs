@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using OpenIddict.Abstractions;
+using SerenityApi.AppServices;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 
@@ -9,10 +10,9 @@ namespace SerenityApi.Authentication;
 
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class BrowserAuthenticationController(
-    IUserPasswordValidator passwordValidator,
-    IUserRetrieveService users,
-    IEnumerable<IPasswordSignInPolicy> signInPolicies,
-    IApiPrincipalAdapter principalAdapter,
+    UserPasswordValidator passwordValidator,
+    AccountSignInGate signInGate,
+    LoginSourceThrottle sourceThrottle,
     IAntiforgery antiforgery) : Controller
 {
     private const string CookieScheme = CookieAuthenticationDefaults.AuthenticationScheme;
@@ -34,19 +34,16 @@ public sealed class BrowserAuthenticationController(
         if (returnUrl is not null && !Url.IsLocalUrl(returnUrl))
             return BadRequest();
 
-        // Remember the membership ID before password verification so reuse of a
-        // username between validation and sign-in cannot switch the account.
-        var candidate = string.IsNullOrWhiteSpace(username) ? null : users.ByUsername(username.Trim());
-        if (candidate is not UserDefinition user ||
-            passwordValidator.Validate(ref username, password) != PasswordValidationResult.Valid ||
-            signInPolicies.Any(policy => policy.GetDenial(user) is not null))
+        if (!sourceThrottle.Attempt(HttpContext.Connection.RemoteIpAddress) ||
+            passwordValidator.Validate(ref username, password, out var user) != PasswordValidationResult.Valid ||
+            user is null)
         {
             return LoginPage(returnUrl, invalidCredentials: true);
         }
 
         var subject = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(OpenIddictConstants.Claims.Subject, user.Id)], CookieScheme));
-        var principal = await principalAdapter.ResolveAsync(subject, cancellationToken);
+        var principal = await signInGate.ResolveAsync(subject, cancellationToken);
         if (principal is null || !string.Equals(principal.Identity?.Name, username, StringComparison.Ordinal))
             return LoginPage(returnUrl, invalidCredentials: true);
 
@@ -56,7 +53,11 @@ public sealed class BrowserAuthenticationController(
         if (returnUrl is not null)
             return LocalRedirect(returnUrl);
 
-        return AuthenticationHtml.Page(Response, "Signed in", "<p>Your account is signed in.</p>");
+        var changePasswordUrl = HtmlEncoder.Default.Encode(Request.PathBase.Add("/Account/ChangePassword").ToUriComponent());
+        return AuthenticationHtml.Page(Response, "Signed in", $"""
+            <p>Your account is signed in.</p>
+            <p><a href="{changePasswordUrl}">Change password</a></p>
+            """);
     }
 
     private ContentResult LoginPage(string? returnUrl, bool invalidCredentials = false)

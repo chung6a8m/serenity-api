@@ -33,10 +33,24 @@ internal static class ProofAuthentication
             options.UseOpenIddict();
         });
         services.AddScoped<IApiPrincipalAdapter, ApiPrincipalAdapter>();
+        services.AddScoped<AccountSignInGate>();
+        services.AddSingleton<LoginSourceThrottle>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, WarehouseAuthorizationResultHandler>();
         services.AddHttpContextAccessor();
-        services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme,
-            options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
+        services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, (CookieAuthenticationOptions options) =>
+        {
+            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Events.OnCheckSlidingExpiration = async context =>
+            {
+                if (!context.ShouldRenew)
+                    return;
+
+                var gate = context.HttpContext.RequestServices.GetRequiredService<AccountSignInGate>();
+                context.ShouldRenew = await gate.ResolveCookieAsync(
+                    context.Principal,
+                    context.HttpContext.RequestAborted) is not null;
+            };
+        });
         services.Configure<AntiforgeryOptions>(options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
         services.AddCors(options => options.AddPolicy(WebProbeCorsPolicy, policy => policy
             .WithOrigins(WebProbeOrigin)

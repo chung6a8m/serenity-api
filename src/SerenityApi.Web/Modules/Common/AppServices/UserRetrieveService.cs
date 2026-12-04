@@ -5,7 +5,9 @@ namespace SerenityApi.AppServices;
 public class UserRetrieveService(ITwoLevelCache cache, ISqlConnections sqlConnections)
     : BaseUserRetrieveService<MyRow>(cache, sqlConnections)
 {
-    protected override UserDefinition ToUserDefinition(MyRow user)
+    protected override UserDefinition ToUserDefinition(MyRow user) => CreateDefinition(user, includePasswordHash: true);
+
+    internal static UserDefinition CreateDefinition(MyRow user, bool includePasswordHash = false)
     {
         return new UserDefinition
         {
@@ -16,7 +18,7 @@ public class UserRetrieveService(ITwoLevelCache cache, ISqlConnections sqlConnec
             DisplayName = user.DisplayName!,
             IsActive = user.IsActive!.Value,
             Source = user.Source!,
-            PasswordHash = user.PasswordHash,
+            PasswordHash = includePasswordHash ? user.PasswordHash : null,
             PasswordSalt = user.PasswordSalt,
             UpdateDate = user.UpdateDate,
             LastDirectoryUpdate = user.LastDirectoryUpdate
