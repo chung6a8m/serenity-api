@@ -17,7 +17,7 @@ dotnet run --project clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --no-bu
 | Đọc theo trang, mở chi tiết | `list [skip] [take]`, `show <WarehouseId>`. Mặc định 50, tối đa 200 bản ghi mỗi trang. |
 | Tạo bản nháp mới | `new`, `set code WH-001`, `set name Warehouse One`, `set note Example`, `save`. |
 | Sửa bản ghi | `edit <WarehouseId>`, `set name Updated name`, `save`. Lệnh chỉ gửi các trường đã chỉnh cùng phiên bản đã đọc. `clear-note` ghi `null`. Bỏ qua Note giữ nguyên giá trị. |
-| Xem hoặc bỏ nội dung nhập | `draft`, `discard`. Khi có xung đột phiên bản, dùng `show <WarehouseId>` để đối chiếu. Dùng `rebase` nếu muốn tiếp tục với phiên bản vừa xem. |
+| Xem hoặc bỏ nội dung nhập | `draft`, `discard`. Lưu hoặc chạy `discard` trước khi dùng `new` hay `edit` để thay bản nháp đã chỉnh sửa. Khi có xung đột phiên bản, dùng `show <WarehouseId>` để đối chiếu. Dùng `rebase` nếu muốn tiếp tục với phiên bản vừa xem. |
 | Xóa bản ghi | `show <WarehouseId>` rồi `delete <WarehouseId>`, hoặc gửi `delete <WarehouseId> <Version>` với phiên bản đã kiểm tra. |
 | Quản lý phiên | `sessions`, `revoke <SessionId>`, `logout` hoặc `logout-all`. |
 | Kiểm tra refresh và đổi tài khoản | `refresh` chạy hai lần lấy token đồng thời trong một family. `signin` mở lượt authorization tương tác mới. |

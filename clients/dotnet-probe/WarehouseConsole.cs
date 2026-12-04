@@ -188,6 +188,9 @@ internal sealed class WarehouseConsole(Uri authority, HttpClient http, WindowsRe
 
     private async Task ExecuteSignedInAsync(ApiClient api, string owner, string command, string value)
     {
+        if ((command is "new" or "edit") && draft?.HasChanges == true)
+            throw new CommandInputException("The current Warehouse draft has unsaved changes. Use discard to replace it, or save to keep the changes.");
+
         switch (command)
         {
             case "list":
@@ -470,9 +473,12 @@ internal sealed class WarehouseConsole(Uri authority, HttpClient http, WindowsRe
 
     private sealed class WarehouseDraft
     {
+        private static readonly WarehouseUpdateEntity EmptyFields = new();
+
         public Guid? EntityId { get; init; }
         public Guid Version { get; set; }
-        public WarehouseUpdateEntity Fields { get; private set; } = new();
+        public WarehouseUpdateEntity Fields { get; private set; } = EmptyFields;
+        public bool HasChanges => Fields != EmptyFields;
 
         public WarehouseCreateEntity CreateEntity() => new()
         {

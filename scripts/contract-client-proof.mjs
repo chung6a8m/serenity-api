@@ -145,6 +145,10 @@ try {
         JOIN dbo.Users ON dbo.Warehouses.ReadOwnerUserId = dbo.Users.UserId
         WHERE Code = 'SAPI-WEB-LOST' AND Username = 'sapi-client-writer')
         THROW 50003, 'Expected exactly one committed Warehouse write.', 1;
+      IF 1 <> (SELECT COUNT(*) FROM dbo.Warehouses
+        JOIN dbo.Users ON dbo.Warehouses.ReadOwnerUserId = dbo.Users.UserId
+        WHERE Code = 'SAPI-WEB-408' AND Username = 'sapi-client-writer')
+        THROW 50007, 'Expected exactly one committed Warehouse write before HTTP 408.', 1;
       IF EXISTS (SELECT 1 FROM dbo.Warehouses WHERE Code IN ('SAPI-WEB-CHECK', 'SAPI-NET-CHECK', 'SAPI-READER-DENIED'))
         THROW 50004, 'Expected the accepted creates to be deleted and the denied create to be absent.', 1;
       IF 3 <> (SELECT COUNT(*) FROM auth.TokenFamilies AS family
@@ -158,7 +162,7 @@ try {
           AND family.RefreshGeneration = 2 AND family.RevokedAt IS NOT NULL)
         THROW 50006, 'Expected native explicit refresh and vault resume on the same family, then revocation.', 1;
     `)) throw new Error();
-    console.log('SQL confirmed the dropped write response followed exactly one committed Create, both CRUD rows were deleted, and the denied write made no changes');
+    console.log('SQL confirmed one commit for each ambiguous Create (lost response and HTTP 408), both CRUD rows deleted, and no denied write');
     console.log('SQL confirmed one committed rotation in each of three web families, including the family with a dropped response');
     console.log('SQL confirmed the native family rotated once in each process and was revoked');
   } else {

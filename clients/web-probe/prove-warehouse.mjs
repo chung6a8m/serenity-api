@@ -217,6 +217,39 @@ async function checkLostRefresh(context, page, traffic) {
   assert.equal(traffic.exchanges, exchanges + 1);
 }
 
+async function checkWriteTimeoutResponse(context, page, traffic) {
+  await page.locator('#warehouse-cancel').click({ timeout });
+  await startDraft(page, 'SAPI-WEB-408', 'Reconcile the timeout');
+  const before = traffic.creates;
+  const routeUrl = new URL('/api/v1/Warehouse/Create', authority).href;
+  let committed = false;
+  await context.route(routeUrl, async route => {
+    try {
+      const upstream = await forwardProofPost(proxy, authority, route.request());
+      committed = upstream.status === 200;
+      await route.fulfill({ status: 408, body: 'Request Timeout',
+        headers: { 'access-control-allow-origin': webOrigin } });
+    } catch {
+      // Keep request diagnostics and response contents in the isolated process.
+      await route.abort('connectionreset').catch(() => {});
+    }
+  }, { times: 1 });
+  const timedOut = response(page, '/api/v1/Warehouse/Create', 408);
+  const save = page.locator('#warehouse-save');
+  await save.click({ timeout });
+  await timedOut;
+  assert.equal(committed, true);
+  await status(page, 'warehouse', 'WarehouseOutcomeUnknown');
+  await page.waitForFunction(() => !document.querySelector('#workspace-controls').disabled, undefined, { timeout });
+  assert.equal(await save.isDisabled(), true);
+  assert.equal(await page.locator('#warehouse-name').inputValue(), 'Reconcile the timeout');
+  await page.locator('#warehouse-form').evaluate(form => form.requestSubmit());
+  assert.equal(traffic.creates, before + 1);
+  await page.locator('#warehouse-reload-detail').click({ timeout });
+  await status(page, 'warehouse', 'WarehouseFound');
+  assert.equal(traffic.creates, before + 1);
+}
+
 async function stopAuthority() {
   const reply = once(process, 'message', { signal: AbortSignal.timeout(timeout) });
   process.send('stop authority');
@@ -269,6 +302,19 @@ async function checkNativeCrud(native) {
   await command(native, `show ${sharedWarehouse}`, /Synthetic Warehouse/);
   await command(native, 'list 0 201', /^List Skip 0 Take 200 Total 1$/);
   await command(native, 'list 0 -1', /^Error 400 InvalidRequest$/);
+  await command(native, 'new');
+  await command(native, 'set code SAPI-NET-DRAFT');
+  await command(native, 'set name Keep this draft');
+  await command(native, 'new', /Use discard/);
+  await command(native, `edit ${sharedWarehouse}`, /Use discard/);
+  await command(native, 'draft', /^Draft new .*"Code":"SAPI-NET-DRAFT","Name":"Keep this draft"/);
+  await command(native, 'discard');
+  await command(native, 'new');
+  await command(native, `edit ${sharedWarehouse}`, /Synthetic Warehouse/);
+  await command(native, 'clear-note');
+  await command(native, 'new', /Use discard/);
+  await command(native, 'draft', /^Draft .*"Note":null/);
+  await command(native, 'discard');
   await command(native, 'new');
   await command(native, 'set code SAPI-DEMO');
   await command(native, 'set name Native warehouse');
@@ -325,6 +371,7 @@ try {
   await nativeSignIn(native, nativePage, writer, { rejectCallback: true });
   await checkNativeCrud(native);
   console.log('.NET: system-browser PKCE, malformed callback rejected, list limits, pagination, CRUD, sparse Update and version conflict');
+  console.log('.NET: new and edit preserved a modified draft until explicit discard');
   if (tokenDirectory) {
     stage = '.NET DPAPI vault, cross-process lease and resume';
     assert.equal((await readdir(tokenDirectory)).filter(name => name.endsWith('.dpapi')).length, 1);
@@ -347,6 +394,10 @@ try {
   stage = 'web handles ambiguous mutations and a delivered 503';
   await checkLostWriteAndUnavailable(context, page, traffic);
   console.log('Web: delivered 503 caused no refresh, and a dropped successful Create caused no automatic replay');
+
+  stage = 'HTTP 408 after a committed Create';
+  await checkWriteTimeoutResponse(context, page, traffic);
+  console.log('Web: HTTP 408 after commit preserved the draft and blocked another Create before reconciliation');
 
   stage = 'lost refresh response, same-subject draft restoration';
   await checkLostRefresh(context, page, traffic);

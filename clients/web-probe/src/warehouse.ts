@@ -124,7 +124,8 @@ export async function openWarehouse(
       return;
     }
     const errorCode = failure?.serviceError?.Code;
-    if (warehouseMutation && (!failure || failure.status >= 500 && errorCode !== 'SecurityAuthorityUnavailable' ||
+    if (warehouseMutation && (!failure || failure.status === 408 ||
+        failure.status >= 500 && errorCode !== 'SecurityAuthorityUnavailable' ||
         errorCode === 'WarehouseVersionConflict')) {
       needsReview = true;
       save.disabled = true;
