@@ -4,7 +4,7 @@
 |---|---|
 | Ngày baseline | 2026-12-04, Asia/Bangkok |
 | Trạng thái tài liệu | `DOCS_BASELINED` |
-| Trạng thái triển khai | `NOT_STARTED` |
+| Trạng thái triển khai | SAPI-00A `LOCAL_VERIFIED` |
 | Kiến trúc đã chọn | Một ASP.NET Core host trên .NET 10, tổ chức theo module |
 | Upstream | Serenity/Serene source tại tag `10.12.0`, commit `96f7432b8a8616bc545c010dcc47346d38a6c21b` |
 | Mục tiêu thay đổi upstream | `0` patch Serenity core; giả thuyết cần chứng minh |
@@ -120,11 +120,11 @@ Baseline upstream có async request handlers và các hooks tương ứng, ví d
 
 ## 9. Bằng chứng cần có trước triển khai đầy đủ
 
-Các kết luận nguồn được phân loại tại [upstream-baseline](../references/upstream-baseline.md). Tất cả kết quả chạy host, restore, migration, token flow, isolation, serialization và SDK hiện là `NOT_VERIFIED`.
+Các kết luận nguồn được phân loại tại [upstream-baseline](../references/upstream-baseline.md). [Closeout SAPI-00A](../evidence/SAPI-00A/closeout.md) ghi kết quả restore, build, host và migration membership. Token flow, isolation, serialization và SDK hiện là `NOT_VERIFIED`.
 
 Mục tiêu `0` patch core chỉ được coi là chứng minh sau khi các proof tương ứng trong [acceptance matrix](../verification/acceptance-matrix.md) đạt, gồm: host/packages tương thích, login vẫn chạy khi admin tắt, bearer không nhận cookie thay thế, principal tương thích Serenity, một CRUD dùng handler native và một SDK độc lập thực thi contract. Nếu proof thất bại, ghi bằng chứng và xem xét lại ADR; không đổi nhãn thành công bằng việc bỏ tiêu chí.
 
-Thứ tự thực hiện nằm tại [roadmap](../roadmap/increments.md). Phạm vi đợt này là tài liệu và roadmap; implementation được chia thành các increment để triển khai tiếp theo.
+Thứ tự thực hiện nằm tại [roadmap](../roadmap/increments.md). Các ranh giới còn lại được kiểm chứng trong các increment kế tiếp.
 
 [^serene-auth]: [Serene Startup](https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/serene/src/Serene.Web/Initialization/Startup.cs), [AccountPage](https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/serene/src/Serene.Web/Modules/Membership/Account/AccountPage.cs).
 [^oid-validation]: [OpenIddict: Implementing token validation in your APIs](https://documentation.openiddict.com/guides/getting-started/implementing-token-validation-in-your-apis.html).

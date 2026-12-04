@@ -2,7 +2,7 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
-**Trạng thái: DOCS_BASELINED.** Kiến trúc được chủ dự án chấp thuận ngày **04/12/2026**. Repository hiện chứa tài liệu và quy ước triển khai; ứng dụng, pipeline kiểm thử runtime và bằng chứng chạy thực tế **chưa được triển khai**.
+**Trạng thái: SAPI-00A đã kiểm chứng local.** Repository có host .NET 10, migration membership trên SQL Server synthetic và smoke test. Chạy theo [hướng dẫn bootstrap](docs/operations/bootstrap.md) và xem [hồ sơ kiểm chứng](docs/evidence/SAPI-00A/closeout.md).
 
 ## Quyết định nền
 
@@ -25,7 +25,7 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 | [Xác thực và vòng đời phiên](docs/security/authentication-lifecycle.md) | JWT, refresh, thu hồi, password hashing và account state |
 | [API contract](docs/contracts/api-contract.md) | Routes, serialization, errors, quyền và giới hạn |
 | [Client integration](docs/contracts/client-integration.md) | SPA, desktop, SDK và xử lý lỗi/refresh |
-| [Acceptance matrix](docs/verification/acceptance-matrix.md) | Các tình huống cần chứng minh, ban đầu đều NOT_VERIFIED |
+| [Acceptance matrix](docs/verification/acceptance-matrix.md) | Các tình huống nghiệm thu và trạng thái bằng chứng |
 | [Evidence policy](docs/verification/evidence-policy.md) | Cách ghi nhận kết quả, provenance và giới hạn xác nhận |
 | [Deployment và nâng cấp](docs/operations/deployment-and-upgrades.md) | Migration, khóa, restart, CI và compatibility |
 | [Upstream baseline](docs/references/upstream-baseline.md) | Nguồn đã đối chiếu, phiên bản và các điểm chưa kiểm chứng |
@@ -37,9 +37,9 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 - [ADR-002: Xác thực bằng OpenIddict](docs/decisions/ADR-002-authentication.md).
 - [ADR-003: Hợp đồng cho client độc lập](docs/decisions/ADR-003-independent-api-contract.md).
 
-## Bước triển khai đầu tiên
+## Baseline và các increment tiếp theo
 
-**SAPI-00A — Baseline có thể tái lập.** Chuẩn bị host từ source/template đã xác minh, pin toolchain và packages, chạy restore/build cùng kiểm chứng khởi động bằng dữ liệu synthetic. SAPI-00B chứng minh luồng đăng nhập → principal → quyền → Warehouse/List. SAPI-00C chứng minh JSON/OpenAPI và client độc lập.
+**SAPI-00A — Baseline có thể tái lập.** Host từ Serene source đã pin, toolchain và package locks đi kèm smoke test khởi động với dữ liệu synthetic. SAPI-00B chứng minh luồng đăng nhập → principal → quyền → Warehouse/List. SAPI-00C chứng minh JSON/OpenAPI và client độc lập.
 
 Từng increment có PR riêng theo [AGENTS.md](AGENTS.md). Việc baseline tài liệu không đồng nghĩa một increment ứng dụng đã PASS hoặc môi trường production đã được nghiệm thu.
 

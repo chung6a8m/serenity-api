@@ -1,0 +1,52 @@
+﻿using Microsoft.AspNetCore.Authentication.Cookies;
+using Serenity.Extensions.DependencyInjection;
+using SerenityApi.Administration;
+using SerenityApi.AppServices;
+
+namespace SerenityApi.Initialization;
+
+internal static class BootstrapServices
+{
+    public static void AddBootstrapServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        var mvc = services.AddControllers(options =>
+        {
+            options.Filters.Add<AutoValidateAntiforgeryTokenAttribute>();
+        });
+        // Only this application's controllers are eligible for routing.
+        mvc.ConfigureApplicationPartManager(manager =>
+        {
+            var app = typeof(Program).Assembly;
+            foreach (var part in manager.ApplicationParts.OfType<Microsoft.AspNetCore.Mvc.ApplicationParts.AssemblyPart>()
+                .Where(part => part.Assembly != app).ToArray())
+                manager.ApplicationParts.Remove(part);
+        });
+        services.AddApplicationPartsTypeSource(tryPartRecovery: false);
+        services.AddServiceEndpointConventions();
+        services.Configure<JsonOptions>(options => JSON.Defaults.Populate(options.JsonSerializerOptions));
+        services.Configure<UserEntityOptions>(options => options.RowType = typeof(UserRow));
+        services.Configure<ConnectionStringOptions>(configuration.GetSection("ConnectionStrings"));
+        services.ConfigureSection<PermissionServiceOptions>(configuration);
+        services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
+        services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddCookie(options =>
+            {
+                options.Cookie.Name = ".AspNetAuth";
+                options.LoginPath = "/Account/Login";
+                options.AccessDeniedPath = "/Account/AccessDenied";
+                options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+                options.SlidingExpiration = true;
+            });
+
+        services.AddSingleton<IPermissionService, PermissionService>();
+        services.AddSingleton<IPermissionKeyLister, PermissionKeyLister>();
+        services.AddRoleListService<RoleListService>();
+        services.AddSingleton<IRolePermissionService, RolePermissionService>();
+        services.AddSingleton<IUserPasswordValidator, UserPasswordValidator>();
+        services.AddUserListService<UserListService>();
+        services.AddUserProvider<UserAccessor, UserRetrieveService>();
+        services.AddHttpContextItemsAccessor();
+        services.AddLocalTextInitializer();
+        services.AddServiceHandlers();
+    }
+}

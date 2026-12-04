@@ -1,0 +1,61 @@
+name: SAPI-00A bootstrap
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-24.04
+    env:
+      SQL_IMAGE: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04@sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: Restore and build
+        shell: bash
+        run: |
+          mkdir -p artifacts/bootstrap
+          dotnet --info | tee artifacts/bootstrap/sdk.txt
+          dotnet tool restore | tee artifacts/bootstrap/tools.txt
+          dotnet restore SerenityApi.slnx --locked-mode | tee artifacts/bootstrap/restore.txt
+          dotnet build SerenityApi.slnx --no-restore | tee artifacts/bootstrap/build.txt
+      - name: Run suite with SQL Server
+        shell: bash
+        run: |
+          export MSSQL_SA_PASSWORD="Aa1!$(openssl rand -hex 20)"
+          echo "::add-mask::$MSSQL_SA_PASSWORD"
+          export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"
+          docker run --detach --name sapi-bootstrap-db --publish 127.0.0.1:1433:1433 \
+            --env ACCEPT_EULA=Y --env MSSQL_PID=Developer --env MSSQL_SA_PASSWORD "$SQL_IMAGE"
+          trap 'docker rm --force sapi-bootstrap-db >/dev/null' EXIT
+          for attempt in {1..30}; do
+            if docker exec --env SQLCMDPASSWORD sapi-bootstrap-db /opt/mssql-tools18/bin/sqlcmd \
+                -S localhost -U sa -C -b -l 3 -Q "SET NOCOUNT ON; SELECT SERVERPROPERTY('ProductVersion'), SERVERPROPERTY('Edition');" \
+                > artifacts/bootstrap/sql.txt 2>&1; then
+              cat artifacts/bootstrap/sql.txt
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              cat artifacts/bootstrap/sql.txt
+              exit 1
+            fi
+            sleep 2
+          done
+          export SAPI_SQL_TEST_CONNECTION="Server=tcp:127.0.0.1,1433;Database=master;User ID=sa;Password=$MSSQL_SA_PASSWORD;Encrypt=True;TrustServerCertificate=True"
+          dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj \
+            --no-restore --no-build | tee artifacts/bootstrap/tests.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: sapi-00a-bootstrap
+          path: artifacts/bootstrap/
+          retention-days: 14

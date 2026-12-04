@@ -8,6 +8,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 
 **Mục tiêu:** một người khác có thể checkout và khởi động cùng host bằng các dependency đã pin.
 
+**Trạng thái:** [VERIFIED (LOCAL_VERIFIED)](../evidence/SAPI-00A/closeout.md).
+
 **Phụ thuộc:** bộ tài liệu nền.
 
 **Phạm vi:**
@@ -34,6 +36,7 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 
 - Authorization Code + PKCE trong cùng host, persistent stores tối thiểu, cookie login dùng Serene membership.
 - Bearer scheme riêng cho API; claims adapter resolve stable user ID và canonical username.
+- POST business đầu tiên phải có ngoại lệ antiforgery ở action bearer-only và đạt [ACC-PRINCIPAL-005](../verification/acceptance-matrix.md#2-baseline-và-các-proof-quyết-định-kiến-trúc). POST login/consent dùng cookie tiếp tục kiểm tra CSRF.
 - Warehouse read-only fixture, Row/List handler/ServiceEndpoint theo Serenity.
 - Hai tài khoản synthetic với quyền đọc khác nhau; kiểm chứng caller/audit identity và denied request.
 - Giữ code proof dưới cấu trúc dự kiến sử dụng tiếp; ghi rõ các phần lifecycle còn thiếu cho 01A–01C.

@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SerenityApi.Web/SerenityApi.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
