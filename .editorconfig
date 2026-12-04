@@ -21,7 +21,7 @@ charset = utf-8
 end_of_line = lf
 indent_size = 2
 
-[{clients/web-probe,web}/**]
+[{clients/web-probe,clients/typescript-sdk,web}/**]
 charset = utf-8
 end_of_line = lf
 indent_size = 2

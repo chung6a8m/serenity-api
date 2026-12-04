@@ -1,6 +1,6 @@
 ﻿# .NET probe Warehouse và refresh
 
-Probe dùng `HttpClient` và `System.Text.Json` để xác minh payload PascalCase và service errors. Duende.IdentityModel 8.1.0 tạo request authorize và đổi code. Kestrel chỉ lắng nghe loopback để nhận callback của system browser. Probe có lockfile riêng và chạy độc lập với solution server.
+Probe dùng [SDK sinh từ OpenAPI](../dotnet-sdk/Generated.cs) để gọi Warehouse, `/me` và session list, kiểm tra payload PascalCase và giải mã service errors. Duende.IdentityModel 8.1.0 tạo request authorize và đổi code. Kestrel chỉ lắng nghe loopback để nhận callback của system browser. Probe có lockfile riêng và chạy độc lập với solution server.
 
 ## Build và chạy thủ công
 

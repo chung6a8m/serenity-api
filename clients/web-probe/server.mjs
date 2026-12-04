@@ -17,7 +17,10 @@ const origin = 'http://127.0.0.1:4173';
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/callback', ['index.html', 'text/html; charset=utf-8']],
-  ['/probe.js', ['dist/probe.js', 'text/javascript']],
+  ['/probe.js', ['dist/web-probe/src/probe.js', 'text/javascript']],
+  ['/typescript-sdk/src/generated.js', ['dist/typescript-sdk/src/generated.js', 'text/javascript']],
+  ['/typescript-sdk/src/refresh-session.js', ['dist/typescript-sdk/src/refresh-session.js', 'text/javascript']],
+  ['/typescript-sdk/src/transport.js', ['dist/typescript-sdk/src/transport.js', 'text/javascript']],
   ['/oauth4webapi.js', ['node_modules/oauth4webapi/build/index.js', 'text/javascript']],
 ]);
 

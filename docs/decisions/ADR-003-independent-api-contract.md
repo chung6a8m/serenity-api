@@ -4,7 +4,7 @@
 |---|---|
 | Ngày | 2026-12-04, Asia/Bangkok |
 | Trạng thái quyết định | `ACCEPTED` cho baseline kiến trúc |
-| Trạng thái triển khai | Proof đọc Warehouse ở `SAPI-00C`. SDK thuộc `SAPI-02B`. |
+| Trạng thái triển khai | Proof đọc Warehouse ở `SAPI-00C`. [OpenAPI v1 và SDK cho các operation hiện có](../contracts/client-integration.md#9-sdk-version-và-quy-trình-phát-hành) ở `SAPI-02B`. |
 | Bằng chứng chạy thực tế | [Payload HTTP và OpenAPI thí điểm](../contracts/api-contract.md#1-trạng-thái-và-phạm-vi) |
 | Định nghĩa contract chi tiết | [api-contract](../contracts/api-contract.md) |
 
