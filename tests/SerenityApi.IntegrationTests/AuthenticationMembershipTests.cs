@@ -68,6 +68,10 @@ public sealed partial class AuthenticationProofTests
         AssertLoginRequired(rejectedSilentAuthorization, silentRequest);
         Assert.False(IssuesAuthenticationCookie(rejectedSilentAuthorization));
 
+        using var rejectedPasswordChange = await secondSession.GetAsync("/Account/ChangePassword", Cancellation);
+        Assert.Equal(HttpStatusCode.Forbidden, rejectedPasswordChange.StatusCode);
+        Assert.False(IssuesAuthenticationCookie(rejectedPasswordChange));
+
         using var rejectedConsent = await SubmitConsent(signedInBrowser, pendingForm, pendingForm[AntiforgeryField]);
         AssertLoginRequired(rejectedConsent, pendingRequest);
         Assert.False(IssuesAuthenticationCookie(rejectedConsent));

@@ -11,9 +11,9 @@ Account hiện hành, `IPasswordSignInPolicy` và `IAccountSetupRequirement` đ�
 | Acceptance | Kết quả quan sát trên SQL Server và TestServer | Trạng thái |
 | --- | --- | --- |
 | ACC-MEMBER-001 | Mật khẩu sai giữ nguyên hash legacy. Login đúng đổi sang `v1$`; login lại giữ nguyên hash mới. Đổi hoa thường trong digest mới làm login bị từ chối. | PASS · LOCAL_VERIFIED |
-| ACC-MEMBER-002 | Ca tạo credential dùng API nội bộ và lưu bản ghi synthetic. Reset dùng cùng dịch vụ ghi. Form đổi mật khẩu từ chối thiếu CSRF và sai mật khẩu hiện tại. Mật khẩu cũ bị từ chối sau đổi hoặc reset, mật khẩu mới đăng nhập được. Metadata Row khớp kích thước SQL. | PASS · LOCAL_VERIFIED |
+| ACC-MEMBER-002 | Form đổi mật khẩu yêu cầu CSRF và mật khẩu hiện tại. Reset gọi `UserCredentials.SetPassword` cho tài khoản hiện hữu. Mật khẩu cũ bị từ chối sau đổi hoặc reset và mật khẩu mới đăng nhập được. Metadata Row khớp kích thước SQL. Tạo user qua admin/signup và reset công khai thuộc phần route đóng. | PASS · LOCAL_VERIFIED |
 | ACC-MEMBER-003 | Sai mật khẩu, inactive, tài khoản thiếu và lượt bị throttle cùng trả thông báo chung, không cấp cookie đăng nhập. Ca SQL collation chứng minh hai username quy về một ID dùng cùng bộ đếm. Một IP đạt hạn không khóa IP khác. | PASS · LOCAL_VERIFIED |
-| ACC-MEMBER-004 | Policy và setup đều được thử riêng. Login mới bị từ chối. Cookie qua nửa vòng đời không được gia hạn. GET authorize và consent POST không cấp code cho cookie bị từ chối. Code có trước khi áp dụng yêu cầu không đổi được token. Gỡ yêu cầu trong fixture khôi phục luồng. Password grant trả lỗi giao thức. | PASS · LOCAL_VERIFIED |
+| ACC-MEMBER-004 | Policy và yêu cầu setup từ fixture được thử riêng. Login mới bị từ chối. Cookie qua nửa vòng đời không được gia hạn. GET authorize và consent POST không cấp code cho cookie bị từ chối. Code có trước khi áp dụng yêu cầu không đổi được token. Fixture gỡ yêu cầu để xác nhận gate cho phép lại. Password grant trả lỗi giao thức. | PASS · LOCAL_VERIFIED |
 | ACC-MEMBER-005 | Đọc credential cũ từ SQL, giữ rehash tại barrier, cho reset commit trong SQL rồi thả lần ghi có điều kiện của rehash. Rehash cập nhật 0 hàng; chỉ mật khẩu reset còn đăng nhập được. Snapshot cũ bị từ chối cả khi hash đã lưu chỉ đổi hoa thường. | PASS · LOCAL_VERIFIED |
 | ACC-MEMBER-006 | GET/POST signup, forgot/reset và các route quản trị user được thử đều trả 404. Validator từ chối đăng nhập bằng hash cache của tài khoản LDAP. | PASS · LOCAL_VERIFIED |
 
@@ -31,7 +31,9 @@ Build có 0 warning và 0 error. Suite đạt 60/60, 0 failed, 0 skipped. Log lo
 
 ## Giới hạn và trạng thái tích hợp
 
-- Admin UI, signup, directory và reset công khai đang đóng. Tạo và reset credential được kiểm chứng qua contract nội bộ và SQL. Host hiện chưa định tuyến quy trình hoàn tất setup. Fixture chứng minh việc thực thi các yêu cầu setup đã đăng ký.
+- Admin UI, signup, directory và reset công khai giữ trạng thái đóng. User synthetic được seed để kiểm chứng form đổi mật khẩu và dịch vụ reset nội bộ cho tài khoản hiện hữu. Đường tạo user nằm ngoài phạm vi PASS.
+- Baseline chưa thể bật `IAccountSetupRequirement` cho người dùng thực tế. Kiểm thử hiện tại chứng minh hành vi của gate khi fixture bật hoặc gỡ yêu cầu. Increment mở setup phải cung cấp và kiểm thử luồng hoàn tất với quyền giới hạn. [Vòng đời xác thực](../../security/authentication-lifecycle.md#4-mật-khẩu-và-khả-năng-nâng-cấp-membership)
+- Quota IP dùng địa chỉ kết nối trực tiếp mà host thấy trong proof. Hành vi qua reverse proxy chưa được kiểm chứng. Việc mở login qua ingress cần cấu hình trusted forwarded headers và kiểm chứng hai nguồn client trên ingress thật. [Điều kiện triển khai HTTPS và proxy](../../operations/deployment-and-upgrades.md#5-https-proxy-và-ranh-giới-webapi)
 - TestServer chạy migration thật trên database fixture mới và sau đó thêm hash legacy để kiểm chứng tương thích. Migration giữ chiều rộng cột khi chạy xuống. Binary legacy cần được nâng cấp để đọc credential đã chuyển sang định dạng mới.
 - SAPI-01C sở hữu revision và thu hồi các phiên hoặc token khác sau khi đổi/reset mật khẩu. SAPI-01A chỉ kiểm chứng việc vô hiệu hóa mật khẩu cũ và xóa cookie của form đổi mật khẩu hiện tại.
 - Thay đổi nằm trong mã ứng dụng với 0 patch Serenity core. Trạng thái `CLOSED` cần bằng chứng của bản tích hợp vào nhánh mặc định theo [evidence policy](../../verification/evidence-policy.md).

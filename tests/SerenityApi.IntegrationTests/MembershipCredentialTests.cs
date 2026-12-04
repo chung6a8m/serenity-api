@@ -33,6 +33,9 @@ public sealed class MembershipCredentialTests(AuthenticationFixture fixture) : I
 
         using var changed = await PostChangeAsync(client, csrf, user.Password, replacement);
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        var stored = await ReadCredentialAsync(user.Id);
+        Assert.True(IsModernHash(stored.Hash));
+        Assert.Empty(stored.Salt);
         using var oldPasswordClient = fixture.CreateClient();
         using var rejected = await LoginAsync(oldPasswordClient, user.Username, user.Password);
         Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
@@ -73,13 +76,10 @@ public sealed class MembershipCredentialTests(AuthenticationFixture fixture) : I
     }
 
     [Fact]
-    public async Task ProvisioningAndTrustedResetStoreModernCredentials()
+    public async Task TrustedResetStoresModernCredentialForExistingUser()
     {
-        var provisionedPassword = NewPassword();
-        var username = $"sapi-provision-{Guid.NewGuid():N}";
-        var row = new UserRow { Username = username, DisplayName = username, Source = "site" };
+        var user = await AuthenticationProofTests.CreateUser(fixture, "trusted-reset", allowRead: false);
         var credentials = fixture.Host.Services.GetRequiredService<UserCredentials>();
-        credentials.ApplyNewPassword(row, provisionedPassword);
 
         await using var connection = new SqlConnection(fixture.ConnectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -90,29 +90,21 @@ public sealed class MembershipCredentialTests(AuthenticationFixture fixture) : I
             Assert.Equal(UserRow.Fields.PasswordHash.Size * sizeof(char), (int)bytes);
         }
 
-        using var insert = connection.CreateCommand();
-        insert.CommandText = """
-            INSERT INTO dbo.Users (Username, NormalizedUsername, DisplayName, Source, PasswordHash,
-                PasswordSalt, InsertDate, InsertUserId, IsActive)
-            VALUES (@name, @normalized, @name, 'site', @hash, @salt, SYSUTCDATETIME(), 1, 1);
-            SELECT CONVERT(int, SCOPE_IDENTITY());
-            """;
-        insert.Parameters.AddWithValue("@name", username);
-        insert.Parameters.AddWithValue("@normalized", username.ToUpperInvariant());
-        insert.Parameters.AddWithValue("@hash", row.PasswordHash!);
-        insert.Parameters.AddWithValue("@salt", row.PasswordSalt!);
-        var userId = Assert.IsType<int>(await insert.ExecuteScalarAsync(TestContext.Current.CancellationToken));
-        Assert.True(IsModernHash((await ReadCredentialAsync(userId)).Hash));
-
         using var client = fixture.CreateClient();
-        using var created = await LoginAsync(client, username, provisionedPassword);
-        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        using var original = await LoginAsync(client, user.Username, user.Password);
+        Assert.Equal(HttpStatusCode.OK, original.StatusCode);
+        var beforeReset = await ReadCredentialAsync(user.Id);
+
         var replacement = NewPassword();
-        Assert.True(credentials.SetPassword(userId, replacement));
-        Assert.True(IsModernHash((await ReadCredentialAsync(userId)).Hash));
-        using var previous = await LoginAsync(client, username, provisionedPassword);
+        Assert.True(credentials.SetPassword(user.Id, replacement));
+        var afterReset = await ReadCredentialAsync(user.Id);
+        Assert.True(IsModernHash(afterReset.Hash));
+        Assert.Empty(afterReset.Salt);
+        Assert.True(beforeReset != afterReset, "Reset did not update the stored credential.");
+
+        using var previous = await LoginAsync(client, user.Username, user.Password);
         Assert.Equal(HttpStatusCode.Unauthorized, previous.StatusCode);
-        using var reset = await LoginAsync(client, username, replacement);
+        using var reset = await LoginAsync(client, user.Username, replacement);
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
     }
 

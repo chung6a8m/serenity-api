@@ -4,7 +4,7 @@
 
 ## Credential và SQL
 
-- Giữ cách đọc hash Serene cũ để chuyển tiếp. Ghi format có version từ Microsoft PasswordHasher và mở rộng cột SQL cùng metadata Row. Dùng một contract cho tạo credential, đổi mật khẩu, reset do ứng dụng gọi và rehash.
+- Giữ cách đọc hash Serene cũ để chuyển tiếp. Ghi format có version từ Microsoft PasswordHasher và mở rộng cột SQL cùng metadata Row. Dùng một contract cho đổi mật khẩu, reset do ứng dụng gọi cho user hiện hữu và rehash. Tạo user qua admin hoặc signup đang đóng.
 - Đọc account từ SQL. Ghi rehash có điều kiện theo ID, trạng thái và các byte của credential đã đọc. Kiểm chứng trường hợp reset commit trước một lần rehash đã đọc hash cũ.
 - Thử login sai/đúng với cả hai format, lưu và đọc lại từ SQL. Thử hash mới bị đổi hoa thường và trường hợp so sánh SQL thông thường coi giá trị đã thay đổi là bằng.
 

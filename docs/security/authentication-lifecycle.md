@@ -71,6 +71,8 @@ Các quy tắc triển khai của dự án:
 - Rehash kỹ thuật của cùng mật khẩu không tự được coi là người dùng đổi mật khẩu. Đổi/reset mật khẩu thực sự làm tăng `SecurityRevision` và thu hồi các phiên theo phần 7.
 - Giữ chính sách throttling, trạng thái tài khoản và bước thiết lập đang bật. Không thêm một endpoint nhận username/password để tránh luồng tương tác.
 
+Profile proof SAPI-01A để trống đăng ký `IAccountSetupRequirement` ngoài test. Gate từ chối quyền đăng nhập khi requirement báo cần setup, kể cả với cookie cũ trên form đổi mật khẩu. Chỉ bật requirement thực tế trong increment có luồng hoàn tất setup với xác thực giới hạn. Kiểm thử từ login tới hoàn tất bước bắt buộc, chứng minh cookie đầy đủ, code, token và quyền API đều bị chặn trước khi hoàn tất, sau đó chứng minh người dùng có thể đăng nhập và lấy quyền theo policy.
+
 Baseline triển khai không yêu cầu cấu hình directory. Nếu chưa bật directory hoặc signup, đường tương ứng phải bị đóng rõ và ghi điều kiện áp dụng trong bằng chứng; trước khi bật phải chạy các trường hợp liên quan. Đặc biệt, hành vi nguồn cho phép dùng mật khẩu directory đã cache khi truy cập directory lỗi không tự trở thành chính sách của API. Nếu bật tích hợp này, phải ghi rõ chính sách lỗi, xác minh khả năng vô hiệu hóa tài khoản và kiểm chứng theo chính sách đó.
 
 ## 5. Access token, refresh token và giới hạn thời gian

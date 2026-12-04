@@ -30,15 +30,6 @@ public sealed class UserCredentials(
         AND CONVERT(varbinary(max), PasswordSalt) = CONVERT(varbinary(max), @PasswordSalt)
         """;
 
-    // Trusted membership writers use this when preparing a user for insertion.
-    public void ApplyNewPassword(UserRow user, string password)
-    {
-        ArgumentNullException.ThrowIfNull(user);
-        ValidateNewPassword(password);
-        user.PasswordHash = MakeHash(user, password);
-        user.PasswordSalt = "";
-    }
-
     // A trusted caller is responsible for authorizing and initiating reset.
     public bool SetPassword(int userId, string password)
     {
