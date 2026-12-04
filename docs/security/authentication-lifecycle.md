@@ -188,7 +188,7 @@ Serenity có filter bỏ antiforgery khi header `Authorization` bắt đầu b�
 
 Thiết kế của dự án áp dụng kiểm soát theo route: business API chỉ nhận bearer bằng scheme tường minh, không sử dụng cookie để nâng quyền; các hành động xác thực/quản trị dùng cookie giữ antiforgery. Tắt đường bỏ CSRF bằng header cấu hình dùng chung và kiểm thử cả header `X-CSRF-SKIP` do client tự gửi. Ngoại lệ antiforgery cho endpoint giao thức/bearer chỉ được đặt ở phạm vi đã phân loại rõ; không tắt bảo vệ toàn host. Client web gọi API với chế độ không gửi cookie theo hợp đồng client.
 
-CORS dùng allowlist origin cụ thể cho client trình duyệt cần cross-origin. CORS không xác thực caller, không thay kiểm tra scope/permission và không bảo vệ request từ client ngoài trình duyệt. Kiểm chứng cả preflight, origin bị từ chối và request từ công cụ không chịu CORS.
+Cấu hình Development proof cho phép origin `http://127.0.0.1:4173` trên các route token, Warehouse, `/me` và phiên có policy CORS. Các API bearer công bố `WWW-Authenticate` và `Retry-After` qua CORS cho origin này. Browser gọi API với cookie credentials tắt. Server vẫn kiểm tra bearer, scope và quyền đối với request từ mọi client. [Kiểm chứng SAPI-02A](../evidence/SAPI-02A/closeout.md)
 
 | Tình huống | Kết quả bắt buộc |
 | --- | --- |

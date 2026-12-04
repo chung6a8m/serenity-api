@@ -47,7 +47,7 @@ Không thêm tenant field hoặc schema hàng tồn kho chỉ từ tên `Warehou
 
 `ServiceEndpoint` hiện tạo connection hoặc unit of work từ các tham số `IDbConnection`/`IUnitOfWork`, xử lý commit và dispose trong filter. `JsonRequestAttribute` bind tham số request bằng serializer Serenity. Vì vậy không gắn `[ApiController]` hoặc thay binder hàng loạt khi chưa chứng minh không làm hỏng convention, suy luận tham số và transaction. Cấu hình chính xác sẽ được kiểm tra ở `02A`. Nguồn: [ServiceEndpoint][src-endpoint], [JsonRequestAttribute][src-json-request].
 
-Business CRUD v1 công bố body `application/json` với method POST tường minh. Native `JsonRequestAttribute` còn có tùy chọn đọc form/query và GET; `02A` phải giới hạn fallback đó theo route API và kiểm tra media type, method sai, body trống. Không đổi global binding làm hỏng các form đăng nhập hoặc endpoint OAuth dùng form theo giao thức. Nguồn: [JsonRequestAttribute][src-json-request].
+Warehouse v1 nhận POST với body `application/json` mã hóa UTF-8, có thể có tham số `charset=utf-8`. Media type, charset hoặc content coding ngoài hợp đồng trả `415 UnsupportedMediaType`. Body trống, `null` hoặc JSON sai trả `400 InvalidRequest`. Sai method trả `405 MethodNotAllowed` và giữ `Allow`. Form và query không thay thế JSON body. Các form đăng nhập và OAuth giữ binding riêng. Nguồn: [JsonRequestAttribute][src-json-request].
 
 ## 3. Authentication, permission và ranh giới dữ liệu
 
@@ -173,7 +173,7 @@ Nguồn `ServiceAuthorizeAttribute` trả `400` cùng `NotLoggedIn` hoặc `Acce
 | Quá kích thước/quá tần suất | `413`/`429` khi mở giới hạn tương ứng | Hợp đồng riêng với reverse proxy; `Retry-After` nếu áp dụng |
 | Media type không thuộc contract của route | `415` | Kiểm tra tại biên API; không áp quy tắc JSON cho token endpoint dùng form theo giao thức |
 | Không đọc được trạng thái bảo mật có thẩm quyền | `503` | `Error.Code = SecurityAuthorityUnavailable`; không chạy nghiệp vụ hoặc cấp token dựa trên cached allow; lỗi `/connect/*` vẫn theo OAuth |
-| Lỗi ngoài dự kiến | `500` | Thông điệp an toàn và correlation ID; không trả stack trace, SQL hoặc secret |
+| Lỗi ngoài dự kiến | `500` | `Error.Code = InternalError`, thông điệp an toàn và correlation ID trong `Error.ErrorId` |
 
 Ví dụ error shape:
 
@@ -186,11 +186,11 @@ Ví dụ error shape:
 }
 ```
 
-Lớp ánh xạ lỗi phải bao phủ cả authentication challenge trước action và lỗi native filter, đồng thời giữ nguyên header challenge cần thiết. Không bật status-code rewrite toàn host. `/connect/*` giữ mã và body OAuth/OIDC chuẩn; không chuyển `invalid_grant` thành `ServiceError`. Response từ proxy hoặc lỗi mạng có thể chưa tới ứng dụng; client không giả định mọi lỗi luôn có JSON đúng schema.
+Biên `/api/v1` trả `ServiceError` cho challenge trước action, lỗi native Serenity và lỗi HTTP rỗng của host. `WWW-Authenticate`, `Allow` và `Retry-After` được giữ khi có. API đặt `Cache-Control: no-store`. `/connect/*` giữ mã và body OAuth/OIDC. Proxy và lỗi mạng có thể trả response ngoài envelope API. [Kiểm chứng SAPI-02A](../evidence/SAPI-02A/closeout.md)
 
 ## 8. `/me` và quản lý phiên
 
-`GET /api/v1/me` có bearer scheme tường minh và `Cache-Control: no-store`. DTO dự kiến chỉ có `Subject`, `DisplayName` và permission hiệu lực cần thiết cho UI; tập field cuối cùng được khóa ở `02B`. Không trả password/hash, khóa token, thông tin nội bộ của user store hoặc toàn bộ claims theo mặc định. Dữ liệu `/me` hỗ trợ trải nghiệm UI; mọi quyết định bảo mật vẫn được server kiểm tra lại.
+`GET /api/v1/me` dùng bearer tường minh và `Cache-Control: no-store`. DTO hiện có `Subject` (ID ổn định dạng chuỗi), `DisplayName` (tên hiển thị hiện tại) và `Permissions` (mảng quyền hiệu lực dùng cho UI). Trong lát cắt hiện tại, `Permissions` chỉ có thể chứa `Warehouse:Read` khi bearer có scope `warehouse.read` và quyền Serenity hiện tại cho phép. Tập field được khóa ở `02B`. Server tiếp tục kiểm tra quyền tại từng thao tác.
 
 Không dùng nguyên trạng `UserDataScript` làm `/me`. Nguồn Serene cho phép gọi script này với permission `*`; semantics và cache của dynamic script không thay cho bearer endpoint cá nhân có HTTP `no-store`. Nguồn: [UserDataScript][src-user-data], [DynamicScriptMiddleware][src-dynamic-data].
 

@@ -2,7 +2,7 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
-**Trạng thái: SAPI-01 CLOSED — identity & token lifecycle.** SAPI-00 đã chứng minh kiến trúc; SAPI-01A–01C đã tích hợp membership, JWT/refresh rotation, account/session revocation và quyền hiện hành với 0 patch Serenity core trong phạm vi proof. [Main CI](https://github.com/chung6a8m/serenity-api/actions/runs/47357404185) tại `7f25cf28` đạt 110/110 PASS, 0 fail, 0 skip; browser/process proofs giữ LOCAL_VERIFIED. Xem [SAPI-00 closeout](docs/evidence/SAPI-00/closeout.md), [SAPI-01 closeout](docs/evidence/SAPI-01/closeout.md) và [hướng dẫn bootstrap](docs/operations/bootstrap.md). Tiếp theo: SAPI-02A; chưa phải production release.
+**Trạng thái hiện tại là SAPI-02A VERIFIED trong phạm vi Development proof.** Biên HTTP v1 chọn bearer tường minh, chuẩn hóa lỗi JSON và có `/api/v1/me`. Lịch sử triển khai và kết quả kiểm chứng nằm trong [closeout SAPI-00](docs/evidence/SAPI-00/closeout.md), [closeout SAPI-01](docs/evidence/SAPI-01/closeout.md) và [closeout SAPI-02A](docs/evidence/SAPI-02A/closeout.md). Xem [hướng dẫn bootstrap](docs/operations/bootstrap.md) để chạy host proof.
 
 ## Quyết định nền
 
