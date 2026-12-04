@@ -15,10 +15,22 @@ internal static class AuthenticationHtml
         $"""<input type="hidden" name="{HtmlEncoder.Default.Encode(name)}" value="{HtmlEncoder.Default.Encode(value)}">""";
 
     public static ContentResult Page(HttpResponse response, string title, string body,
-        int statusCode = StatusCodes.Status200OK, bool allowProofCallback = false)
+        int statusCode = StatusCodes.Status200OK, Uri? consentRedirectUri = null)
     {
-        // Chromium checks form-action again when the consent POST redirects.
-        var formAction = allowProofCallback ? $"'self' {ProofAuthentication.RedirectUri}" : "'self'";
+        var formAction = "'self'";
+        // Chromium checks form-action again after the consent POST redirects.
+        // OpenIddict enforces the registered URI, including its path.
+        if (consentRedirectUri is
+            {
+                Scheme: "https" or "http",
+                HostNameType: UriHostNameType.Dns or UriHostNameType.IPv4 or UriHostNameType.IPv6
+            })
+        {
+            var origin = new UriBuilder(consentRedirectUri.Scheme, consentRedirectUri.IdnHost, consentRedirectUri.Port)
+                .Uri.GetLeftPart(UriPartial.Authority);
+            formAction += " " + origin;
+        }
+
         response.Headers.ContentSecurityPolicy = $"default-src 'none'; form-action {formAction}; frame-ancestors 'none'; base-uri 'none'";
         response.Headers["Referrer-Policy"] = "no-referrer";
         var encodedTitle = HtmlEncoder.Default.Encode(title);

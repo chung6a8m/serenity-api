@@ -202,6 +202,22 @@ try {
   const payload = await list.json();
   check(payload.Entities.length === 1 && payload.Entities[0].WarehouseId?.toUpperCase() === warehouseId);
   console.log('POST /api/v1/Warehouse/List with bearer and browser cookie: 200, exact synthetic fixture row');
+
+  stage = 'verify the SQL store links the valid access token to the client grant';
+  const store = sql(database, `
+    SET NOCOUNT ON;
+    SELECT CASE WHEN EXISTS (
+      SELECT 1
+      FROM auth.OpenIddictTokens AS t
+      INNER JOIN auth.OpenIddictAuthorizations AS a ON a.Id = t.AuthorizationId AND a.ApplicationId = t.ApplicationId
+      INNER JOIN auth.OpenIddictApplications AS c ON c.Id = a.ApplicationId
+      INNER JOIN dbo.Users AS u ON CONVERT(nvarchar(20), u.UserId) = t.Subject AND t.Subject = a.Subject
+      WHERE c.ClientId = '${clientId}' AND u.Username = '${username}'
+        AND t.Type = 'urn:ietf:params:oauth:token-type:access_token' AND t.Status = 'valid'
+    ) THEN 1 ELSE 0 END AS linked;
+  `);
+  check(store.status === 0 && /(?:^|\n)\s*1\s*$/.test(store.stdout));
+  console.log('SQL auth store: valid access token linked to the synthetic client, grant and user');
 } catch {
   console.error('Browser proof failed at: ' + stage);
   if (navigations.length) console.error(navigations.join(' → '));

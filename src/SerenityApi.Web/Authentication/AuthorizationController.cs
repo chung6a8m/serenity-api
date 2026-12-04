@@ -44,8 +44,19 @@ public sealed class AuthorizationController(
             if (client is null)
                 return ProtocolError(Errors.AccessDenied);
 
+            // The request reached this action after OpenIddict validated the client and redirect URI.
+            var redirectUri = request.RedirectUri;
+            if (string.IsNullOrEmpty(redirectUri))
+            {
+                var registered = await applications.GetRedirectUrisAsync(client, cancellationToken);
+                if (registered.Length != 1)
+                    return ProtocolError(Errors.InvalidRequest);
+
+                redirectUri = registered[0];
+            }
+
             var displayName = await applications.GetDisplayNameAsync(client, cancellationToken) ?? request.ClientId!;
-            return ConsentPage(displayName, currentUser.Identity!.Name!, request);
+            return ConsentPage(displayName, currentUser.Identity!.Name!, request, new Uri(redirectUri));
         }
 
         if (!string.Equals(decision, "Allow", StringComparison.Ordinal))
@@ -95,7 +106,7 @@ public sealed class AuthorizationController(
     private string AuthorizationUrl() =>
         Request.PathBase.Add(Request.Path).ToUriComponent() + Request.QueryString.ToUriComponent();
 
-    private ContentResult ConsentPage(string client, string username, OpenIddictRequest request)
+    private ContentResult ConsentPage(string client, string username, OpenIddictRequest request, Uri redirectUri)
     {
         var formAction = HtmlEncoder.Default.Encode(Request.PathBase.Add(Request.Path).ToUriComponent());
         var encodedClient = HtmlEncoder.Default.Encode(client);
@@ -115,7 +126,7 @@ public sealed class AuthorizationController(
               <button type="submit" name="Decision" value="Allow">Allow</button>
               <button type="submit" name="Decision" value="Deny">Deny</button>
             </form>
-            """, allowProofCallback: true);
+            """, consentRedirectUri: redirectUri);
     }
 
     private static string AuthorizationFormFields(OpenIddictRequest request)

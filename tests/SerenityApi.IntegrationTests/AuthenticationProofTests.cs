@@ -49,6 +49,61 @@ public sealed class AuthenticationProofTests(AuthenticationFixture fixture) : IC
     }
 
     [Fact]
+    public async Task ConsentAllowsOnlyTheRequestedRegisteredCallbackOrigin()
+    {
+        const string secondClientId = "sapi-proof-second";
+        const string secondRedirect = "https://second.example.test:8443/callback";
+        await using var scope = fixture.Host.Services.CreateAsyncScope();
+        var clients = scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
+        await clients.CreateAsync(new OpenIddictApplicationDescriptor
+        {
+            ClientId = secondClientId,
+            ClientType = OpenIddictConstants.ClientTypes.Public,
+            RedirectUris = { new Uri(secondRedirect) },
+            Permissions =
+            {
+                OpenIddictConstants.Permissions.Endpoints.Authorization,
+                OpenIddictConstants.Permissions.GrantTypes.AuthorizationCode,
+                OpenIddictConstants.Permissions.ResponseTypes.Code,
+                OpenIddictConstants.Permissions.Prefixes.Scope + "warehouse.read"
+            }
+        }, Cancellation);
+
+        var reader = await CreateUser("callback-origin", allowRead: true);
+        using var client = fixture.CreateClient();
+        var request = AuthorizationRequest.Create(clientId: secondClientId, redirectUri: secondRedirect);
+        var loginUrl = await GetLoginUrl(client, request);
+        using var loginPage = await client.GetAsync(loginUrl, Cancellation);
+        Assert.Contains("form-action 'self';", Assert.Single(loginPage.Headers.GetValues("Content-Security-Policy")));
+        var loginForm = await ReadForm(loginPage);
+        using var login = await SubmitLogin(client, reader, loginForm["ReturnUrl"], loginForm[AntiforgeryField]);
+        AssertLocalRedirect(login, request.Path);
+
+        using var consentPage = await client.GetAsync(request.Path, Cancellation);
+        var policy = Assert.Single(consentPage.Headers.GetValues("Content-Security-Policy"));
+        Assert.Contains("form-action 'self' https://second.example.test:8443;", policy);
+        Assert.DoesNotContain("client.example.test", policy);
+
+        var implicitRedirect = AuthorizationRequest.Create(clientId: secondClientId, redirectUri: null);
+        using var implicitConsent = await client.GetAsync(implicitRedirect.Path, Cancellation);
+        Assert.Equal(policy, Assert.Single(implicitConsent.Headers.GetValues("Content-Security-Policy")));
+        Assert.False((await ReadForm(implicitConsent)).ContainsKey("redirect_uri"));
+
+        var consentForm = await ReadForm(consentPage);
+        using var consent = await SubmitConsent(client, consentForm, consentForm[AntiforgeryField]);
+        Assert.Equal(HttpStatusCode.Redirect, consent.StatusCode);
+        var callback = Assert.IsType<Uri>(consent.Headers.Location);
+        Assert.Equal(secondRedirect, callback.GetLeftPart(UriPartial.Path));
+        Assert.True(QueryHelpers.ParseQuery(callback.Query).ContainsKey("code"));
+
+        var wrongClient = AuthorizationRequest.Create(clientId: secondClientId, redirectUri: RedirectUri);
+        using var rejected = await client.GetAsync(wrongClient.Path, Cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.Null(rejected.Headers.Location);
+        Assert.False(rejected.Headers.Contains("Content-Security-Policy"));
+    }
+
+    [Fact]
     public async Task ProofRejectsPlaintextBeforeAcceptingOrIssuingCredentials()
     {
         using var client = fixture.CreateClient();
@@ -509,15 +564,16 @@ public sealed class AuthenticationProofTests(AuthenticationFixture fixture) : IC
 
     private sealed record AuthorizationRequest(string Path, string Verifier, string State)
     {
-        public static AuthorizationRequest Create(string? method = "S256")
+        public static AuthorizationRequest Create(string? method = "S256", string clientId = ClientId,
+            string? redirectUri = RedirectUri)
         {
             var verifier = RandomProof();
             var state = RandomProof();
             var query = new Dictionary<string, string?>
             {
                 ["response_type"] = "code",
-                ["client_id"] = ClientId,
-                ["redirect_uri"] = RedirectUri,
+                ["client_id"] = clientId,
+                ["redirect_uri"] = redirectUri,
                 ["scope"] = "warehouse.read",
                 ["state"] = state
             };
