@@ -28,7 +28,7 @@ jobs:
           dotnet tool restore | tee artifacts/bootstrap/tools.txt
           dotnet restore SerenityApi.slnx --locked-mode | tee artifacts/bootstrap/restore.txt
           dotnet build SerenityApi.slnx --no-restore | tee artifacts/bootstrap/build.txt
-      - name: Test against SQL Server
+      - name: Run suite with SQL Server
         shell: bash
         run: |
           export MSSQL_SA_PASSWORD="Aa1!$(openssl rand -hex 20)"
@@ -52,7 +52,7 @@ jobs:
           done
           export SAPI_SQL_TEST_CONNECTION="Server=tcp:127.0.0.1,1433;Database=master;User ID=sa;Password=$MSSQL_SA_PASSWORD;Encrypt=True;TrustServerCertificate=True"
           dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj \
-            --no-restore --no-build -- --filter-class '*BootstrapTests' | tee artifacts/bootstrap/tests.txt
+            --no-restore --no-build | tee artifacts/bootstrap/tests.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
