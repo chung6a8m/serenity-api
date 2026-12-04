@@ -4,7 +4,7 @@
 
 Client được tự chọn UI, runtime, build tool và lịch nâng cấp. Hợp đồng chung là OAuth/OIDC, HTTP JSON và [API v1](api-contract.md), không phải package UI, generated form, dialog hoặc runtime của Serenity.
 
-[Web probe](../../clients/web-probe/README.md) và [.NET probe](../../clients/dotnet-probe/README.md) thực hiện Authorization Code + PKCE và gọi host thử nghiệm qua SDK sinh từ [OpenAPI v1](api-v1.openapi.json). `03B` mở rộng hai client lên lát cắt Warehouse hoàn chỉnh.
+[Client web](../../clients/web-probe/README.md) và [CLI .NET](../../clients/dotnet-probe/README.md) thực hiện Authorization Code + PKCE và dùng SDK sinh từ [OpenAPI v1](api-v1.openapi.json) cho toàn bộ Warehouse CRUD. Hai client giữ các chế độ probe chỉ đọc để tái lập bằng chứng trước đây.
 
 Phạm vi backend đã chọn là .NET 10, Serenity 10.12.0 và Serene tại commit `96f7432b8a8616bc545c010dcc47346d38a6c21b`. Việc chọn TypeScript và C# cho client kiểm chứng không áp đặt hai công nghệ này lên frontend sản phẩm.
 
@@ -100,6 +100,8 @@ Baseline đặt refresh reuse leeway của OpenIddict thành `null` theo chính 
 
 Hai probe SAPI-01B yêu cầu `offline_access` và giữ bộ token trong bộ nhớ từng tab hoặc tiến trình. Mỗi lần đăng nhập cấp một family riêng, gồm cả khi các tab dùng chung cookie đăng nhập. Sau khi mất kết quả refresh, probe xóa bộ token trong bộ nhớ và luồng đăng nhập lại dùng `prompt=login` với PKCE mới. Request authorization mới trong profile này không mang thông tin nhận diện family cũ. Server vẫn áp dụng giới hạn thời gian và guard replay của family đó. Xem [web probe](../../clients/web-probe/README.md) và [.NET probe](../../clients/dotnet-probe/README.md).
 
+SAPI-03B giữ family riêng trong bộ nhớ từng tab. CLI Warehouse trên Windows dùng vault DPAPI theo người dùng hệ điều hành và HTTPS authority. Tiến trình phải giữ khóa độc quyền của vault để dùng family lưu sẵn. Chế độ bộ nhớ của CLI dùng family riêng từng tiến trình. Khi API trả 401, hai client yêu cầu đăng nhập lại và chỉ khôi phục bản nháp sau khi `/me` xác nhận cùng `Subject`. Khi nhận 403 hoặc 503 từ API trong phiên đang hoạt động, client hiển thị mã lỗi và giữ nguyên số lần gửi thao tác.
+
 | Kết quả nhận được | Hành động của client |
 | --- | --- |
 | Access token sắp hết hạn, chưa gửi business request | Chờ refresh single-flight, sau đó gửi request một lần |
@@ -176,7 +178,7 @@ Chỉ nâng phiên bản framework backend không bắt buộc build lại mọi
 | `00C` | Hai ứng dụng tối thiểu khởi chạy riêng, nhận token bằng PKCE và gọi một protected endpoint; cookie-only bị từ chối |
 | `02B` | Cùng OpenAPI artifact sinh/compile DTO hoặc SDK cho TypeScript và C#; đối chiếu wire cho Row, ID, decimal và thời gian |
 | `03B` | Cả hai client thực hiện đủ Warehouse CRUD và phân trang, chỉ gửi field có chủ ý, xử lý lỗi validation/permission và scope isolation |
-| `03B` | Refresh đồng thời trong một client và giữa tab/process dùng chung family; refresh replay, mất response, logout phiên hiện tại và logout-all |
+| `03B` | Refresh đồng thời trong một family, các tab độc lập, vault native khóa giữa tiến trình, mất response, logout phiên hiện tại và logout-all |
 | `03B` | Reload SPA theo policy memory token; native dùng system browser và secure storage; không nhúng secret vào public client |
 | `04A` | Client tiếp tục dùng được token hợp lệ sau restart host khi policy cho phép; token bị thu hồi vẫn bị từ chối sau restart |
 | `04B` | Client đã phát hành tiếp tục chạy với backend sau upgrade theo cửa sổ tương thích được chọn |

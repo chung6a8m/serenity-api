@@ -72,6 +72,21 @@ node scripts/contract-client-proof.mjs
 
 Script tạo database `SapiClients_<guid>`, chạy migration, tạo một Warehouse và hai tài khoản tổng hợp, rồi khởi động Kestrel HTTPS trên một cổng loopback động. Chrome hoàn tất login và consent cho cả hai probe. Script dừng host và dọn database khi kết thúc. Runner này dùng cấu hình Windows local. Xem hướng dẫn [web probe](../../clients/web-probe/README.md) và [.NET probe](../../clients/dotnet-probe/README.md) để trỏ trực tiếp tới một host synthetic sẵn có.
 
+## Chạy proof SAPI-03B
+
+Trên Windows, chuẩn bị SQL Server local với Windows Integrated Security, `sqlcmd`, Chrome, chứng chỉ HTTPS Development đã được tin cậy và các cổng loopback 4173/4174 còn trống. Từ root repository, build host và hai client độc lập rồi chạy:
+
+```powershell
+dotnet build src/SerenityApi.Web/SerenityApi.Web.csproj
+dotnet restore clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --locked-mode
+dotnet build clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --no-restore
+npm --prefix clients/web-probe ci --ignore-scripts
+npm --prefix clients/web-probe test
+node scripts/contract-client-proof.mjs --warehouse
+```
+
+Runner tạo database riêng và ba tài khoản synthetic có quyền khác nhau. Chrome thao tác trên UI Warehouse và hoàn thành callback của CLI .NET. Runner dùng vault DPAPI tạm và dọn database, vault cùng các tiến trình con khi kết thúc. Các lệnh thao tác độc lập được ghi trong [client web](../../clients/web-probe/README.md) và [client .NET](../../clients/dotnet-probe/README.md).
+
 Khi bật cấu hình Development ở trên, host cung cấp thêm `POST /api/v1/Warehouse/Retrieve` và `GET /openapi/warehouse-proof.json`. Migration đăng ký thêm hai public client với callback lần lượt `http://127.0.0.1:4173/callback` và `http://127.0.0.1:4174/callback`. CORS chỉ cho phép origin `http://127.0.0.1:4173` gọi token và Warehouse với các header cần thiết, không bật cookie credentials xuyên origin.
 
 ## Xuất và kiểm tra contract SAPI-02B

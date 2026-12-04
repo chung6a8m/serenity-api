@@ -1,63 +1,28 @@
-﻿using System.Buffers.Text;
-using System.Diagnostics;
-using System.Net;
-using System.Security.Cryptography;
-using System.Text;
-using Duende.IdentityModel.Client;
+﻿using System.Net;
+using SerenityApi.DotnetProbe;
 using SerenityApi.Sdk;
 
-const string clientId = "sapi-dotnet-probe";
-const string callbackOrigin = "http://127.0.0.1:4174";
-const string redirectUri = callbackOrigin + "/callback";
 const string warehouseId = "00000000-0000-4000-8000-000000000001";
 
-if (args.Length is < 1 or > 2 || args[0] is not ("reader" or "denied") ||
-    (args.Length == 2 && args[1] != "--refresh") ||
+if (args.Length is < 1 or > 2 || args[0] is not ("reader" or "denied" or "warehouse") ||
+    (args.Length == 2 && (args[1] != "--refresh" || args[0] == "warehouse")) ||
     !Uri.TryCreate(Environment.GetEnvironmentVariable("SAPI_PROBE_AUTHORITY"), UriKind.Absolute, out var authority) ||
     authority.Scheme != Uri.UriSchemeHttps || authority.AbsolutePath != "/" || !string.IsNullOrEmpty(authority.UserInfo) ||
     !string.IsNullOrEmpty(authority.Query) || !string.IsNullOrEmpty(authority.Fragment))
 {
-    Console.Error.WriteLine("Use reader or denied mode, optionally with --refresh, and set SAPI_PROBE_AUTHORITY to an HTTPS origin.");
+    Console.Error.WriteLine("Use warehouse mode, or reader/denied mode with optional --refresh. Set SAPI_PROBE_AUTHORITY to an HTTPS origin.");
     return 2;
 }
 
-var stage = "start loopback callback";
+if (args[0] == "warehouse")
+    return await WarehouseConsole.RunAsync(authority);
+
+var stage = "browser authorization and token exchange";
 try
 {
-    using var callbackTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    var state = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
-    var verifier = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
-    var challenge = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
-    var code = await GetCode(state, challenge, callbackTimeout.Token);
-
-    using var http = new HttpClient(new HttpClientHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false
-    })
-    {
-        BaseAddress = authority,
-        Timeout = TimeSpan.FromSeconds(10)
-    };
-    stage = "token exchange";
-    var tokenEndpoint = new Uri(authority, "/connect/token").AbsoluteUri;
-    var exchange = await http.RequestAuthorizationCodeTokenAsync(new AuthorizationCodeTokenRequest
-    {
-        Address = tokenEndpoint,
-        ClientId = clientId,
-        ClientCredentialStyle = ClientCredentialStyle.PostBody,
-        Code = code,
-        CodeVerifier = verifier,
-        RedirectUri = redirectUri
-    });
-    var session = new RefreshSession(ReadTokenSet(exchange), async previousRefresh =>
-        ReadTokenSet(await http.RequestRefreshTokenAsync(new RefreshTokenRequest
-        {
-            Address = tokenEndpoint,
-            ClientId = clientId,
-            ClientCredentialStyle = ClientCredentialStyle.PostBody,
-            RefreshToken = previousRefresh
-        })));
+    using var http = NativeAuthorization.CreateClient(authority);
+    var initial = await NativeAuthorization.SignInAsync(http, authority, write: false);
+    var session = new RefreshSession(initial, previous => NativeAuthorization.RotateAsync(http, authority, previous, store: null));
     using var transport = new ApiTransport(authority, session.GetAccessTokenAsync, TimeSpan.FromSeconds(10));
     var api = new ApiClient(transport);
 
@@ -118,77 +83,6 @@ catch
 {
     Console.Error.WriteLine($"Proof failed at {stage}.");
     return 1;
-}
-
-async Task<string> GetCode(string state, string challenge, CancellationToken cancellationToken)
-{
-    var received = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-    var builder = WebApplication.CreateSlimBuilder();
-    builder.Logging.ClearProviders();
-    builder.WebHost.UseUrls(callbackOrigin);
-    await using var app = builder.Build();
-    app.Use(async (context, next) =>
-    {
-        context.Response.Headers.CacheControl = "no-store";
-        context.Response.Headers["Referrer-Policy"] = "no-referrer";
-        if (context.Request.Host != new HostString("127.0.0.1", 4174))
-        {
-            context.Response.StatusCode = StatusCodes.Status400BadRequest;
-            return;
-        }
-        await next(context);
-    });
-    app.MapGet("/callback", (HttpContext context) =>
-    {
-        var query = context.Request.Query;
-        if (query["state"].Count != 1 || !string.Equals(query["state"][0], state, StringComparison.Ordinal))
-            return Results.BadRequest("Authorization callback state did not match.");
-
-        var response = new AuthorizeResponse(context.Request.QueryString.Value!);
-        if (response.IsError || query["code"].Count != 1 || string.IsNullOrEmpty(response.Code))
-        {
-            context.Response.OnCompleted(() =>
-            {
-                received.TrySetException(new InvalidOperationException());
-                return Task.CompletedTask;
-            });
-            return Results.Redirect("/complete");
-        }
-
-        context.Response.OnCompleted(() =>
-        {
-            received.TrySetResult(response.Code);
-            return Task.CompletedTask;
-        });
-        return Results.Redirect("/complete");
-    });
-    app.MapGet("/complete", () => Results.Text("Authorization callback received. Return to the .NET probe."));
-    await app.StartAsync(cancellationToken);
-
-    stage = "browser authorization and callback";
-    var authorize = new RequestUrl(new Uri(authority, "/connect/authorize").AbsoluteUri).CreateAuthorizeUrl(
-        clientId: clientId, responseType: "code", scope: "warehouse.read offline_access", redirectUri: redirectUri,
-        state: state, codeChallenge: challenge, codeChallengeMethod: "S256", prompt: "login");
-    if (Environment.GetEnvironmentVariable("SAPI_PROBE_BROWSER_STDIO") == "1" && Console.IsOutputRedirected)
-    {
-        // The E2E driver consumes this launch URI on a private pipe and never writes it to evidence.
-        Console.WriteLine($"AUTHORIZE {authorize}");
-    }
-    else
-    {
-        Console.WriteLine("Sign in using the synthetic account for this probe mode, then grant access.");
-        using var browser = Process.Start(new ProcessStartInfo(authorize) { UseShellExecute = true });
-    }
-    return await received.Task.WaitAsync(cancellationToken);
-}
-
-static TokenSet ReadTokenSet(TokenResponse response)
-{
-    if (response.IsError || !string.Equals(response.TokenType, "Bearer", StringComparison.OrdinalIgnoreCase) ||
-        string.IsNullOrEmpty(response.AccessToken) || string.IsNullOrEmpty(response.RefreshToken) ||
-        response.ExpiresIn <= 0)
-        throw new ReauthenticationRequiredException();
-    return new TokenSet(response.AccessToken, response.RefreshToken, TimeSpan.FromSeconds(response.ExpiresIn));
 }
 
 static bool IsFixture(WarehouseRow row) =>

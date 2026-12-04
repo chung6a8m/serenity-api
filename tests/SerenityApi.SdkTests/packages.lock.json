@@ -11,6 +11,11 @@
           "xunit.v3.mtp-v2": "[4.0.3]"
         }
       },
+      "Duende.IdentityModel": {
+        "type": "Transitive",
+        "resolved": "8.1.0",
+        "contentHash": "ncmC2ISg0efTqY74xI6gaLKlv4mErT5ruYK262dkSnAv07g9qYC2++q7AWWs1FyP2c0YZ6LvUtcoJmxZqYyVrA=="
+      },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
         "resolved": "2.23.0",
@@ -60,6 +65,11 @@
         "type": "Transitive",
         "resolved": "6.0.1",
         "contentHash": "IQ4NXP/B3Ayzvw0rDQzVTYsCKyy0Jp9KI6aYcK7UnGVlR9+Awz++TIPCQtPYfLJfOpm8ajowMR09V7quD3sEHw=="
+      },
+      "System.Security.Cryptography.ProtectedData": {
+        "type": "Transitive",
+        "resolved": "10.0.13",
+        "contentHash": "aUSmC6cPjFLSE0rDTsmkR3wvUOnscqewebOaaELEToh12sNmoltZqT3f0C81mJ1zhxKjWco25soHTvYwsXCsUw=="
       },
       "xunit.analyzers": {
         "type": "Transitive",
@@ -127,6 +137,14 @@
         "dependencies": {
           "xunit.v3.extensibility.core": "[4.0.3]",
           "xunit.v3.runner.common": "[4.0.3]"
+        }
+      },
+      "serenityapi.dotnetprobe": {
+        "type": "Project",
+        "dependencies": {
+          "Duende.IdentityModel": "[8.1.0, 8.1.0]",
+          "SerenityApi.Sdk": "[1.0.0, )",
+          "System.Security.Cryptography.ProtectedData": "[10.0.13, 10.0.13]"
         }
       },
       "serenityapi.sdk": {

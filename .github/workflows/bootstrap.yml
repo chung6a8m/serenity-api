@@ -67,6 +67,7 @@ jobs:
           node --version | tee artifacts/bootstrap/web-probe-node.txt
           npm --prefix clients/web-probe ci --ignore-scripts | tee artifacts/bootstrap/web-probe-restore.txt
           npm --prefix clients/web-probe run build | tee artifacts/bootstrap/web-probe-build.txt
+          npm --prefix clients/web-probe test | tee artifacts/bootstrap/web-probe-tests.txt
       - name: Build .NET probe
         shell: bash
         run: |
