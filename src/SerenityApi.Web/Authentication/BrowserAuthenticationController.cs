@@ -13,7 +13,8 @@ public sealed class BrowserAuthenticationController(
     UserPasswordValidator passwordValidator,
     AccountSignInGate signInGate,
     LoginSourceThrottle sourceThrottle,
-    IAntiforgery antiforgery) : Controller
+    IAntiforgery antiforgery,
+    TimeProvider clock) : Controller
 {
     private const string CookieScheme = CookieAuthenticationDefaults.AuthenticationScheme;
 
@@ -48,7 +49,7 @@ public sealed class BrowserAuthenticationController(
             return LoginPage(returnUrl, invalidCredentials: true);
 
         var cookieIdentity = new ClaimsIdentity(principal.Claims, CookieScheme);
-        cookieIdentity.AddClaim(new Claim(BrowserLogin.ClaimType, Guid.NewGuid().ToString("D")));
+        BrowserLogin.Start(clock.GetUtcNow()).Attach(cookieIdentity);
         await HttpContext.SignInAsync(CookieScheme, new ClaimsPrincipal(cookieIdentity));
 
         if (returnUrl is not null)

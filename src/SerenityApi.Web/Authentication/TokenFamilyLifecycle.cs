@@ -68,30 +68,31 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
         {
             var subject = principal.GetClaim(Claims.Subject) ?? throw new InvalidOperationException("Missing subject.");
             var clientId = context.ClientId ?? throw new InvalidOperationException("Missing client.");
-            if (!BrowserLogin.TryGetId(principal, out var loginId) ||
-                await BrowserLogin.HasExpiredFamilyAsync(database, loginId, subject, clientId, clock.GetUtcNow(),
+            if (!BrowserLogin.TryRead(principal, out var login) ||
+                await login.RequiresFreshCredentialsAsync(database, subject, clientId, clock.GetUtcNow(),
                     context.CancellationToken))
             {
                 context.Reject(Errors.InvalidGrant);
                 return;
             }
 
+            var idleExpiresAt = now + TokenFamily.IdleLifetime;
             var family = new TokenFamily
             {
                 Id = Guid.NewGuid(),
-                BrowserLoginId = loginId,
+                BrowserLoginId = login.Id,
                 Subject = subject,
                 ClientId = clientId,
                 AuthorizationId = principal.GetAuthorizationId() ?? throw new InvalidOperationException("Missing authorization."),
                 CreatedAt = now,
-                AbsoluteExpiresAt = now + TokenFamily.AbsoluteLifetime,
-                IdleExpiresAt = now + TokenFamily.IdleLifetime
+                AbsoluteExpiresAt = login.AbsoluteExpiresAt,
+                IdleExpiresAt = idleExpiresAt < login.AbsoluteExpiresAt ? idleExpiresAt : login.AbsoluteExpiresAt
             };
             database.TokenFamilies.Add(family);
             await database.SaveChangesAsync(context.CancellationToken);
             absoluteDeadline = family.AbsoluteExpiresAt;
             idleDeadline = family.IdleExpiresAt;
-            principal.SetClaim(BrowserLogin.ClaimType, (string?)null);
+            BrowserLogin.Clear(principal);
             principal.SetClaim(TokenFamily.IdClaim, family.Id.ToString("D"));
             principal.FindFirst(TokenFamily.IdClaim)!.SetDestinations(Destinations.AccessToken);
             principal.SetClaim(TokenFamily.GenerationClaim, "0");
