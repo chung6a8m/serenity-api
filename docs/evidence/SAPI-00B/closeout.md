@@ -53,3 +53,11 @@ D22D76F3B64FF218A567DF1D5D89E969119BB6F982F248AB6A5752565F3E7F1F  test.txt
 Proof dùng cấu hình Development, client synthetic và database riêng cho từng lần chạy. ACC-PRINCIPAL-003 chứng minh permission Warehouse ở cấp module. Tenant/owner và giới hạn bản ghi cần fixture nghiệp vụ tương ứng. Kiểm tra persistence dựng lại ASP.NET Core TestServer trong cùng tiến trình. Browser smoke chạy Chrome thật với Kestrel, dùng callback cố định được chặn trong browser context và bỏ qua lỗi tin cậy của chứng chỉ loopback.
 
 Các ca password hash migration, refresh rotation, revocation/session, invalidation cache quyền sau mutation và vận hành khóa production thuộc các increment sau. SAPI-00C tiếp tục Retrieve, JSON/OpenAPI và hai probe độc lập. Xem [roadmap](../../roadmap/README.md) và [ma trận nghiệm thu](../../verification/acceptance-matrix.md).
+
+## Kết quả CI_VERIFIED
+
+[Run 47315619079](https://github.com/chung6a8m/serenity-api/actions/runs/47315619079) của [PR #2](https://github.com/chung6a8m/serenity-api/pull/2), ngày 04/12/2026 lúc 17:24–17:25 ICT, kiểm chứng PR head `89dcee80534036cb51dd2ab825e7d85c82604437` qua checkout merge `b18bde7cd83c96d7c894e7bc9b069e6da435706b`. Runner dùng Ubuntu 24.04, .NET SDK 10.0.404 và SQL Server 2022 Developer CU28 `16.0.4325.4` với image digest đã pin trong [workflow](../../../.github/workflows/bootstrap.yml).
+
+Locked restore và build thành công với 0 warning, 0 error. SQL suite đạt **21/21 PASS**, 0 fail và 0 skip. CI bổ sung bằng chứng SQL/TestServer cho các acceptance trong bảng. Browser smoke dùng bằng chứng local tại commit `9f7e0b3354226548dffb5f7aa4babef7a942a02c`.
+
+[Artifact sapi-bootstrap](https://github.com/chung6a8m/serenity-api/actions/runs/47315619079/artifacts/15829529712) lưu 14 ngày. SHA-256 theo GitHub Actions là `6eac629415722cfd602f080671528151863f42ebf4e9c223c60d433168e32a5f`. Commit ghi bổ sung mục này chỉ thay đổi Markdown.
