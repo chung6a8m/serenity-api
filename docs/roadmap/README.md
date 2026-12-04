@@ -1,6 +1,6 @@
 ﻿# Roadmap triển khai
 
-Ngày baseline **04/12/2026**. [SAPI-00 đã đóng](../evidence/SAPI-00/closeout.md), [SAPI-01 đã đóng](../evidence/SAPI-01/closeout.md) và [SAPI-02 đã đóng](../evidence/SAPI-02/closeout.md).
+Ngày baseline **04/12/2026**. [SAPI-00 đã đóng](../evidence/SAPI-00/closeout.md), [SAPI-01 đã đóng](../evidence/SAPI-01/closeout.md), [SAPI-02 đã đóng](../evidence/SAPI-02/closeout.md) và [SAPI-03 đã đóng](../evidence/SAPI-03/closeout.md) trong phạm vi Development proof.
 
 Tài liệu này là mục lục và thứ tự thực hiện; [increment cards](increments.md) là nguồn chi tiết về phạm vi, đầu ra và điều kiện hoàn thành. Các yêu cầu kỹ thuật nằm trong [architecture](../architecture/overview.md), [authentication lifecycle](../security/authentication-lifecycle.md) và [API contract](../contracts/api-contract.md).
 
@@ -21,8 +21,8 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 | SAPI-02A | HTTP/authentication/CSRF boundary nhất quán | 01C | [CLOSED](../evidence/SAPI-02A/closeout.md) |
 | SAPI-02B | OpenAPI và SDK phản ánh contract thực tế | 02A | [CLOSED](../evidence/SAPI-02B/closeout.md) |
 | SAPI-02C | Lookup, giới hạn truy vấn và phạm vi endpoints phụ được kiểm soát | 02B | [CLOSED](../evidence/SAPI-02C/closeout.md) |
-| SAPI-03A | Warehouse CRUD hoàn chỉnh qua Serenity handlers | 02C | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-03A/closeout.md) |
-| SAPI-03B | Web và .NET client dùng cùng API xuyên suốt | 03A | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-03B/closeout.md) |
+| SAPI-03A | Warehouse CRUD hoàn chỉnh qua Serenity handlers | 02C | [CLOSED](../evidence/SAPI-03/closeout.md) · [local proof](../evidence/SAPI-03A/closeout.md) |
+| SAPI-03B | Web và .NET client dùng cùng API xuyên suốt | 03A | [CLOSED](../evidence/SAPI-03/closeout.md) · [local proof](../evidence/SAPI-03B/closeout.md) |
 | SAPI-04A | Restart, khóa, migration và lỗi hạ tầng có recovery | 03B | NOT_STARTED |
 | SAPI-04B | Kiểm chứng nâng cấp và bàn giao baseline | 04A | NOT_STARTED |
 
@@ -31,6 +31,8 @@ SAPI-00 đóng với 11 acceptance IDs đã có PASS theo ma trận (giữ prove
 SAPI-01 đóng với 27 ID chức năng PASS theo ma trận, bốn dòng mutation thuộc riêng 01A–01C đã ghi PASS và nhánh cache quyền của ACC-MUTATION-004 có bằng chứng local (nhánh mutant username chưa kiểm chứng). PR #4–#6 đã merge; Main CI lần lượt đạt 60/60, 84/84, 110/110. Giữ nguyên provenance của browser/process/mutation proofs và các giới hạn chưa kiểm chứng. Xem [hồ sơ milestone SAPI-01](../evidence/SAPI-01/closeout.md).
 
 SAPI-02 đóng với PR #7–#9 đã merge, Main CI trên ba commit tích hợp đạt lần lượt 125/125, 140/140, 170/170 SQL/TestServer tests. Kết quả cuối còn .NET SDK 17/17, TypeScript SDK 19/19 và contract tooling 6/6. Theo [closeout SAPI-02](../evidence/SAPI-02/closeout.md), 14 acceptance ID PASS (LOCAL_VERIFIED), ACC-FILES-002 NOT_APPLICABLE do file capability đóng; ACC-MUTATION-005 còn NOT_VERIFIED và các acceptance Warehouse writes thuộc SAPI-03A. Không suy diễn local browser proof thành CI hay production proof.
+
+SAPI-03 đã đóng sau PR #10–#11 và Main CI tại `fe553ec1f3c416c10de802c73fc2b46aac81fca3`: SQL/TestServer **186/186**, .NET SDK/native **19/19**, TypeScript **20/20**, web **3/3** và tooling **6/6** PASS, không fail/skip. Chín acceptance ID chức năng ở 03A/03B có proof `LOCAL_VERIFIED`, không suy diễn thành browser E2E trên CI. `ACC-MUTATION-005` còn `NOT_VERIFIED` và phải giữ theo dõi trước baseline closeout 04B. Xem [hồ sơ milestone SAPI-03](../evidence/SAPI-03/closeout.md).
 
 ## Trình tự và cách chia PR
 
@@ -56,7 +58,7 @@ Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào t�
 
 ## Công việc tiếp theo có thể giao ngay
 
-**SAPI-04A — Recovery và vận hành một host** phụ thuộc bản tích hợp SAPI-03B. Kết quả E2E của hai client trên nhánh triển khai được ghi trong [hồ sơ SAPI-03B](../evidence/SAPI-03B/closeout.md).
+**SAPI-04A — Recovery và vận hành một host** bắt đầu từ Main đã đóng SAPI-03. Giữ lại giới hạn E2E native, mutation proof và chính sách artifact đã ghi trong [hồ sơ SAPI-03](../evidence/SAPI-03/closeout.md); không ngầm nâng chúng thành kiểm chứng production.
 
 ## Ngoài baseline hiện tại
 

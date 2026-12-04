@@ -135,6 +135,8 @@ Guard family/replay, bao gồm lỗi thu hồi của thư viện, thuộc `SAPI-
 | ACC-CLIENT-005 | SAPI-03B | Hai client/family đang dùng; cookie SSO còn hạn | Logout một client, revoke một phiên khác, revoke-all; thử logout offline | Phạm vi thu hồi rõ; token cục bộ được xóa; logout offline không báo server đã revoke; cookie và bearer không bị đánh đồng | [PASS · LOCAL_VERIFIED](../evidence/SAPI-03B/closeout.md) |
 | ACC-CLIENT-006 | SAPI-03B | Cấu hình lưu token/callback và log của từng nền tảng | Xem storage, URL/history, log và build artifact; thử callback không được yêu cầu | Không secret nhúng; token không rò URL/log; lưu trữ và PKCE/state/nonce đúng thiết kế nền tảng; callback giả bị chặn | [PASS · LOCAL_VERIFIED](../evidence/SAPI-03B/closeout.md) |
 
+SAPI-03 đã [CLOSED theo hồ sơ milestone](../evidence/SAPI-03/closeout.md) sau Main CI trên source tích hợp; **9 ID chức năng ở bảng trên vẫn mang provenance LOCAL_VERIFIED** cho proof E2E/SQL tương ứng. Main CI xác nhận suite tích hợp trên merge SHA, không thay thế Chrome/DPAPI proofs. Phép thử mutation dùng chung `ACC-MUTATION-005` ở mục 11 vẫn `NOT_VERIFIED`; closeout không biến nó thành PASS và giữ việc hoàn tất trước baseline closeout SAPI-04B.
+
 ## 10. Khôi phục, khóa và nâng cấp
 
 `ACC-UPGRADE-001/002` chỉ đạt với một target upgrade thật, được xác minh và chạy trên dữ liệu/trạng thái từ phiên bản trước. Khi chưa có target hoặc chưa chạy, giữ `NOT_VERIFIED`; nếu thiếu target làm công việc không thể thực hiện, ghi `BLOCKED` cùng nguyên nhân. Proof drift có kiểm soát ở `ACC-CONTRACT-006` là kết quả riêng, không thay thế upgrade thật và không đủ để đóng `SAPI-04B`.
