@@ -1,6 +1,6 @@
 ﻿# Increment cards
 
-Trạng thái hiện tại gồm **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**, **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)**, **[SAPI-02A VERIFIED](../evidence/SAPI-02A/closeout.md)**, **[SAPI-02B VERIFIED](../evidence/SAPI-02B/closeout.md)** và **[SAPI-02C VERIFIED](../evidence/SAPI-02C/closeout.md)**. Các increment từ SAPI-03A giữ `NOT_STARTED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
+Trạng thái hiện tại gồm **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**, **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)** và **[SAPI-02 CLOSED](../evidence/SAPI-02/closeout.md)** (gồm **[02A](../evidence/SAPI-02A/closeout.md)**, **[02B](../evidence/SAPI-02B/closeout.md)**, **[02C](../evidence/SAPI-02C/closeout.md)**). Các increment từ SAPI-03A giữ `NOT_STARTED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
 
 Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi chung: source/fixtures synthetic, một host, không deployment production. Người triển khai đọc [owner decisions](../decisions/owner-decisions.md) và tài liệu kỹ thuật liên quan; không suy diễn card thành một framework mới.
 
@@ -127,7 +127,7 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 
 ## SAPI-02A — Biên HTTP, scheme và CSRF
 
-**Trạng thái:** [VERIFIED](../evidence/SAPI-02A/closeout.md).
+**Trạng thái:** [CLOSED](../evidence/SAPI-02A/closeout.md); Main CI 125/125 PASS, xem [milestone closeout](../evidence/SAPI-02/closeout.md).
 
 **Mục tiêu:** mọi client nhận cùng semantics xác thực, phân quyền và lỗi.
 
@@ -146,6 +146,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 
 ## SAPI-02B — OpenAPI và SDK đủ tin cậy
 
+**Trạng thái:** [CLOSED](../evidence/SAPI-02B/closeout.md); Main CI 140/140 SQL/TestServer PASS và SDK/tooling PASS, xem [milestone closeout](../evidence/SAPI-02/closeout.md).
+
 **Mục tiêu:** SDK sinh ra phản ánh dữ liệu thực tế và không cần runtime Serenity UI.
 
 **Phụ thuộc:** 02A.
@@ -163,7 +165,7 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 
 ## SAPI-02C — Lookup, limits và endpoint inventory
 
-**Trạng thái:** [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-02C/closeout.md).
+**Trạng thái:** [CLOSED](../evidence/SAPI-02C/closeout.md); Main CI 170/170 SQL/TestServer PASS và SDK/tooling PASS, xem [milestone closeout](../evidence/SAPI-02/closeout.md).
 
 **Mục tiêu:** client độc lập không gặp endpoint phụ thiếu quyền hoặc dữ liệu bị cắt mà không biết.
 

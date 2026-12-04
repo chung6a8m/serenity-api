@@ -2,7 +2,7 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
-**SAPI-02C đạt `LOCAL_VERIFIED` trong phạm vi Development proof.** Warehouse hỗ trợ Lookup JSON có giới hạn và cùng phạm vi đọc với List/Retrieve. Host xuất OpenAPI v1 cho bảy operation và sinh SDK TypeScript/.NET từ cùng artifact. Xem [closeout SAPI-02C](docs/evidence/SAPI-02C/closeout.md), [kiểm kê endpoint](docs/evidence/SAPI-02C/endpoint-inventory.md) và [hướng dẫn bootstrap](docs/operations/bootstrap.md).
+**[SAPI-02 đã CLOSED](docs/evidence/SAPI-02/closeout.md) trong phạm vi Development proof** sau khi PR #7–#9 merge và Main CI đạt lần lượt 125/125, 140/140, 170/170 SQL/TestServer tests. Host công bố OpenAPI 3.1 phiên bản 1.1.0 (bảy operation), SDK TypeScript/.NET độc lập và Lookup Warehouse có giới hạn, cùng phạm vi đọc với List/Retrieve. Xem [hồ sơ milestone](docs/evidence/SAPI-02/closeout.md), [kiểm kê endpoint](docs/evidence/SAPI-02C/endpoint-inventory.md) và [hướng dẫn bootstrap](docs/operations/bootstrap.md).
 
 ## Quyết định nền
 
@@ -42,6 +42,8 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 **SAPI-00A** thiết lập host từ Serene source đã pin và toolchain tái lập. **SAPI-00B** chứng minh luồng đăng nhập → principal → quyền → Warehouse/List. [**SAPI-00C**](docs/evidence/SAPI-00C/closeout.md) chứng minh contract đọc Warehouse và luồng PKCE từ hai client độc lập.
 
 **[SAPI-01A — Membership và password policies](docs/evidence/SAPI-01A/closeout.md)**, **[SAPI-01B — Token, refresh và thời hạn phiên](docs/evidence/SAPI-01B/closeout.md)** và **[SAPI-01C — Thu hồi phiên và trạng thái tài khoản](docs/evidence/SAPI-01C/closeout.md)** đã CLOSED sau khi PR #4–#6 merge và Main CI lần lượt đạt 60/60, 84/84, 110/110. Xem [hồ sơ milestone SAPI-01](docs/evidence/SAPI-01/closeout.md) để phân biệt CI và local proofs. Từng increment ứng dụng có PR riêng theo [AGENTS.md](AGENTS.md).
+
+**SAPI-02A — HTTP/CSRF**, **SAPI-02B — OpenAPI/SDK** và **SAPI-02C — Lookup/limits/inventory** đã CLOSED theo [hồ sơ SAPI-02](docs/evidence/SAPI-02/closeout.md). CI trên source tích hợp cuối xác nhận SQL/TestServer 170/170, .NET SDK 17/17, TypeScript SDK 19/19 và tooling 6/6. Các chứng minh Chrome/Kestrel HTTPS vẫn mang provenance LOCAL_VERIFIED; file/upload/export đang đóng. **Tiếp theo: SAPI-03A — Warehouse CRUD**, chưa triển khai.
 
 ## Phạm vi repository
 
