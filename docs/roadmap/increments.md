@@ -8,6 +8,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 
 **Mục tiêu:** một người khác có thể checkout và khởi động cùng host bằng các dependency đã pin.
 
+**Trạng thái:** [VERIFIED (LOCAL_VERIFIED)](../evidence/SAPI-00A/closeout.md).
+
 **Phụ thuộc:** bộ tài liệu nền.
 
 **Phạm vi:**

@@ -5,9 +5,9 @@
 | Ngày đối chiếu | 2026-12-04, Asia/Bangkok |
 | Repository ứng dụng | `chung6a8m/serenity-api` |
 | Trạng thái tài liệu | `DOCS_BASELINED` |
-| Trạng thái triển khai | `NOT_STARTED` |
-| Phạm vi bằng chứng hiện có | Đọc source/metadata upstream qua permalink và tài liệu chính thức |
-| Restore, build, migration, runtime | `NOT_VERIFIED` |
+| Trạng thái triển khai | SAPI-00A có baseline host và SQL synthetic |
+| Phạm vi bằng chứng hiện có | Source/metadata upstream và bằng chứng bootstrap SAPI-00A |
+| Restore, build, migration, runtime | Xem closeout SAPI-00A cho phạm vi bootstrap và kết quả theo môi trường |
 
 ## 1. Cách đọc tài liệu này
 
@@ -24,7 +24,7 @@ Các lựa chọn kiến trúc ở [overview](../architecture/overview.md) và c
 | Serenity source repository | `serenity-is/Serenity` | `SOURCE_REVIEWED`; monorepo chứa cả `src/`, `common-features/` và `serene/` |
 | Serenity source tag | `10.12.0` | `SOURCE_REVIEWED`; annotated tag object `d55c1fd39be6fa4a35ff57fc5d7eec6989d44f4e` |
 | Commit của tag | `96f7432b8a8616bc545c010dcc47346d38a6c21b` | `SOURCE_REVIEWED`; permalink dùng cho các kết luận Serenity bên dưới |
-| `SerenityVersion` | `10.12.0` | Metadata source; availability/restore của package cho app còn `NOT_VERIFIED` |
+| `SerenityVersion` | `10.12.0` | Metadata source; restore đã được chạy ở 00A |
 | `CFPackageVersion` | `10.12.0.0` | Metadata common-features; không tự suy ra version string đã publish/normalize của mọi package |
 | `SereneTemplateVersion` | `10.11.0.0` | Metadata template tại chính source tag `10.12.0`; không ghi nhầm thành `Serene.Templates 10.12.0` |
 | `Serenity.Net.Core` TFM | Kế thừa `netstandard2.1` từ `src/Directory.Build.props` | `SOURCE_REVIEWED`; Core project không override TFM ở file đã đọc |
@@ -34,11 +34,26 @@ Các lựa chọn kiến trúc ở [overview](../architecture/overview.md) và c
 | OpenIddict tag commit | `101aeb482264eed64c1b4b34bf8be11a50ff826b` | `SOURCE_REVIEWED`; tag `7.10.1` trỏ trực tiếp tới commit này |
 | OpenIddict target frameworks | Có `net10.0` trong `NetCoreTargetFrameworks` | `SOURCE_REVIEWED`; không thay proof package/EF provider/runtime tương thích |
 | Serenity documentation repository | `serenity-is/docs`, commit quan sát `500489b65cf975cf6e8409f02a4440cb461f80a9` | Mốc tham chiếu tài liệu; không có kết luận rằng docs đồng bộ release `10.12.0` |
-| Host, SDK, provider và lock files của ứng dụng | Chưa có implementation | `NOT_VERIFIED`; pin cụ thể và restore evidence thuộc `SAPI-00A` |
+| Host, SDK, provider và lock files của ứng dụng | Pin trong repository | Xem bảng triển khai SAPI-00A và closeout bên dưới |
 
 Nguồn: [Serenity tag ref](https://api.github.com/repos/serenity-is/Serenity/git/ref/tags/10.12.0), [annotated tag object](https://api.github.com/repos/serenity-is/Serenity/git/tags/d55c1fd39be6fa4a35ff57fc5d7eec6989d44f4e), [version metadata][s-versions], [TFM mặc định][s-props], [Core][s-core], [Services][s-services], [Web][s-web], [Serene project][s-serene-project], [OpenIddict release][o-release], [OpenIddict tag ref][o-tag], [OpenIddict build properties][o-props], [docs commit][s-docs].
 
-Ở lần triển khai đầu tiên, `SAPI-00A` phải xác định cách scaffold/seed Serene từ mốc đã kiểm tra và package template thực sự có sẵn. Source baseline 10.12.0 không cho phép ghi một lệnh cài `Serene.Templates::10.12.0` chỉ từ việc suy đoán tên version. Dùng package framework upstream nguyên bản và truy vết rõ application template seed.
+SAPI-00A lấy seed từ source commit đã pin và dùng package framework chính thức. Phiên bản template được đối chiếu riêng ở bảng bên dưới.
+
+## Baseline thực thi SAPI-00A
+
+| Hạng mục | Phiên bản và provenance |
+| --- | --- |
+| SDK và runtime local | .NET SDK `10.0.404`, MSBuild `18.9.15`, .NET và ASP.NET Core runtime `10.0.15` trên Windows x64 |
+| Source seed | Các tệp Serene tại tag Serenity `10.12.0`, commit `96f7432b8a8616bc545c010dcc47346d38a6c21b`. Xem [danh mục và giấy phép](../../src/SerenityApi.Web/Upstream/README.md). |
+| Package Serene.Templates | NuGet công bố `10.11.0`, metadata repository commit `6ef2c4d62bffd37c864d5a210b14e1782ac59ee2`. Host dùng source seed pin ở dòng trên. |
+| Package Serenity | Core, Services, Web, Extensions và tool `sergen` ở `10.12.0`. Nuspec ghi commit `e768fb1a49dd2e1bb1b07b731a35b980f050888b`. Tag đi trước một commit chỉ đổi changelog, metadata phiên bản và tool manifest của common-features. |
+| SQL và test | Microsoft.Data.SqlClient `7.1.2`, FluentMigrator.Runner.SqlServer `8.0.1`, Microsoft.AspNetCore.Mvc.Testing `10.0.15`, xUnit v3 `4.0.3` với Microsoft.Testing.Platform theo graph đã lock |
+| OpenIddict candidate | `7.10.1` có trên NuGet. Nuspec của AspNetCore và EntityFrameworkCore ghi commit `101aeb482264eed64c1b4b34bf8be11a50ff826b`. EF integration `net10.0` phụ thuộc EF Relational `10.0.15`. Candidate dành cho 00B, chưa có trong graph host 00A. |
+
+Metadata có thể đối chiếu bằng NuGet v3 flat container (`<id>/index.json` và `<id>/<version>/<id>.nuspec`) và so sánh hai commit GitHub. [NuGet API](https://learn.microsoft.com/en-us/nuget/api/package-base-address-resource) · [So sánh commit package và tag](https://github.com/serenity-is/Serenity/compare/e768fb1a49dd2e1bb1b07b731a35b980f050888b...96f7432b8a8616bc545c010dcc47346d38a6c21b) · [Microsoft .NET 10 releases](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json).
+
+Direct dependencies nằm trong [Directory.Packages.props](../../Directory.Packages.props). Hai lock file ghi graph và content hash cho [host](../../src/SerenityApi.Web/packages.lock.json) và [test](../../tests/SerenityApi.IntegrationTests/packages.lock.json). [Tool manifest](../../.config/dotnet-tools.json) khóa `sergen`. Thao tác restore/build và bằng chứng theo commit nằm ở [closeout SAPI-00A](../evidence/SAPI-00A/closeout.md).
 
 ## 3. Kết luận từ source đã đọc
 
@@ -68,7 +83,7 @@ Tài liệu OpenIddict trên website là tài liệu sống, đã đọc ngày b
 | Giả thuyết hoặc tiêu chí | Trạng thái hiện tại | Bằng chứng cần có |
 |---|---|---|
 | Host .NET 10 restore/build/run với Serenity và OpenIddict đã pin | `NOT_VERIFIED` | Package graph/lock files, SDK/runtime/provider, logs và test host |
-| Seed Serene từ baseline mà không sửa framework | `NOT_VERIFIED` | Provenance seed, package references, diff application-owned và build |
+| Seed Serene từ baseline mà không sửa framework | `LOCAL_VERIFIED` trong phạm vi bootstrap | [Closeout SAPI-00A](../evidence/SAPI-00A/closeout.md) |
 | Authorization Code + PKCE dùng user store Serene hiện hành | `NOT_VERIFIED` | Flow thực tế, principal mapping, negative cases và không có user migration ngầm |
 | Login vẫn hoạt động khi admin tắt | `NOT_VERIFIED` | Cấu hình admin-off và browser/protocol integration test |
 | Business API không chấp nhận cookie thay bearer | `NOT_VERIFIED` | Cookie-only, missing/invalid/expired token và valid-token requests |

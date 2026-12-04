@@ -1,6 +1,6 @@
 ﻿# Roadmap triển khai
 
-Ngày baseline: **04/12/2026**. Trạng thái chung: **DOCS_BASELINED / APPLICATION_NOT_STARTED**.
+Ngày baseline: **04/12/2026**. Trạng thái chung: **SAPI-00A VERIFIED (LOCAL_VERIFIED)**.
 
 Tài liệu này là mục lục và thứ tự thực hiện; [increment cards](increments.md) là nguồn chi tiết về phạm vi, đầu ra và điều kiện hoàn thành. Các yêu cầu kỹ thuật nằm trong [architecture](../architecture/overview.md), [authentication lifecycle](../security/authentication-lifecycle.md) và [API contract](../contracts/api-contract.md).
 
@@ -12,7 +12,7 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 
 | Increment | Mục tiêu độc lập | Phụ thuộc | Trạng thái ứng dụng |
 | --- | --- | --- | --- |
-| SAPI-00A | Host, nguồn và toolchain có thể tái lập | Bộ tài liệu nền | NOT_STARTED |
+| SAPI-00A | Host, nguồn và toolchain có thể tái lập | Bộ tài liệu nền | [VERIFIED (LOCAL_VERIFIED)](../evidence/SAPI-00A/closeout.md) |
 | SAPI-00B | Chứng minh login → bearer → principal → permission → Warehouse/List | 00A | NOT_STARTED |
 | SAPI-00C | Chứng minh JSON contract và client không dùng corelib | 00B | NOT_STARTED |
 | SAPI-01A | Membership, password hashing và account policies thống nhất | 00C | NOT_STARTED |
@@ -50,7 +50,7 @@ Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào t�
 
 ## Công việc tiếp theo có thể giao ngay
 
-**SAPI-00A** theo [kế hoạch chứng minh SAPI-00](../superpowers/plans/2026-12-04-sapi-00-proof.md). Sau khi hoàn tất 00A, sử dụng các phiên bản/tool manifests đã khóa để thực hiện 00B và 00C trên PR riêng.
+**SAPI-00B** sử dụng host, SQL fixture và các phiên bản đã khóa ở 00A. Tiếp tục theo [kế hoạch chứng minh SAPI-00](../superpowers/plans/2026-12-04-sapi-00-proof.md).
 
 ## Ngoài baseline hiện tại
 
