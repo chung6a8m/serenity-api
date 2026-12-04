@@ -1,0 +1,49 @@
+﻿# SAPI-00C — Contract Warehouse và hai client độc lập
+
+**VERIFIED · LOCAL_VERIFIED** trên source `b4ecea854777feefc6f8515fbf05472735c63359`, nhánh `codex/sapi-00c`, ngày 04/12/2026 từ 17:54:53 đến 17:55:54 ICT. Số patch Serenity core là **0**.
+
+| Acceptance | Kết quả quan sát | Bằng chứng |
+| --- | --- | --- |
+| ACC-CLIENT-001 | Cả TypeScript/Fetch và .NET/HttpClient đăng nhập qua Chrome, đổi code bằng PKCE, đọc đúng hàng SQL tổng hợp với List và Retrieve (200), kiểm tra số trang và chọn field, rồi nhận 403 `AccessDenied` cho cả hai action dưới tài khoản thiếu quyền. Retrieve chỉ có cookie nhận 401 với Bearer challenge. | `client-flow.txt`, `ContractProofTests`, [HTTP snapshot](warehouse-http.json) |
+| ACC-CLIENT-002 | Hai public client đổi code với đúng verifier và redirect URI, không cần secret. Authorization từ chối URI chưa đăng ký mà không chuyển hướng tới URI đó. Token endpoint từ chối sai client, redirect URI hoặc verifier. Hai probe từ chối callback sai state trước khi đổi code. | `AuthenticationProofTests`, `client-flow.txt` |
+
+## HTTP và serializer
+
+- `Warehouse/Retrieve` dùng async handler và read permission native. Warehouse proof dùng cùng một quyền đọc toàn bộ fixture. Việc cô lập theo tenant hoặc owner thuộc module có phạm vi dữ liệu ở các increment sau.
+- [OpenAPI 3.1](../../contracts/warehouse-proof.openapi.json) là specimen ứng dụng cho tập con List/Retrieve đã gọi. Host phục vụ cùng tài liệu tại `/openapi/warehouse-proof.json` trong Development. Test dùng JsonSchema.Net 9.7.1 để kiểm chứng request và response thực, gồm trường lạ bị schema và host từ chối. ApiExplorer mặc định không liệt kê hai action trong cấu hình này. Metadata nhóm bật chúng lên, còn convention sẵn có của Serenity nhận đúng một JSON body và loại connection, handler DI và cancellation token.
+- Schema viết tường minh vì reflection không thể suy ra đầy đủ phép chọn field hay cách Row converter lược bỏ `null`. `WarehouseId` là UUID string. Số phân trang trên wire là JSON integer. `Note` là string khi có dữ liệu và được lược bỏ khi SQL NULL hoặc bị loại khỏi selection. Test converter của host phân biệt `IsAssigned` giữa thiếu field và null, đồng thời round-trip Int64 vượt phạm vi an toàn của JavaScript dưới dạng chuỗi và UTC timestamp có mili giây trên một Row kiểm chứng riêng.
+- JsonRequest của Serenity ném `JsonException` khi gặp trường lạ. Filter ứng dụng giữ bộ đọc strict và trả 400 `InvalidRequest` cho lỗi đọc JSON. Retrieve trả 404 `EntityNotFound` khi ID chưa tồn tại. Hai action giữ mã và thông điệp lỗi dự kiến, lược bỏ stack trace của các lỗi validation đã xử lý trong Development.
+- Sergen sinh proxy gọi `serviceRequest` của corelib. Hai probe có dependency graph riêng và đọc HTTP/JSON qua transport chuẩn. Login và consent chạy ở authority. Hai client dùng OAuth access token với scope `warehouse.read`; luồng này không yêu cầu ID token hoặc nonce OIDC.
+
+## Lệnh tái lập
+
+Môi trường chạy Windows x64 build 26300, .NET SDK 10.0.404, ASP.NET Core 10.0.15, Serenity framework 10.12.0, OpenIddict 7.10.1, SQL Server 2017 Developer 14.0.2150.2, Node.js 26.13.1 và Chrome 158.0.8127.89. Auth store dùng EF Core SQL Server 10.0.15. Warehouse access token có hạn năm phút, audience `warehouse-api`, và xác thực bằng scheme OpenIddict Validation. Web probe dùng TypeScript 6.0.3, oauth4webapi 3.8.9 và Playwright core 1.57.0. .NET probe dùng Duende.IdentityModel 8.1.0.
+
+```powershell
+$env:SAPI_SQL_TEST_CONNECTION = 'Server=localhost;Database=master;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
+dotnet restore SerenityApi.slnx --locked-mode
+dotnet build SerenityApi.slnx --no-restore
+dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build
+$env:npm_config_registry = 'https://registry.npmjs.org/'
+npm --prefix clients/web-probe ci --ignore-scripts
+npm --prefix clients/web-probe run build
+dotnet restore clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --locked-mode
+dotnet build clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --no-restore
+node scripts/contract-client-proof.mjs
+```
+
+Build solution và .NET probe đều đạt 0 warning, 0 error. Toàn bộ suite SQL **42/42 PASS**, 0 fail, 0 skip. Browser runner kết thúc mã 0, dùng Kestrel HTTPS và SQL thật. [Bootstrap](../../operations/bootstrap.md#chạy-proof-sapi-00c) nêu điều kiện trước khi chạy.
+
+Để ghi lại HTTP snapshot, build solution, đặt `SAPI_CONTRACT_CAPTURE` thành đường dẫn tệp tạm rồi chạy `dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-class '*ContractProofTests'`. Đối chiếu kết quả với snapshot đã commit trước khi thay. Lần chạy thông thường bỏ biến này và so sánh payload tự động.
+
+| Artifact | Vị trí | SHA-256 |
+| --- | --- | --- |
+| HTTP snapshot | [warehouse-http.json](warehouse-http.json) | `46f20bf666ec3330d6a767790445f836bc1e2f84b7f6a2d4537f0a452f822eea` |
+| OpenAPI | [warehouse-proof.openapi.json](../../contracts/warehouse-proof.openapi.json) | `b0dfcb5a591c9592ecf97387733dd3d4146c6d7c2b78b94fe9bebee050a5bf27` |
+| Chrome, HTTP và state assertions | `artifacts/sapi-00c/client-flow.txt`, local | `b15e39c74334548c94beee79ff5e7b36f90f34f0c9ad991c1dde96a658bda520` |
+
+Logs restore/build/SQL local nằm trong `artifacts/sapi-00c/`. Payload trong repository chỉ ghi request và response của Warehouse với dữ liệu tổng hợp.
+
+## Giới hạn
+
+SAPI-02B còn phải nghiệm thu OpenAPI và sinh SDK đầy đủ, gồm số/ngày biên xuyên hai client. SAPI-03A kiểm tra sparse update trên SQL. SAPI-01B và 03B bao phủ vòng đời refresh và hai client đầy đủ. Browser proof chỉ được chạy local. CI của PR kiểm thử SQL và TestServer theo [workflow](../../../.github/workflows/bootstrap.yml).

@@ -120,7 +120,7 @@ Baseline upstream có async request handlers và các hooks tương ứng, ví d
 
 ## 9. Bằng chứng cần có trước triển khai đầy đủ
 
-Các kết luận nguồn được phân loại tại [upstream-baseline](../references/upstream-baseline.md). [Closeout SAPI-00A](../evidence/SAPI-00A/closeout.md) ghi kết quả restore, build, host và migration membership. Token flow, isolation, serialization và SDK hiện là `NOT_VERIFIED`.
+Các kết luận nguồn được phân loại tại [upstream-baseline](../references/upstream-baseline.md). [SAPI-00A](../evidence/SAPI-00A/closeout.md) ghi kết quả restore, build, host và migration membership. [SAPI-00B](../evidence/SAPI-00B/closeout.md) kiểm chứng luồng token và ranh giới bearer/cookie. [SAPI-00C](../evidence/SAPI-00C/closeout.md) kiểm chứng JSON, OpenAPI thí điểm và hai client đọc độc lập. SDK sinh từ contract và các ranh giới dữ liệu của module sản phẩm vẫn ở các increment sau.
 
 Mục tiêu `0` patch core chỉ được coi là chứng minh sau khi các proof tương ứng trong [acceptance matrix](../verification/acceptance-matrix.md) đạt, gồm: host/packages tương thích, login vẫn chạy khi admin tắt, bearer không nhận cookie thay thế, principal tương thích Serenity, một CRUD dùng handler native và một SDK độc lập thực thi contract. Nếu proof thất bại, ghi bằng chứng và xem xét lại ADR; không đổi nhãn thành công bằng việc bỏ tiêu chí.
 
