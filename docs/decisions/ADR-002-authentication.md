@@ -79,7 +79,7 @@ Signing/encryption credentials của OpenIddict và ASP.NET Core Data Protection
 
 Candidate `OpenIddict 7.10.1` được đối chiếu tới upstream release công bố `2026-12-03T16:09:56Z` và commit `101aeb482264eed64c1b4b34bf8be11a50ff826b`. Source khai báo `net10.0` trong tập target frameworks. Hai dữ kiện đó là `SOURCE_REVIEWED`; không chứng minh package graph thực tế của ứng dụng restore/build/run thành công.[^oid-version]
 
-`SAPI-00A` phải xác minh NuGet availability, version của các package OpenIddict liên quan, EF Core/provider, .NET 10 SDK/runtime và package graph Serenity cùng host. Pin được chấp nhận ở mức candidate, không ghi `VERIFIED` trước khi có logs và kết quả chạy tương ứng.
+`SAPI-00A` xác minh NuGet availability và khóa SDK/runtime cùng graph Serenity. `SAPI-00B` tích hợp OpenIddict `7.10.1` và EF Core SQL Server `10.0.15` vào host. Các phiên bản đã resolve và content hash nằm trong [lock file của host](../../src/SerenityApi.Web/packages.lock.json).
 
 ## Phương án đã xem xét
 

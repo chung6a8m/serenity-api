@@ -1,4 +1,4 @@
-name: SAPI-00A bootstrap
+name: Bootstrap and authentication proofs
 
 on:
   pull_request:
@@ -56,6 +56,6 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
-          name: sapi-00a-bootstrap
+          name: sapi-bootstrap
           path: artifacts/bootstrap/
           retention-days: 14

@@ -9,7 +9,7 @@ internal static class BootstrapServices
 {
     public static void AddBootstrapServices(this IServiceCollection services, IConfiguration configuration)
     {
-        var mvc = services.AddControllers(options =>
+        var mvc = services.AddControllersWithViews(options =>
         {
             options.Filters.Add<AutoValidateAntiforgeryTokenAttribute>();
         });

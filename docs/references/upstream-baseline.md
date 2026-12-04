@@ -53,7 +53,7 @@ SAPI-00A lấy seed từ source commit đã pin và dùng package framework chí
 
 Metadata có thể đối chiếu bằng NuGet v3 flat container (`<id>/index.json` và `<id>/<version>/<id>.nuspec`) và so sánh hai commit GitHub. [NuGet API](https://learn.microsoft.com/en-us/nuget/api/package-base-address-resource) · [So sánh commit package và tag](https://github.com/serenity-is/Serenity/compare/e768fb1a49dd2e1bb1b07b731a35b980f050888b...96f7432b8a8616bc545c010dcc47346d38a6c21b) · [Microsoft .NET 10 releases](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json).
 
-Direct dependencies nằm trong [Directory.Packages.props](../../Directory.Packages.props). Hai lock file ghi graph và content hash cho [host](../../src/SerenityApi.Web/packages.lock.json) và [test](../../tests/SerenityApi.IntegrationTests/packages.lock.json). [Tool manifest](../../.config/dotnet-tools.json) khóa `sergen`. Thao tác restore/build và bằng chứng theo commit nằm ở [closeout SAPI-00A](../evidence/SAPI-00A/closeout.md).
+Direct dependencies nằm trong [Directory.Packages.props](../../Directory.Packages.props). Hai lock file ghi graph và content hash cho [host](../../src/SerenityApi.Web/packages.lock.json) và [test](../../tests/SerenityApi.IntegrationTests/packages.lock.json). [Tool manifest](../../.config/dotnet-tools.json) khóa `sergen` `10.12.0` và `dotnet-ef` `10.0.15`. Thao tác restore/build và bằng chứng baseline theo commit nằm ở [closeout SAPI-00A](../evidence/SAPI-00A/closeout.md).
 
 ## 3. Kết luận từ source đã đọc
 

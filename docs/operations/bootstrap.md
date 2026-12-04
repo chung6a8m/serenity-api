@@ -28,7 +28,34 @@ Trong một terminal khác, kiểm tra `curl.exe --fail http://127.0.0.1:5080/he
 
 Với SQL Server khác, tạo một database synthetic trống và đặt `ConnectionStrings__Default__ConnectionString` bằng cấu hình cục bộ của môi trường. Đặt `ConnectionStrings__Default__ProviderName` thành `Microsoft.Data.SqlClient`. Chạy lệnh migration trước khi khởi động host. Dùng tài khoản có quyền sửa schema cho lệnh migration và giữ connection string có mật khẩu trong cấu hình riêng của môi trường.
 
-FluentMigrator áp dụng ba migration theo thứ tự `20141103140000`, `20141111113000`, `20261105120000` và ghi vào `VersionInfo`. Seed `sapi-bootstrap` có ID 1, bất hoạt và không có mật khẩu được cấp. Host thường chỉ khởi động HTTP. Khi cần áp dụng schema, chạy `--migrate` từ một tiến trình duy nhất. Nếu migration lỗi, giữ nguyên lỗi để chẩn đoán, kiểm tra `VersionInfo` và sửa nguyên nhân trước khi chạy lại. Với dữ liệu synthetic có thể bỏ, dừng host rồi tạo database synthetic mới để tái lập từ đầu. Database thao tác thủ công mang tên `SapiManual_...` do script in ra và có thể xóa sau khi dừng host.
+FluentMigrator áp dụng bốn migration theo thứ tự `20141103140000`, `20141111113000`, `20261105120000`, `20261105130000` và ghi vào `VersionInfo`. Seed `sapi-bootstrap` có ID 1, bất hoạt và không có mật khẩu được cấp. Host mặc định chỉ mở health endpoint. Khi cần áp dụng schema, chạy `--migrate` từ một tiến trình duy nhất. Nếu migration lỗi, kiểm tra lịch sử migration tương ứng và sửa nguyên nhân trước khi chạy lại. Database thao tác thủ công mang tên `SapiManual_...` do script in ra và có thể xóa sau khi dừng host.
+
+## Bật proof SAPI-00B trong Development
+
+Trong phiên PowerShell đã cấu hình database synthetic, đặt hai biến sau trước khi chạy migration và host:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+$env:Authentication__EnableProofClient = 'true'
+dotnet run --project src/SerenityApi.Web --no-build --no-launch-profile -- --migrate
+dotnet run --project src/SerenityApi.Web --no-build --no-launch-profile -- --urls https://localhost:5081
+```
+
+Host proof yêu cầu HTTPS và chứng chỉ cục bộ mà trình duyệt tin cậy. OpenIddict dùng chứng chỉ ký và mã hóa phát triển trong certificate store của tài khoản chạy host. EF Core dùng cùng cơ sở dữ liệu SQL với Serenity và quản lý riêng schema `auth` cùng bảng `auth.__EFMigrationsHistory`. Lệnh migration đăng ký scope `warehouse.read` và public client `sapi-proof` với redirect URI cố định `https://client.example.test/callback`. Fixture kiểm thử tạo tài khoản hoạt động và dữ liệu Warehouse synthetic.
+
+Luồng proof dùng `/Account/Login`, `/connect/authorize`, `/connect/token` và `POST /api/v1/Warehouse/List`. Client gửi access token qua header `Authorization: Bearer`. Access token có thời hạn năm phút và audience `warehouse-api`. Các route admin vẫn đóng. Cấu hình này dành cho Development với DB synthetic.
+
+### Chạy proof bằng Chrome
+
+Trên Windows có Node.js, Chrome, chứng chỉ dev .NET và SQL Server cục bộ hỗ trợ xác thực Windows qua TCP 1433, chạy từ thư mục repository sau khi build:
+
+```powershell
+$scratch = Join-Path ([IO.Path]::GetTempPath()) 'sapi-00b-playwright'
+npm install --prefix $scratch --no-save --no-package-lock --ignore-scripts playwright-core@1.57.0
+node scripts/authentication-browser-proof.mjs (Join-Path $scratch 'node_modules/playwright-core')
+```
+
+Script tạo và dọn một database synthetic riêng, mở Chrome để submit hai form và chặn callback thử nghiệm ngay trong browser context. Context thử nghiệm bỏ qua lỗi tin cậy của chứng chỉ Kestrel loopback. Đầu ra chỉ ghi phiên bản trình duyệt, HTTP status và kết quả kiểm tra dữ liệu synthetic.
 
 ## Kiểm thử với SQL thật
 
@@ -37,6 +64,7 @@ Trên máy Windows local có SQL Server chạy TCP 1433:
 ```powershell
 $env:SAPI_SQL_TEST_CONNECTION = 'Server=tcp:localhost,1433;Database=master;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
 dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-class '*BootstrapTests'
+dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-class '*AuthenticationProofTests'
 ```
 
 `TrustServerCertificate=True` ở đây dành cho SQL synthetic local. Với máy chủ khác, cung cấp trust configuration và xác thực phù hợp qua cùng biến môi trường.
