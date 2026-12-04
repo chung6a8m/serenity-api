@@ -47,6 +47,8 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 
 **SAPI-03A — Warehouse CRUD** bổ sung tạo, sửa và xóa qua Serenity, phiên bản bản ghi, kiểm tra phạm vi và xác nhận commit. OpenAPI 1.2.0 công bố mười operation. Phạm vi kiểm chứng và trạng thái tích hợp được ghi trong [hồ sơ SAPI-03A](docs/evidence/SAPI-03A/closeout.md).
 
+**SAPI-03B — Hai client Warehouse độc lập** mở rộng [web client](clients/web-probe/README.md) và [CLI .NET](clients/dotnet-probe/README.md) để đọc và ghi Warehouse qua OpenAPI 1.2.0. Cả hai xử lý refresh, khôi phục bản nháp theo tài khoản và thu hồi phiên. Xem [hồ sơ SAPI-03B](docs/evidence/SAPI-03B/closeout.md).
+
 ## Phạm vi repository
 
 - Repo chính: [chung6a8m/serenity-api](https://github.com/chung6a8m/serenity-api).

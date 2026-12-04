@@ -1,6 +1,6 @@
 ﻿# Increment cards
 
-Trạng thái hiện tại gồm **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**, **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)** và **[SAPI-02 CLOSED](../evidence/SAPI-02/closeout.md)** (gồm **[02A](../evidence/SAPI-02A/closeout.md)**, **[02B](../evidence/SAPI-02B/closeout.md)**, **[02C](../evidence/SAPI-02C/closeout.md)**). **[SAPI-03A VERIFIED](../evidence/SAPI-03A/closeout.md)**. Các increment từ SAPI-03B giữ `NOT_STARTED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
+Trạng thái hiện tại gồm **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**, **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)** và **[SAPI-02 CLOSED](../evidence/SAPI-02/closeout.md)** (gồm **[02A](../evidence/SAPI-02A/closeout.md)**, **[02B](../evidence/SAPI-02B/closeout.md)**, **[02C](../evidence/SAPI-02C/closeout.md)**). **[SAPI-03A VERIFIED](../evidence/SAPI-03A/closeout.md)** và **[SAPI-03B VERIFIED](../evidence/SAPI-03B/closeout.md)**. Các increment từ SAPI-04A giữ `NOT_STARTED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
 
 Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi chung: source/fixtures synthetic, một host, không deployment production. Người triển khai đọc [owner decisions](../decisions/owner-decisions.md) và tài liệu kỹ thuật liên quan; không suy diễn card thành một framework mới.
 
@@ -205,6 +205,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 **Hoàn thành khi:** CRUD và lookup dùng cùng quyền; payload không ghi đè trường server-owned; hai editor cạnh tranh cho kết quả theo concurrency contract; failure rollback giữ dữ liệu đúng. Không có nghiệp vụ bắt buộc chỉ tồn tại ở UI.
 
 ## SAPI-03B — Hai client sử dụng API xuyên suốt
+
+**Trạng thái:** [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-03B/closeout.md).
 
 **Mục tiêu:** chứng minh độc lập runtime và cùng semantics nghiệp vụ.
 
