@@ -3,7 +3,7 @@
 ## Phạm vi
 
 - Base `main` ở `82cdb5be8588010ad0ef504e5102e25af9072f97`. Source triển khai được kiểm chứng tại `8a7ab0caf8580693f43356c9e99787f9a36ba21d`, nhánh `codex/sapi-04a`. [PR #13](https://github.com/chung6a8m/serenity-api/pull/13)
-- Trạng thái `VERIFIED` trong phạm vi synthetic local. Hồ sơ Markdown đi sau commit triển khai. Kiểm chứng sau tích hợp Main thuộc bước đóng increment.
+- **CLOSED — 05/12/2026 (Asia/Bangkok)** sau [PR #13](https://github.com/chung6a8m/serenity-api/pull/13) merge vào Main `56dd089313f0ae54e5f3b3bfa26fd6ab4b0820b3`. [Main push #47458688140](https://github.com/chung6a8m/serenity-api/actions/runs/47458688140), job `145478517773`, success: SQL/TestServer **196 PASS, 0 fail, 1 explicit skipped**; .NET SDK 19, TypeScript 20, web 3, tooling 6 PASS. Các run process/restore Windows vẫn **LOCAL_VERIFIED**.
 - Kiểm chứng local ngày 05/12/2026, Asia/Bangkok, Windows build 26300, .NET SDK 10.0.404, ASP.NET Core Runtime 10.0.15, Serenity 10.12.0, OpenIddict 7.10.1, SQL Server 2017 Developer 14.0.2150.2. Runner tiến trình dùng Node.js 26.13.1 và OpenSSL 4.1.0.
 - Managed profile dùng PFX RSA ký/mã hóa riêng, Data Protection ring bọc bằng certificate riêng, một đăng ký OAuth public có callback HTTPS chính xác và SQL Server chung cho hai migration owners. Development proof giữ cấu hình riêng. **0 patch Serenity core**.
 
@@ -66,3 +66,7 @@ OpenAPI Development xuất từ host vẫn khớp snapshot 1.2.0. [CI của comm
 Overlap được mở và đóng chủ đích trong rehearsal với token còn hạn. Lịch lưu và loại khóa dựa vào cửa sổ hiệu lực của môi trường. Restore SQL dùng TestServer, key ring đã bọc và Development OpenIddict credentials. Kestrel process proof kiểm riêng managed profile. Hướng dẫn restore yêu cầu giữ ingress đóng và đối chiếu độc lập các thay đổi account, password, quyền và client mất sau watermark.
 
 Kết quả áp dụng cho Windows loopback và dữ liệu synthetic. RTO/RPO, topology, ingress, log sink ACL và retention production còn cần kiểm chứng trong môi trường đích. `ACC-MUTATION-005` tiếp tục theo dõi tại SAPI-04B. [Runbook và lệnh tái lập](../../operations/sapi-04a-recovery.md)
+
+## Closeout sau tích hợp
+
+Main CI trên đúng merge SHA xác nhận build, publish host, OpenAPI, SDK, web build và SQL/TestServer regression. [Artifact `sapi-bootstrap`](https://github.com/chung6a8m/serenity-api/actions/runs/47458688140/artifacts/15906766573) có digest metadata SHA-256 `338f8295d373781f363ca97ac0a94a121aa56648348311dc1c14b4febec37608`; [`sapi-host`](https://github.com/chung6a8m/serenity-api/actions/runs/47458688140/artifacts/15906771550) có digest `9c88d53409f7e73ad3f53622a273c5e57c44bed7f1b8d8b28f042f7283ba384d`. Ca restore explicit 1/1 SQL thật thuộc local proof; không có trong 196 ca CI đã chạy. Các findings về DML readiness, browser CORS và truy xuất receipts đã được xử lý trong PR #13; ba review threads được resolved. [Milestone SAPI-04](../SAPI-04/closeout.md).

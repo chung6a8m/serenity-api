@@ -2,6 +2,8 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
+**[Baseline SAPI-00–04 đã CLOSED](docs/evidence/SAPI-00-04/closeout.md)** — 05/12/2026, trong phạm vi Development/synthetic một host (không phải production). [SAPI-04 milestone](docs/evidence/SAPI-04/closeout.md) đóng sau PR [#13](https://github.com/chung6a8m/serenity-api/pull/13) và [#14](https://github.com/chung6a8m/serenity-api/pull/14) merge. Main source `72c6fe602227439c97ca7d156823b28f1a5d0d17`; [Main CI #47477817573](https://github.com/chung6a8m/serenity-api/actions/runs/47477817573) SUCCESS: SQL/TestServer **197 PASS**, **1 explicit skipped** (restore riêng **1/1 local**), .NET SDK **19/19**, TypeScript **20/20**, web **3/3**, tooling **6/6**. Vẫn giữ mục tiêu **0 patch Serenity core**; evidence Windows/Chrome/SQL rehearsal là `LOCAL_VERIFIED`, Main CI là `CI_VERIFIED` không protected.
+
 **[SAPI-03 đã CLOSED](docs/evidence/SAPI-03/closeout.md)** trong phạm vi Development proof: PR #10–#11 đã merge; Main CI trên `fe553ec1f3c416c10de802c73fc2b46aac81fca3` đạt SQL/TestServer 186/186, .NET SDK/native 19/19, TypeScript 20/20, web 3/3 và tooling 6/6, 0 fail/skip. Warehouse CRUD sử dụng Serenity handlers/UoW, OpenAPI 1.2.0 và hai client độc lập. Chín acceptance ID chức năng đạt PASS · LOCAL_VERIFIED; mutation `ACC-MUTATION-005` có bằng chứng record scope tại [SAPI-04B](docs/evidence/SAPI-04B/closeout.md#acc-mutation-005--oracle-phạm-vi-bản-ghi). [Hồ sơ milestone](docs/evidence/SAPI-03/closeout.md).
 
 **[SAPI-02 đã CLOSED](docs/evidence/SAPI-02/closeout.md) trong phạm vi Development proof** sau khi PR #7–#9 merge và Main CI đạt lần lượt 125/125, 140/140, 170/170 SQL/TestServer tests. Host công bố OpenAPI 3.1 phiên bản 1.1.0 (bảy operation), SDK TypeScript/.NET độc lập và Lookup Warehouse có giới hạn, cùng phạm vi đọc với List/Retrieve. Xem [hồ sơ milestone](docs/evidence/SAPI-02/closeout.md), [kiểm kê endpoint](docs/evidence/SAPI-02C/endpoint-inventory.md) và [hướng dẫn bootstrap](docs/operations/bootstrap.md).
@@ -31,6 +33,8 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 | [Evidence policy](docs/verification/evidence-policy.md) | Cách ghi nhận kết quả, provenance và giới hạn xác nhận |
 | [Deployment và nâng cấp](docs/operations/deployment-and-upgrades.md) | Migration, khóa, restart, CI và compatibility |
 | [Upstream baseline](docs/references/upstream-baseline.md) | Nguồn đã đối chiếu, phiên bản và các điểm chưa kiểm chứng |
+| [Milestone SAPI-04](docs/evidence/SAPI-04/closeout.md) | Main post-merge CI, 04A/04B, upgrade/restore evidence và giới hạn |
+| [Baseline SAPI-00–04](docs/evidence/SAPI-00-04/closeout.md) | Tổng hợp cả năm milestone, acceptance và handoff |
 | [Kế hoạch SAPI-00](docs/superpowers/plans/2026-12-04-sapi-00-proof.md) | Công việc cụ thể cho ba increment chứng minh kiến trúc |
 
 ## ADR
@@ -49,9 +53,9 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 
 **SAPI-03A và SAPI-03B đã CLOSED** theo [closeout tích hợp](docs/evidence/SAPI-03/closeout.md). [Warehouse CRUD](docs/evidence/SAPI-03A/closeout.md) sử dụng Serenity handlers, optimistic concurrency, audit và record scope. [Web client](clients/web-probe/README.md) và [CLI .NET](clients/dotnet-probe/README.md) dùng OpenAPI 1.2.0, xử lý refresh, phân quyền và bản nháp theo subject; chi tiết local E2E tại [SAPI-03B](docs/evidence/SAPI-03B/closeout.md).
 
-**SAPI-04A đã kiểm chứng trên môi trường synthetic** với bản publish một host, restart Kestrel, rollover khóa, backup/restore SQL và khôi phục cleanup. [Hồ sơ SAPI-04A](docs/evidence/SAPI-04A/closeout.md) · [Runbook](docs/operations/sapi-04a-recovery.md).
+**[SAPI-04A CLOSED](docs/evidence/SAPI-04A/closeout.md)** trong phạm vi synthetic, gồm bản publish một host, restart Kestrel, rollover khóa, backup/restore SQL và khôi phục cleanup; Main CI đã đạt sau PR #13 merge. [Hồ sơ SAPI-04A](docs/evidence/SAPI-04A/closeout.md) · [Runbook](docs/operations/sapi-04a-recovery.md).
 
-**SAPI-04B đã kiểm chứng local** với rehearsal OpenIddict, rollback package/schema trên SQL thật và kiểm chứng lại Warehouse trên web và CLI .NET. [Hồ sơ SAPI-04B](docs/evidence/SAPI-04B/closeout.md) · [Runbook bàn giao](docs/operations/sapi-04b-handoff.md).
+**[SAPI-04B CLOSED](docs/evidence/SAPI-04B/closeout.md)** với rehearsal OpenIddict, rollback package/schema trên SQL thật, kiểm chứng lại Warehouse web/CLI .NET, review evidence và Main CI sau PR #14 merge. [Hồ sơ SAPI-04B](docs/evidence/SAPI-04B/closeout.md) · [Runbook bàn giao](docs/operations/sapi-04b-handoff.md).
 
 ## Phạm vi repository
 
