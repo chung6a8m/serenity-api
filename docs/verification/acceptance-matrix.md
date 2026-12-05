@@ -169,6 +169,8 @@ Tại closeout ngày 05/12/2026, target thực tế là OpenIddict `7.10.1 → 8
 | ACC-MUTATION-005 | SAPI-02A/03A | Bỏ điều kiện bản ghi hoặc khôi phục header skip CSRF chung | ACC-WH-002, ACC-BOUNDARY-003 | Test phát hiện đọc/ghi chéo hoặc mutation cookie thiếu antiforgery thành công | [PASS · LOCAL_VERIFIED, record-scope branch](../evidence/SAPI-04B/closeout.md#acc-mutation-005--oracle-phạm-vi-bản-ghi); CSRF mutant riêng NOT_VERIFIED; [hồi quy login, consent, logout và 4 đối chứng âm (LOCAL_VERIFIED)](../evidence/auth-defensive-regressions/closeout.md) |
 | ACC-MUTATION-006 | SAPI-01C | Đẩy việc ghi guard ra event sau commit hoặc chỉ giữ retry trong RAM | ACC-REVOKE-005/006 | Lỗi sau commit/crash làm test fail vì account change thiếu guard hoặc công việc bị mất | [PASS (LOCAL_VERIFIED)](../evidence/SAPI-01C/closeout.md) |
 
+PR #17 ghi nhận hồi quy HTTP và đối chứng âm ở lớp test theo phạm vi owner chấp thuận. Theo dõi mutation proof cho username và CSRF ở [issue #18](https://github.com/chung6a8m/serenity-api/issues/18). Hai nhánh đó vẫn `NOT_VERIFIED`.
+
 ## 12. Cách kết luận một increment
 
 Một increment chỉ hoàn thành khi các dòng gắn với nó đã có kết quả được đánh giá, các lỗi làm sai bất biến bảo mật đã được sửa và blocker được giải quyết hoặc loại khỏi scope có lý do cụ thể. Riêng yêu cầu upgrade thật của 04B là bắt buộc: không dùng thiếu target hoặc proof drift để coi yêu cầu đó đã được loại khỏi scope. Những dòng chạm hai increment được chứng minh sớm phần tương ứng và kiểm lại khi phần còn lại được triển khai; không đánh dấu PASS trọn dòng trước khi đủ tiền điều kiện.
