@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -11,6 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const dll = resolve(process.argv[2] ?? 'artifacts/sapi-04a/publish/SerenityApi.Web.dll');
 const candidateDll = process.argv[3] ? resolve(process.argv[3]) : undefined;
 const rollbackFile = process.argv[4] ? resolve(process.argv[4]) : undefined;
+const evidenceFile = process.argv[5] ? resolve(process.argv[5]) : undefined;
 const scratch = await mkdtemp(join(tmpdir(), 'sapi-04a-'));
 const database = 'SapiOperations_' + randomBytes(16).toString('hex');
 const cookieRing = join(scratch, 'cookie-ring');
@@ -26,6 +27,7 @@ const hash = createHash('sha512').update(password + salt).digest('base64').repla
 const markers = [password, pfxPassword, hash, salt];
 const logs = [];
 const processIds = new Set();
+const evidence = { formatVersion: 1, startedAt: new Date().toISOString(), inputs: {}, phases: {}, observations: [] };
 let stage = 'prepare synthetic certificates';
 let host;
 let authority;
@@ -40,8 +42,8 @@ function requireThat(condition, diagnostic = '') {
   if (!condition) throw new Error(diagnostic);
 }
 
-function sql(db, query) {
-  const result = spawnSync('sqlcmd.exe', ['-S', sqlServer, '-d', db, '-E', '-C', '-I', '-b', '-l', '5', '-X1', '-h', '-1', '-W'], {
+function sql(db, query, outputOptions = ['-h', '-1', '-W']) {
+  const result = spawnSync('sqlcmd.exe', ['-S', sqlServer, '-d', db, '-E', '-C', '-I', '-b', '-l', '5', '-X1', ...outputOptions], {
     input: 'SET NOCOUNT ON;\n' + query + '\nGO\n', encoding: 'utf8', windowsHide: true,
   });
   const errorNumber = /\bMsg (\d+)\b/.exec((result.stderr ?? '') + (result.stdout ?? ''))?.[1];
@@ -134,18 +136,27 @@ function migrate(executable, env) {
   requireThat(result.status === 0, 'migration exit ' + result.status + (sqlError ? ', SQL error ' + sqlError : ''));
 }
 
-function authSchema() {
-  return sql(database, `
-    SELECT CONCAT(t.name, '.', c.name, ':', TYPE_NAME(c.user_type_id), ':', c.max_length, ':', c.is_nullable)
-    FROM sys.tables AS t JOIN sys.columns AS c ON c.object_id = t.object_id
-    WHERE SCHEMA_NAME(t.schema_id) = 'auth' ORDER BY t.name, c.name;
-    SELECT CONCAT(OBJECT_NAME(parent_object_id), '.', name)
-    FROM sys.objects WHERE schema_id = SCHEMA_ID('auth') AND type IN ('PK', 'F') ORDER BY name;
-    SELECT CONCAT(OBJECT_NAME(i.object_id), '.', i.name, ':', i.is_unique, ':', i.filter_definition)
-    FROM sys.indexes AS i JOIN sys.tables AS t ON t.object_id = i.object_id
-    WHERE t.schema_id = SCHEMA_ID('auth') AND i.index_id > 0 ORDER BY t.name, i.name;
-    SELECT MigrationId FROM auth.__EFMigrationsHistory ORDER BY MigrationId;
-  `);
+function sqlSnapshot(query) {
+  // FOR JSON may span multiple sqlcmd rows. Restore those fragments before parsing.
+  const output = sql(database, query, ['-y', '0', '-w', '65535', '-f', '65001']);
+  return JSON.parse(output.replace(/\r?\n/g, ''));
+}
+
+function storeSnapshot(query) {
+  const rows = sqlSnapshot(query);
+  return {
+    counts: Object.fromEntries(Object.entries(rows).map(([table, items]) => [table, items.length])),
+    ...rows,
+  };
+}
+
+function requireSnapshot(actual, expected, description) {
+  const changed = Object.keys(expected).filter(key => JSON.stringify(actual[key]) !== JSON.stringify(expected[key]));
+  requireThat(changed.length === 0, description + ' (' + changed.join(', ') + ')');
+}
+
+async function digestFile(file) {
+  return createHash('sha256').update(await readFile(file)).digest('hex');
 }
 
 async function openIddictVersion(executable) {
@@ -302,12 +313,27 @@ function cleanupState(id) {
 }
 
 try {
+  requireThat(!evidenceFile || candidateDll, 'SQL snapshots require two different host packages');
+  let schemaQuery;
+  let stateQuery;
   if (candidateDll) {
     requireThat(rollbackFile, 'upgrade proof requires an EF downgrade SQL script');
     const baselineVersion = await openIddictVersion(dll);
     const candidateVersion = await openIddictVersion(candidateDll);
     requireThat(baselineVersion && candidateVersion && baselineVersion !== candidateVersion,
       'upgrade proof requires two different OpenIddict package versions');
+    [schemaQuery, stateQuery] = await Promise.all([
+      readFile(new URL('./operations-auth-schema.sql', import.meta.url), 'utf8'),
+      readFile(new URL('./operations-auth-state.sql', import.meta.url), 'utf8'),
+    ]);
+    evidence.inputs = {
+      baseline: { version: baselineVersion, entrypointSha256: await digestFile(dll) },
+      candidate: { version: candidateVersion, entrypointSha256: await digestFile(candidateDll) },
+      rollbackSha256: await digestFile(rollbackFile),
+      runnerSha256: await digestFile(new URL(import.meta.url)),
+      schemaQuerySha256: createHash('sha256').update(schemaQuery).digest('hex'),
+      stateQuerySha256: createHash('sha256').update(stateQuery).digest('hex'),
+    };
     console.log('OpenIddict rehearsal: ' + baselineVersion + ' -> ' + candidateVersion + ' -> ' + baselineVersion + '.');
   }
   const tls = certificate('sapi-kestrel', 7, 'digitalSignature,keyEncipherment',
@@ -329,7 +355,9 @@ try {
   sql('master', 'CREATE DATABASE [' + database + '];');
   databaseCreated = true;
   migrate(dll, initial);
-  const originalSchema = candidateDll ? authSchema() : undefined;
+  if (candidateDll) {
+    evidence.phases.baseline = { schema: sqlSnapshot(schemaQuery) };
+  }
   sql(database, `
     INSERT dbo.Users (Username, NormalizedUsername, DisplayName, Source, PasswordHash, PasswordSalt,
       InsertDate, InsertUserId, IsActive)
@@ -414,8 +442,13 @@ try {
   await stop();
   if (candidateDll) {
     stage = 'migrate the baseline SQL database offline with the candidate';
+    const before = { schema: sqlSnapshot(schemaQuery), state: storeSnapshot(stateQuery) };
+    evidence.phases.beforeUpgrade = before;
     migrate(candidateDll, persistent);
-    requireThat(authSchema() !== originalSchema, 'upgrade did not change the auth schema');
+    const after = { schema: sqlSnapshot(schemaQuery), state: storeSnapshot(stateQuery) };
+    evidence.phases.afterUpgrade = after;
+    requireThat(after.schema.migrations.length > before.schema.migrations.length, 'upgrade did not add a migration');
+    requireSnapshot(after.state, before.state, 'upgrade changed the shared auth store state');
     stage = 'start the candidate with the persisted database, issuer and keys';
   }
   await start(persistent, tls, candidateDll);
@@ -423,19 +456,27 @@ try {
     Origin: browserOrigin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type',
   } }), 204);
   requireThat(!defaultCors.headers['access-control-allow-origin'], 'managed browser CORS should be disabled by default');
-  expected(await warehouse(active), 200);
-  expected(await warehouse(descendant), 401);
-  rejectedRefresh(await refresh(descendant));
+  const activeAccess = expected(await warehouse(active), 200);
+  const revokedAccess = expected(await warehouse(descendant), 401);
+  const revokedRefresh = await refresh(descendant);
+  rejectedRefresh(revokedRefresh);
   const pending = cleanupState(revokedFamily.SessionId);
   requireThat(pending[0] === 1 && pending[1] >= attempts && pending[2] === 0 && pending[3] === 1,
     'pending cleanup was lost across restart');
-  const rotated = readTokens(expected(await refresh(active), 200));
+  const activeRefresh = expected(await refresh(active), 200);
+  const rotated = readTokens(activeRefresh);
   const afterRestart = await currentFamily(rotated);
   requireThat(afterRestart.SessionId === originalFamily.SessionId &&
     afterRestart.CreatedAt === originalFamily.CreatedAt && afterRestart.AbsoluteExpiresAt === originalFamily.AbsoluteExpiresAt,
     'refresh moved the original absolute expiry');
   const oldPair = await issue(cookies, false);
   const oldForRefresh = await issue(cookies, false);
+  evidence.observations.push({
+    phase: 'startup after cutover', processOrdinal: processIds.size,
+    activeAccessStatus: activeAccess.status, activeRefreshStatus: activeRefresh.status,
+    revokedAccessStatus: revokedAccess.status, revokedRefreshStatus: revokedRefresh.status,
+    originalCookieAccepted: true, absoluteDeadlinePreserved: true, pendingCleanup: pending,
+  });
   console.log('Restart: original browser cookie, bearer and refresh survived; absolute deadline unchanged; revoked family stayed blocked.');
 
   stage = 'recover and confirm worker completion in SQL';
@@ -454,25 +495,41 @@ try {
     recovered[3] === 0 && recovered[4] === 0, 'protocol cleanup did not complete');
   requireThat(logs.join('').includes('Revocation cleanup backlog is stale for TokenFamily'),
     'aged cleanup backlog did not produce a warning');
+  evidence.observations.push({ phase: 'cleanup', beforeCutover: [revoked, attempts, completed, validGrants, validTokens], recovered });
   console.log('Cleanup: SQL rejected protocol revocation after guard commit; replacement worker drained persisted work after recovery.');
 
   if (candidateDll) {
     stage = 'roll back the auth schema and host package on the candidate-used SQL database';
     await stop();
+    const before = { schema: sqlSnapshot(schemaQuery), state: storeSnapshot(stateQuery) };
+    evidence.phases.beforeRollback = before;
+    requireThat(Object.values(before.state.counts).every(count => count > 0), 'missing shared auth store records before rollback');
     // The EF CLI writes a UTF-8 BOM, but sqlcmd receives this script on stdin.
     sql(database, (await readFile(rollbackFile, 'utf8')).replace(/^\uFEFF/, ''));
-    requireThat(authSchema() === originalSchema, 'downgrade did not restore auth schema metadata');
+    const after = { schema: sqlSnapshot(schemaQuery), state: storeSnapshot(stateQuery) };
+    evidence.phases.afterRollback = after;
+    requireSnapshot(after.schema, evidence.phases.baseline.schema, 'downgrade did not restore auth schema metadata');
+    requireSnapshot(after.state, before.state, 'downgrade changed the shared auth store state');
     await start(persistent, tls);
-    expected(await http('/health/ready'), 200);
-    const list = JSON.parse(expected(await warehouse(rotated), 200).data);
+    const ready = expected(await http('/health/ready'), 200);
+    const warehouseResponse = expected(await warehouse(rotated), 200);
+    const list = JSON.parse(warehouseResponse.data);
     requireThat(list.Entities.some(row => row.Code === 'RESTART-1'), 'baseline Warehouse row missing after rollback');
-    const continued = await currentFamily(readTokens(expected(await refresh(rotated), 200)));
+    const refreshResponse = expected(await refresh(rotated), 200);
+    const continued = await currentFamily(readTokens(refreshResponse));
     requireThat(continued.SessionId === originalFamily.SessionId &&
       continued.AbsoluteExpiresAt === originalFamily.AbsoluteExpiresAt, 'rollback changed the original session');
-    expected(await warehouse(descendant), 401);
-    rejectedRefresh(await refresh(descendant));
+    const deniedAccess = expected(await warehouse(descendant), 401);
+    const deniedRefresh = await refresh(descendant);
+    rejectedRefresh(deniedRefresh);
     await issue(cookies, false);
-    console.log('Schema and package rollback: schema metadata matched; original Warehouse row, candidate-issued tokens and browser authentication worked; revocation persisted.');
+    evidence.observations.push({
+      phase: 'startup after rollback', processOrdinal: processIds.size, readyStatus: ready.status,
+      warehouseStatus: warehouseResponse.status, activeRefreshStatus: refreshResponse.status,
+      revokedAccessStatus: deniedAccess.status, revokedRefreshStatus: deniedRefresh.status,
+      originalCookieAccepted: true, baselineWarehousePresent: true, absoluteDeadlinePreserved: true,
+    });
+    console.log('Schema and package rollback: catalog definitions and shared store state matched; Warehouse, candidate-issued tokens, cookie and revocation checked.');
   }
 
   stage = 'activate new keys with old keys retained for overlap';
@@ -546,6 +603,14 @@ try {
     'credential marker appeared in captured output');
   console.log('Managed package: no Development proof route; missing signing or cookie keys prevented startup; credential scan passed.');
   console.log('Process proof: ' + processIds.size + ' distinct real Kestrel processes on one HTTPS issuer.');
+  if (evidenceFile) {
+    stage = 'write allowlisted SQL and process snapshots';
+    const receipt = JSON.stringify({
+      ...evidence, finishedAt: new Date().toISOString(), processCount: processIds.size,
+    }, null, 2) + '\n';
+    requireThat(!markers.some(marker => marker && receipt.includes(marker)), 'credential marker appeared in evidence');
+    await writeFile(evidenceFile, receipt, { flag: 'wx' });
+  }
 } catch (failure) {
   // Only diagnostics assembled above are safe to print. Native errors can echo credentials.
   console.error('Operations process proof failed at: ' + stage +

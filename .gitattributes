@@ -6,6 +6,7 @@
 *.yaml text eol=lf
 *.sh text eol=lf
 *.mjs text eol=lf
+scripts/operations-auth-*.sql text eol=lf
 *.toml text eol=lf
 *.props text eol=lf
 *.targets text eol=lf
