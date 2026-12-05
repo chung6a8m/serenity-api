@@ -459,7 +459,8 @@ try {
   if (candidateDll) {
     stage = 'roll back the auth schema and host package on the candidate-used SQL database';
     await stop();
-    sql(database, await readFile(rollbackFile, 'utf8'));
+    // The EF CLI writes a UTF-8 BOM, but sqlcmd receives this script on stdin.
+    sql(database, (await readFile(rollbackFile, 'utf8')).replace(/^\uFEFF/, ''));
     requireThat(authSchema() === originalSchema, 'downgrade did not restore auth schema metadata');
     await start(persistent, tls);
     expected(await http('/health/ready'), 200);
