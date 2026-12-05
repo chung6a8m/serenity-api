@@ -69,3 +69,7 @@ Hai regression chạy ngày 05/12/2026 theo Asia/Bangkok với source `fa25cb6f9
 - **Bảo toàn bản nháp CLI**. `new` và `edit` giữ nguyên bản nháp đã chỉnh sửa và hướng người dùng chạy `discard` hoặc `save`. Proof thực hiện cả hai lệnh bị chặn, rồi kiểm tra chuyển bản nháp sau `discard` và giữ trường hợp `Note: null` đã nhập.
 
 Log local `artifacts/sapi03b-review/warehouse-e2e.txt` có SHA-256 `c9213fafc6f8145a87b02687bd5057b0cd1afff7cc1a607b6db5429d7b5607a8`. Driver Chrome/Kestrel và DPAPI Windows vẫn thuộc kiểm chứng local.
+
+## Kiểm chứng sau review PR #16
+
+Regression đối soát Create Warehouse đã chạy trên SHA ứng dụng `2ab474b86bf1f2f5e2b28a344c02cdb1d9659f20` và đạt **PASS · LOCAL_VERIFIED**. Hồ sơ ghi môi trường, lệnh, exit status, assertions browser/SQL và log đã rà soát. [Bằng chứng đối soát Create Warehouse](warehouse-create-reconciliation.md)
