@@ -248,6 +248,9 @@ try {
     `), '1');
     register(4, 'legacy-web', 'Web', web + '/callback', web);
     env.Authentication__Clients__4__AllowedScopes__1 = 'warehouse.write';
+    register(5, 'admin-web', 'Web', web + '/callback', web);
+    env.Authentication__Clients__5__AllowedScopes__0 = 'administration.read';
+    env.Authentication__Clients__5__AllowedScopes__1 = 'administration.write';
     assert.match(command(['--reconcile-clients', 'plan']), /Unchanged legacy-web generation 1/);
     console.log('Pinned baseline upgrade retained membership and grants, backfilled Versions and adopted the original application.');
   }
@@ -469,19 +472,27 @@ try {
         const root = process.env.SAPI_PACKED_CONSUMER_ROOT;
         assert.equal(typeof root, 'string');
         const { verifyPackedConsumers } = await import('../clients/administration-examples/proof.mjs');
+        async function authorizePacked(kind, username, password, admin = false) {
+          const context = await browser.newContext({ ignoreHTTPSErrors: true });
+          try {
+            const browserClient = kind === 'typescript';
+            const clientId = browserClient ? (admin ? 'admin-web' : 'web-client') : 'native-client';
+            const request = authorization(authority, clientId, (browserClient ? web : native) + '/callback', 'S256',
+              admin ? 'administration.read administration.write offline_access' : undefined);
+            const code = await grant(context, request, username, password);
+            const response = await context.request.post(tokenUrl, { form: code.form });
+            return checkTokens({ status: response.status(), json: await response.json() }).access_token;
+          } finally {
+            await context.close();
+          }
+        }
         await verifyPackedConsumers({
-          root, authority, token: rotated.access_token,
-          async authorizeSubject(username, password) {
-            const context = await browser.newContext({ ignoreHTTPSErrors: true });
-            try {
-              const request = authorization(authority, 'native-client', native + '/callback');
-              const code = await grant(context, request, username, password);
-              const response = await context.request.post(tokenUrl, { form: code.form });
-              return checkTokens({ status: response.status(), json: await response.json() }).access_token;
-            } finally {
-              await context.close();
-            }
+          root, authority,
+          adminTokens: {
+            typescript: await authorizePacked('typescript', 'admin', rootPassword, true),
+            dotnet: rotated.access_token,
           },
+          authorizeSubject: authorizePacked,
           committedCounts(userId) {
             const counts = sql(database, `
               SELECT CONCAT(

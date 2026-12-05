@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline';
 import { getCACertificates } from 'node:tls';
 import { writeFile } from 'node:fs/promises';
 
-export async function verifyPackedConsumers({ root, authority, token, authorizeSubject, committedCounts }) {
+export async function verifyPackedConsumers({ root, authority, adminTokens, authorizeSubject, committedCounts }) {
   const trusted = spawnSync('dotnet', ['dev-certs', 'https', '--check', '--trust'], {
     encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
   });
@@ -32,7 +32,7 @@ export async function verifyPackedConsumers({ root, authority, token, authorizeS
         ...cleanEnvironment,
         NODE_EXTRA_CA_CERTS: certificatePath,
         SAPI_CONSUMER_AUTHORITY: authority,
-        SAPI_CONSUMER_ADMIN_BEARER: token,
+        SAPI_CONSUMER_ADMIN_BEARER: adminTokens[kind],
         SAPI_CONSUMER_USERNAME: username,
         SAPI_CONSUMER_PASSWORD: password,
       },
@@ -56,7 +56,7 @@ export async function verifyPackedConsumers({ root, authority, token, authorizeS
         if (match && userId === undefined) {
           userId = Number(match[1]);
           assert.equal(Number.isSafeInteger(userId) && userId <= 2147483647, true);
-          child.stdin.end((await authorizeSubject(username, password)) + '\n');
+          child.stdin.end((await authorizeSubject(kind, username, password)) + '\n');
         } else if (line === 'PASS') {
           pass = true;
         }
