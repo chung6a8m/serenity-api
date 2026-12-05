@@ -23,7 +23,7 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 | SAPI-02C | Lookup, giới hạn truy vấn và phạm vi endpoints phụ được kiểm soát | 02B | [CLOSED](../evidence/SAPI-02C/closeout.md) |
 | SAPI-03A | Warehouse CRUD hoàn chỉnh qua Serenity handlers | 02C | [CLOSED](../evidence/SAPI-03/closeout.md) · [local proof](../evidence/SAPI-03A/closeout.md) |
 | SAPI-03B | Web và .NET client dùng cùng API xuyên suốt | 03A | [CLOSED](../evidence/SAPI-03/closeout.md) · [local proof](../evidence/SAPI-03B/closeout.md) |
-| SAPI-04A | Restart, khóa, migration và lỗi hạ tầng có recovery | 03B | NOT_STARTED |
+| SAPI-04A | Restart, khóa, migration và lỗi hạ tầng có recovery | 03B | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-04A/closeout.md) |
 | SAPI-04B | Kiểm chứng nâng cấp và bàn giao baseline | 04A | NOT_STARTED |
 
 SAPI-00 đóng với 11 acceptance IDs đã có PASS theo ma trận (giữ provenance gốc), Main CI của các PR #1–#3 lần lượt đạt 8/8, 22/22, 42/42. Browser proofs là LOCAL_VERIFIED; các ca lifecycle, SDK, Warehouse write và production còn theo roadmap. Xem [hồ sơ milestone](../evidence/SAPI-00/closeout.md).
@@ -58,7 +58,7 @@ Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào t�
 
 ## Công việc tiếp theo có thể giao ngay
 
-**SAPI-04A — Recovery và vận hành một host** bắt đầu từ Main đã đóng SAPI-03. Giữ lại giới hạn E2E native, mutation proof và chính sách artifact đã ghi trong [hồ sơ SAPI-03](../evidence/SAPI-03/closeout.md); không ngầm nâng chúng thành kiểm chứng production.
+**SAPI-04B — Nâng cấp và closeout baseline** tiếp nối SAPI-04A sau khi PR 04A được tích hợp và kiểm chứng trên Main. Giữ lại giới hạn E2E native và `ACC-MUTATION-005` từ [hồ sơ SAPI-03](../evidence/SAPI-03/closeout.md). SAPI-04B vẫn cần rehearsal với candidate upstream thật.
 
 ## Ngoài baseline hiện tại
 

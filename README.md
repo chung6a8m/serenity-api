@@ -47,7 +47,9 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 
 **SAPI-02A — HTTP/CSRF**, **SAPI-02B — OpenAPI/SDK** và **SAPI-02C — Lookup/limits/inventory** đã CLOSED theo [hồ sơ SAPI-02](docs/evidence/SAPI-02/closeout.md). CI trên source tích hợp cuối xác nhận SQL/TestServer 170/170, .NET SDK 17/17, TypeScript SDK 19/19 và tooling 6/6. Các chứng minh Chrome/Kestrel HTTPS của SAPI-02 giữ mức LOCAL_VERIFIED.
 
-**SAPI-03A và SAPI-03B đã CLOSED** theo [closeout tích hợp](docs/evidence/SAPI-03/closeout.md). [Warehouse CRUD](docs/evidence/SAPI-03A/closeout.md) sử dụng Serenity handlers, optimistic concurrency, audit và record scope. [Web client](clients/web-probe/README.md) và [CLI .NET](clients/dotnet-probe/README.md) dùng OpenAPI 1.2.0, xử lý refresh, phân quyền và bản nháp theo subject; chi tiết local E2E tại [SAPI-03B](docs/evidence/SAPI-03B/closeout.md). **SAPI-04A** tiếp theo kiểm chứng phục hồi, khóa và vận hành host.
+**SAPI-03A và SAPI-03B đã CLOSED** theo [closeout tích hợp](docs/evidence/SAPI-03/closeout.md). [Warehouse CRUD](docs/evidence/SAPI-03A/closeout.md) sử dụng Serenity handlers, optimistic concurrency, audit và record scope. [Web client](clients/web-probe/README.md) và [CLI .NET](clients/dotnet-probe/README.md) dùng OpenAPI 1.2.0, xử lý refresh, phân quyền và bản nháp theo subject; chi tiết local E2E tại [SAPI-03B](docs/evidence/SAPI-03B/closeout.md).
+
+**SAPI-04A đã kiểm chứng trên môi trường synthetic** với bản publish một host, restart Kestrel, rollover khóa, backup/restore SQL và khôi phục cleanup. [Hồ sơ SAPI-04A](docs/evidence/SAPI-04A/closeout.md) · [Runbook](docs/operations/sapi-04a-recovery.md).
 
 ## Phạm vi repository
 

@@ -1,6 +1,6 @@
 ﻿# Increment cards
 
-Trạng thái hiện tại gồm **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**, **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)** và **[SAPI-02 CLOSED](../evidence/SAPI-02/closeout.md)** (gồm **[02A](../evidence/SAPI-02A/closeout.md)**, **[02B](../evidence/SAPI-02B/closeout.md)**, **[02C](../evidence/SAPI-02C/closeout.md)**). **[SAPI-03 CLOSED](../evidence/SAPI-03/closeout.md)** (bao gồm [03A](../evidence/SAPI-03A/closeout.md) và [03B](../evidence/SAPI-03B/closeout.md)). Các increment từ SAPI-04A giữ `NOT_STARTED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
+Trạng thái hiện tại gồm **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**, **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)** và **[SAPI-02 CLOSED](../evidence/SAPI-02/closeout.md)** (gồm **[02A](../evidence/SAPI-02A/closeout.md)**, **[02B](../evidence/SAPI-02B/closeout.md)**, **[02C](../evidence/SAPI-02C/closeout.md)**). **[SAPI-03 CLOSED](../evidence/SAPI-03/closeout.md)** (bao gồm [03A](../evidence/SAPI-03A/closeout.md) và [03B](../evidence/SAPI-03B/closeout.md)). **[SAPI-04A VERIFIED](../evidence/SAPI-04A/closeout.md)** trong phạm vi synthetic local. SAPI-04B giữ `NOT_STARTED`. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
 
 Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi chung: source/fixtures synthetic, một host, không deployment production. Người triển khai đọc [owner decisions](../decisions/owner-decisions.md) và tài liệu kỹ thuật liên quan; không suy diễn card thành một framework mới.
 
@@ -224,6 +224,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 **Hoàn thành khi:** cả hai client đạt cùng kết quả CRUD/errors/permission; không cần `corelib` hoặc Razor/DynamicScript UI để gọi business API; đổi user không dùng lại dữ liệu/authorization cache của user trước.
 
 ## SAPI-04A — Recovery và vận hành một host
+
+**Trạng thái:** [VERIFIED trong phạm vi synthetic local](../evidence/SAPI-04A/closeout.md). Phần tích hợp Main theo PR riêng.
 
 **Mục tiêu:** baseline tiếp tục đúng sau restart, lỗi hạ tầng và thay khóa.
 
