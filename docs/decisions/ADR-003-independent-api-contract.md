@@ -4,8 +4,8 @@
 |---|---|
 | Ngày | 2026-12-04, Asia/Bangkok |
 | Trạng thái quyết định | `ACCEPTED` cho baseline kiến trúc |
-| Trạng thái triển khai | Proof đọc Warehouse ở `SAPI-00C`. [OpenAPI v1 và SDK cho các operation hiện có](../contracts/client-integration.md#9-sdk-version-và-quy-trình-phát-hành) ở `SAPI-02B`. |
-| Bằng chứng chạy thực tế | [Payload HTTP và OpenAPI thí điểm](../contracts/api-contract.md#1-trạng-thái-và-phạm-vi) |
+| Trạng thái triển khai | Baseline SAPI-00–04 `CLOSED`: OpenAPI 3.1 / contract 1.2.0, DTO me/session, Warehouse CRUD và SDK/client TypeScript/.NET trong phạm vi Development proof |
+| Bằng chứng chạy thực tế | [SAPI-02 contract/SDK](../evidence/SAPI-02/closeout.md), [SAPI-03 CRUD và hai client](../evidence/SAPI-03/closeout.md), [API contract](../contracts/api-contract.md#1-trạng-thái-và-phạm-vi) |
 | Định nghĩa contract chi tiết | [api-contract](../contracts/api-contract.md) |
 
 ## Bối cảnh
@@ -95,7 +95,7 @@ Tái sử dụng Row giúp tránh mapping không cần thiết, nhưng cũng là
 
 Proof tối thiểu gồm một CRUD native, một DTO endpoint, OpenAPI khớp JSON thật và SDK độc lập chạy được authentication/business request theo baseline. Kiểm tra positive/negative responses, cookie-only rejection, permission failure, nullability và field visibility. Các tiêu chí và bằng chứng nằm ở [acceptance matrix](../verification/acceptance-matrix.md).
 
-[SAPI-00C](../evidence/SAPI-00C/closeout.md) đã CLOSED cho List/Retrieve, OpenAPI specimen và hai probe độc lập. DTO endpoint, SDK contract đầy đủ, các thao tác ghi và những acceptance tương ứng vẫn `NOT_VERIFIED`. Nếu công cụ OpenAPI/SDK không biểu diễn được contract native chính xác, điều chỉnh tooling hoặc DTO của boundary đó; không tuyên bố toàn bộ client independence đã đạt từ việc compile backend.
+[SAPI-02](../evidence/SAPI-02/closeout.md) và [SAPI-03](../evidence/SAPI-03/closeout.md) đã CLOSED cho các DTO me/session, OpenAPI/SDK và Warehouse CRUD cùng hai client độc lập. [Baseline SAPI-00–04](../evidence/SAPI-00-04/closeout.md) giữ phạm vi Development/synthetic và provenance của từng proof; native SQL/Kestrel `503` và mất ACK refresh còn theo [backlog bàn giao](../operations/sapi-04b-handoff.md#backlog-kỹ-thuật). File/upload/export và hợp đồng tenant sản phẩm chưa nằm trong phạm vi đã chứng minh. Khi mở thêm boundary, tiếp tục đối chiếu JSON thực tế và SDK theo các tiêu chí trên.
 
 [^endpoint]: [ServiceEndpoint](https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/web/Mvc/ServiceEndpoints/ServiceEndpoint.cs), [Serene project với server typings build](https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/serene/src/Serene.Web/Serene.Web.csproj).
 [^row]: [RowJsonConverter](https://github.com/serenity-is/Serenity/blob/96f7432b8a8616bc545c010dcc47346d38a6c21b/src/services/Entity/Row/RowJsonConverter.cs).

@@ -6,7 +6,7 @@ Tài liệu này là mục lục và thứ tự thực hiện; [increment cards]
 
 ## Kết quả chương trình
 
-Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh token qua OpenIddict, sử dụng được từ ít nhất hai client không phụ thuộc runtime frontend Serenity. Mục tiêu 0 patch core phải được chứng minh. Warehouse là vertical slice dùng để kiểm chứng các ranh giới này.
+Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh token qua OpenIddict, sử dụng được từ ít nhất hai client không phụ thuộc runtime frontend Serenity. Kết quả 0 patch core trong phạm vi baseline được ghi ở [inventory SAPI-04B](../evidence/SAPI-04B/inventory.md). Warehouse là vertical slice đã dùng để kiểm chứng các ranh giới này.
 
 ## Các increment
 
@@ -26,11 +26,11 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 | SAPI-04A | Restart, khóa, migration và lỗi hạ tầng có recovery | 03B | [CLOSED](../evidence/SAPI-04A/closeout.md) · [Main CI](https://github.com/chung6a8m/serenity-api/actions/runs/47458688140) |
 | SAPI-04B | Kiểm chứng nâng cấp và bàn giao baseline | 04A | [CLOSED](../evidence/SAPI-04B/closeout.md) · [Main CI](https://github.com/chung6a8m/serenity-api/actions/runs/47477817573) |
 
-SAPI-00 đóng với 11 acceptance IDs đã có PASS theo ma trận (giữ provenance gốc), Main CI của các PR #1–#3 lần lượt đạt 8/8, 22/22, 42/42. Browser proofs là LOCAL_VERIFIED; các ca lifecycle, SDK, Warehouse write và production còn theo roadmap. Xem [hồ sơ milestone](../evidence/SAPI-00/closeout.md).
+SAPI-00 đóng với 11 acceptance IDs đã có PASS theo ma trận (giữ provenance gốc), Main CI của các PR #1–#3 lần lượt đạt 8/8, 22/22, 42/42. Browser proofs giữ mức LOCAL_VERIFIED; lifecycle, SDK và Warehouse writes được hoàn tất ở các milestone 01–03 bên dưới, còn production nằm ngoài baseline. Xem [hồ sơ milestone](../evidence/SAPI-00/closeout.md).
 
 SAPI-01 đóng với 27 ID chức năng PASS theo ma trận, bốn dòng mutation thuộc riêng 01A–01C đã ghi PASS và nhánh cache quyền của ACC-MUTATION-004 có bằng chứng local (nhánh mutant username chưa kiểm chứng). PR #4–#6 đã merge; Main CI lần lượt đạt 60/60, 84/84, 110/110. Giữ nguyên provenance của browser/process/mutation proofs và các giới hạn chưa kiểm chứng. Xem [hồ sơ milestone SAPI-01](../evidence/SAPI-01/closeout.md).
 
-SAPI-02 đóng với PR #7–#9 đã merge, Main CI trên ba commit tích hợp đạt lần lượt 125/125, 140/140, 170/170 SQL/TestServer tests. Kết quả cuối còn .NET SDK 17/17, TypeScript SDK 19/19 và contract tooling 6/6. Theo [closeout SAPI-02](../evidence/SAPI-02/closeout.md), 14 acceptance ID PASS (LOCAL_VERIFIED), ACC-FILES-002 NOT_APPLICABLE do file capability đóng; ACC-MUTATION-005 được hoàn tất ở [SAPI-04B](../evidence/SAPI-04B/closeout.md#acc-mutation-005--oracle-phạm-vi-bản-ghi), và các acceptance Warehouse writes thuộc SAPI-03A. Không suy diễn local browser proof thành CI hay production proof.
+SAPI-02 đóng với PR #7–#9 đã merge, Main CI trên ba commit tích hợp đạt lần lượt 125/125, 140/140, 170/170 SQL/TestServer tests. Kết quả cuối còn .NET SDK 17/17, TypeScript SDK 19/19 và contract tooling 6/6. Theo [closeout SAPI-02](../evidence/SAPI-02/closeout.md), 14 acceptance ID PASS (LOCAL_VERIFIED), ACC-FILES-002 NOT_APPLICABLE do file capability đóng; nhánh record scope của ACC-MUTATION-005 được hoàn tất ở [SAPI-04B](../evidence/SAPI-04B/closeout.md#acc-mutation-005--oracle-phạm-vi-bản-ghi), và các acceptance Warehouse writes thuộc SAPI-03A. Không suy diễn local browser proof thành CI hay production proof.
 
 SAPI-03 đã đóng sau PR #10–#11 và Main CI tại `fe553ec1f3c416c10de802c73fc2b46aac81fca3`: SQL/TestServer **186/186**, .NET SDK/native **19/19**, TypeScript **20/20**, web **3/3** và tooling **6/6** PASS, không fail/skip. Chín acceptance ID chức năng ở 03A/03B có proof `LOCAL_VERIFIED`, không suy diễn thành browser E2E trên CI. `ACC-MUTATION-005` đã có bằng chứng mutation phạm vi bản ghi ở [SAPI-04B](../evidence/SAPI-04B/closeout.md#acc-mutation-005--oracle-phạm-vi-bản-ghi). Xem [hồ sơ milestone SAPI-03](../evidence/SAPI-03/closeout.md).
 

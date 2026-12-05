@@ -4,8 +4,8 @@
 |---|---|
 | Ngày | 2026-12-04, Asia/Bangkok |
 | Trạng thái quyết định | `ACCEPTED` cho baseline kiến trúc |
-| Trạng thái triển khai | Proof SAPI-00 `CLOSED`; chưa nghiệm thu toàn bộ CRUD/production |
-| Bằng chứng chạy thực tế | [SAPI-00 closeout](../evidence/SAPI-00/closeout.md): 0 patch core, read-only proof; Main CI và local evidence |
+| Trạng thái triển khai | Baseline SAPI-00–04 `CLOSED` trong phạm vi Development/synthetic một host, gồm Warehouse CRUD; production chưa nghiệm thu |
+| Bằng chứng chạy thực tế | [Closeout baseline](../evidence/SAPI-00-04/closeout.md) và [inventory SAPI-04B](../evidence/SAPI-04B/inventory.md): 0 patch core; phân biệt CI và local evidence theo source |
 | Liên quan | [Overview](../architecture/overview.md), [upstream baseline](../references/upstream-baseline.md) |
 
 ## Bối cảnh
@@ -22,7 +22,7 @@ Tuy nhiên, template không phải sản phẩm API hoàn chỉnh cho yêu cầu
 
 Host dùng .NET 10 và package Serenity từ source baseline tag `10.12.0`, commit `96f7432b8a8616bc545c010dcc47346d38a6c21b`. Pin NuGet cụ thể được xác minh trong `SAPI-00A`; không dùng floating versions hoặc nhầm version của template với version của framework.
 
-Mục tiêu là **không patch Serenity core**. Trong tài liệu hiện tại đây là giả thuyết cần chứng minh. Implementation phải ưu tiên registration, policy, subclass, handler, behavior hoặc adapter thuộc ứng dụng trước khi đề xuất thay source upstream.
+Mục tiêu là **không patch Serenity core**. [Baseline SAPI-00–04](../evidence/SAPI-00-04/closeout.md) đã chứng minh mục tiêu này trong phạm vi Development/synthetic. Các increment tiếp theo tiếp tục ưu tiên registration, policy, subclass, handler, behavior hoặc adapter thuộc ứng dụng trước khi đề xuất thay source upstream.
 
 Các tên package server được đối chiếu từ source v10: `Serenity.Net.Core`, `Serenity.Net.Services`, `Serenity.Net.Web`. Không lập kế hoạch dựa trên các package `Data`/`Entity` riêng chỉ vì namespace cũ. Danh sách direct/transitive references cuối cùng được lưu cùng bằng chứng restore.[^server]
 
@@ -30,7 +30,7 @@ Các tên package server được đối chiếu từ source v10: `Serenity.Net.
 
 Các module user/role/permission của Serene là application-owned seed. Giữ nguồn gốc, version và danh sách file thay đổi để so sánh khi nâng cấp. Thay đăng ký auth, bổ sung endpoint hoặc điều chỉnh module Serene trong repository này không yêu cầu một fork Serenity core.
 
-Tag source `10.12.0` chứa thư mục `serene/`, nhưng metadata tại tag ghi `SereneTemplateVersion=10.11.0.0`. Vì vậy không giả định có package `Serene.Templates` phiên bản `10.12.0`; cách scaffold hoặc seed phải được đối chiếu chính xác trong `SAPI-00A`.[^versions]
+Tag source `10.12.0` chứa thư mục `serene/`, nhưng metadata tại tag ghi `SereneTemplateVersion=10.11.0.0`. Vì vậy không giả định có package `Serene.Templates` phiên bản `10.12.0`; cách seed và provenance đã được đối chiếu trong [SAPI-00A](../evidence/SAPI-00A/closeout.md).[^versions]
 
 ### 3. Một host, module gọn
 
