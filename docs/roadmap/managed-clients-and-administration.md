@@ -188,7 +188,7 @@ Mỗi increment xuất SDK và tests liên quan ngay. 07E kiểm thêm `npm pack
 | Increment | Đầu ra có thể review độc lập | Phụ thuộc | Trạng thái |
 | --- | --- | --- | --- |
 | **SAPI-05A** | Registry nhiều managed public clients, reconcile/migration, callback/CORS và lifecycle guards phía host | Baseline 00–04 | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-05A/closeout.md) |
-| **SAPI-05B** | Profile cấu hình và OAuth integration của hai SDK/probe; native ephemeral loopback; managed web/native HTTP proof | 05A | NOT_STARTED |
+| **SAPI-05B** | Profile cấu hình và OAuth integration của hai SDK/probe; native ephemeral loopback; managed web/native HTTP proof | 05A | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-05B/closeout.md) |
 | **SAPI-06A** | `/me` Permissions/Operations Warehouse + session, contract 1.3 và cả hai SDK | 05A | NOT_STARTED |
 | **SAPI-07A** | Bootstrap root, admin scopes/policy, Version schema; User/Role/association reads và catalog + SDK | 05A, 06A | NOT_STARTED |
 | **SAPI-07B** | User Create/Update/IsActive/Delete/SetPassword, Version, revocation, root safeguards và SDK | 07A | NOT_STARTED |
