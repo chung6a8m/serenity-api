@@ -11,16 +11,37 @@
     "timeZone": "Asia/Bangkok (UTC+07:00)"
   },
   "result": "LOCAL_VERIFIED",
+  "rawAuthorityReceiptEncoding": "UTF-8 without BOM",
   "rawAuthorityReceipts": [
     {
       "file": "authority-1.jsonl",
-      "sha256": "e0c8de5d1ddc63acb46c282283fcab3fb944aa260ecd17e2ac867126905fe70e",
-      "records": 22
+      "records": 22,
+      "repositoryBlob": {
+        "eol": "LF",
+        "bytes": 11417,
+        "sha256": "5e33980571619686b61347ca7e364855d5ed659f1bb3102aa03790e91fa30532"
+      },
+      "localArchiveEntry": {
+        "path": "concurrency/authority-1.jsonl",
+        "eol": "CRLF",
+        "bytes": 11439,
+        "sha256": "e0c8de5d1ddc63acb46c282283fcab3fb944aa260ecd17e2ac867126905fe70e"
+      }
     },
     {
       "file": "authority-2.jsonl",
-      "sha256": "e0c8de5d1ddc63acb46c282283fcab3fb944aa260ecd17e2ac867126905fe70e",
-      "records": 22
+      "records": 22,
+      "repositoryBlob": {
+        "eol": "LF",
+        "bytes": 11417,
+        "sha256": "5e33980571619686b61347ca7e364855d5ed659f1bb3102aa03790e91fa30532"
+      },
+      "localArchiveEntry": {
+        "path": "concurrency/authority-2.jsonl",
+        "eol": "CRLF",
+        "bytes": 11439,
+        "sha256": "e0c8de5d1ddc63acb46c282283fcab3fb944aa260ecd17e2ac867126905fe70e"
+      }
     }
   ],
   "checks": [
@@ -374,5 +395,11 @@
     "sourceSha": "96870a3bc0666c25b6053a243e75a6f0b6701e24",
     "reason": "Pinned image manifest unknown (125)"
   },
-  "reviewLimitation": "Raw receipts above are accessible from the PR; independent acceptance of their observed results is pending."
+  "independentReview": {
+    "reviewedHead": "71b1d9dbad3523616c6e33ebee80ed9989db4c53",
+    "committedReceiptRecordsMatched": 44,
+    "distinctExecutions": "NOT_VERIFIED",
+    "localTrx": "NOT_VERIFIED",
+    "scope": "The reviewer checked receipt contents. The byte-identical JSONL blobs establish deterministic observations. Execution identity is recorded in the local TRX run IDs and timestamps."
+  }
 }
