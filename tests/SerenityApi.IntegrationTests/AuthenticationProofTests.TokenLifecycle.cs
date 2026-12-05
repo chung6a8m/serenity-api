@@ -276,13 +276,55 @@ public sealed partial class AuthenticationProofTests
         using var successorRequest = await List(api, await GrantAccessToken(successorBrowser, successor));
         Assert.Equal(HttpStatusCode.Forbidden, successorRequest.StatusCode);
 
-        using var oldToken = await List(api, originalAccess);
-        await AssertWarehouseResult(oldToken, renamed);
-        using var refresh = await Refresh(api, originalRefresh, WebProbeId);
-        Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
-        using var rotated = await ReadJson(refresh);
-        using var newToken = await List(api, RequiredToken(rotated.RootElement, Parameters.AccessToken));
-        await AssertWarehouseResult(newToken, renamed);
+        var restrictedId = Guid.NewGuid();
+        await using var scopeConnection = await OpenSql();
+        try
+        {
+            using var seed = scopeConnection.CreateCommand();
+            seed.CommandText = """
+                INSERT INTO dbo.Warehouses (WarehouseId, Code, Name, ReadOwnerUserId)
+                VALUES (@id, 'RENAME-SCOPE', 'Successor private warehouse', @owner);
+                """;
+            seed.Parameters.AddWithValue("@id", restrictedId);
+            seed.Parameters.AddWithValue("@owner", successor.Id);
+            Assert.Equal(1, await seed.ExecuteNonQueryAsync(Cancellation));
+
+            await AssertRenamedIdentity(originalAccess);
+
+            using var refresh = await Refresh(api, originalRefresh, WebProbeId);
+            Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
+            using var rotated = await ReadJson(refresh);
+            await AssertRenamedIdentity(RequiredToken(rotated.RootElement, Parameters.AccessToken));
+
+            using var freshBrowser = fixture.CreateClient();
+            await AssertRenamedIdentity(await GrantAccessToken(freshBrowser, renamed));
+        }
+        finally
+        {
+            using var cleanup = scopeConnection.CreateCommand();
+            cleanup.CommandText = "DELETE FROM dbo.Warehouses WHERE WarehouseId = @id";
+            cleanup.Parameters.AddWithValue("@id", restrictedId);
+            await cleanup.ExecuteNonQueryAsync(CancellationToken.None);
+        }
+
+        async Task AssertRenamedIdentity(string access)
+        {
+            using var profile = await GetMe(api, access);
+            await AssertRenamedProfile(profile, user.Id);
+
+            using var warehouses = await List(api, access);
+            await AssertWarehouseResult(warehouses, renamed);
+        }
+    }
+
+    internal static async Task AssertRenamedProfile(HttpResponseMessage profile, int userId)
+    {
+        Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+        using var body = await ReadJson(profile);
+        Assert.Equal(userId.ToString(CultureInfo.InvariantCulture),
+            body.RootElement.GetProperty("Subject").GetString());
+        Assert.Equal("Warehouse:Read",
+            Assert.Single(body.RootElement.GetProperty("Permissions").EnumerateArray()).GetString());
     }
 
     private static async Task<JsonDocument> GrantTokenResponse(HttpClient browser, FixtureUser user, string scope,
