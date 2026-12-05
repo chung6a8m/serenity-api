@@ -72,7 +72,7 @@ Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào t�
 
 ## Sau closeout baseline
 
-Các increment SAPI-00A–04B đều **CLOSED** ở phạm vi đã duyệt. Các increment Web API/SDK [SAPI-05–07](managed-clients-and-administration.md) đã tích hợp vào `main`. Những nhu cầu khác tiếp tục dựa trên [backlog bàn giao](../operations/sapi-04b-handoff.md#backlog-kỹ-thuật): mất refresh ACK Native qua SQL/Kestrel và vault, kiểm chứng ingress/forwarded headers, RTO/RPO/topology tại đích và các surface chưa bật. **Không hồi tố nâng LOCAL_VERIFIED lên CI_VERIFIED hoặc production acceptance.**
+Các increment SAPI-00A–04B đều **CLOSED** ở phạm vi đã duyệt. Các increment Web API/SDK [SAPI-05–07](managed-clients-and-administration.md) đã tích hợp vào `main`. Ca mất ACK refresh Native qua Kestrel, SQL Server và vault DPAPI đã đạt `LOCAL_VERIFIED`. Các mục còn mở gồm ingress/forwarded headers, RTO/RPO/topology tại đích và các surface chưa bật. [Proof Native mất ACK](../evidence/native-refresh-lost-ack/closeout.md) · [Backlog bàn giao](../operations/sapi-04b-handoff.md#backlog-kỹ-thuật) **Không hồi tố nâng LOCAL_VERIFIED lên CI_VERIFIED hoặc production acceptance.**
 
 ## Ngoài baseline hiện tại
 

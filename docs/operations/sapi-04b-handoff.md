@@ -98,9 +98,10 @@ dotnet ef migrations script OpenIddict8Preview AccountSessionRevision --project 
 
 ## Backlog kỹ thuật
 
+Hai ca Native E2E lỗi chuyển tiếp đã có bằng chứng `LOCAL_VERIFIED` trên laptop. SAPI-05B kiểm HTTP 503 từ Kestrel khi SQL offline. Lượt sau SAPI-07 kiểm mất ACK refresh sau commit bằng Kestrel, SQL và DPAPI. [05B](../evidence/SAPI-05B/closeout.md) · [Proof Native mất ACK](../evidence/native-refresh-lost-ack/closeout.md)
+
 | Hạng mục | Bằng chứng cần bổ sung | Thời điểm |
 | --- | --- | --- |
-| Native E2E lỗi chuyển tiếp | CLI nhận `503` security authority qua SQL/Kestrel. Mất ACK refresh của CLI qua SQL/Kestrel, có đối chiếu state và vault Windows. [Giới hạn SAPI-03](../evidence/SAPI-03/closeout.md#giới-hạn-và-ranh-giới) | Khi mở rộng coverage native |
 | Ingress và login quota | Tin forwarded headers theo proxy/hop thực tế. Kiểm tra hai nguồn có quota độc lập và traffic ngoài proxy không thể tự chọn IP dùng tính quota. [Hướng dẫn ingress](deployment-and-upgrades.md#5-https-proxy-và-ranh-giới-webapi) | Trước khi mở login qua ingress |
 | Khả năng phục hồi tại đích | Diễn tập backup/restore tại topology thật, đo RTO/RPO, xác minh retention, ACL kho khóa và log sink, telemetry và tải. Khi dùng nhiều instance, kiểm tra key ring dùng chung, khóa migration, invalidation và worker. [Giới hạn SAPI-04A](../evidence/SAPI-04A/closeout.md#giới-hạn-và-bàn-giao) | Khi đã chọn hạ tầng đích |
 | Mở rộng surface và mutation | Nếu mở file/export, kiểm tra quyền bản ghi, retention, cleanup và endpoint inventory. Nếu cần retry lệnh ghi, định nghĩa idempotency/outcome contract cùng proof SQL cho duplicate, mất ACK và race. [Hợp đồng API](../contracts/api-contract.md) | Theo increment chức năng được giao |
