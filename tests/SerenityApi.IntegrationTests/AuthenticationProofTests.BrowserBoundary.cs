@@ -51,8 +51,7 @@ public sealed partial class AuthenticationProofTests
         await AssertRejectedAntiforgeryRequests(browser, csrf => SubmitConsent(browser, consentForm, csrf));
 
         var beforeConsent = await ReadStoreState(reader.Id);
-        Assert.Equal(0, beforeConsent.AuthorizationsForUser);
-        Assert.Equal(0, beforeConsent.ValidAccessTokensForUser);
+        AssertConsentHasNoGrant(beforeConsent.AuthorizationsForUser, beforeConsent.ValidAccessTokensForUser);
         using var consent = await SubmitConsent(browser, consentForm, consentForm[AntiforgeryField]);
         var code = ReadAuthorizationCode(consent, authorization);
         using var exchange = await ExchangeCode(api, code, authorization.Verifier);
@@ -100,15 +99,26 @@ public sealed partial class AuthenticationProofTests
             try
             {
                 using var rejected = await submit(csrf);
-                Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
-                Assert.False(rejected.Headers.Contains("Set-Cookie"));
-                Assert.Null(rejected.Headers.Location);
+                AssertAntiforgeryRejected(rejected);
             }
             finally
             {
                 browser.DefaultRequestHeaders.Remove(LegacyAntiforgeryHeader);
             }
         }
+    }
+
+    internal static void AssertAntiforgeryRejected(HttpResponseMessage rejected)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.False(rejected.Headers.Contains("Set-Cookie"));
+        Assert.Null(rejected.Headers.Location);
+    }
+
+    internal static void AssertConsentHasNoGrant(int authorizations, int validAccessTokens)
+    {
+        Assert.Equal(0, authorizations);
+        Assert.Equal(0, validAccessTokens);
     }
 
     [Fact]

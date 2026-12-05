@@ -310,16 +310,21 @@ public sealed partial class AuthenticationProofTests
         async Task AssertRenamedIdentity(string access)
         {
             using var profile = await GetMe(api, access);
-            Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
-            using var body = await ReadJson(profile);
-            Assert.Equal(user.Id.ToString(CultureInfo.InvariantCulture),
-                body.RootElement.GetProperty("Subject").GetString());
-            Assert.Equal("Warehouse:Read",
-                Assert.Single(body.RootElement.GetProperty("Permissions").EnumerateArray()).GetString());
+            await AssertRenamedProfile(profile, user.Id);
 
             using var warehouses = await List(api, access);
             await AssertWarehouseResult(warehouses, renamed);
         }
+    }
+
+    internal static async Task AssertRenamedProfile(HttpResponseMessage profile, int userId)
+    {
+        Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+        using var body = await ReadJson(profile);
+        Assert.Equal(userId.ToString(CultureInfo.InvariantCulture),
+            body.RootElement.GetProperty("Subject").GetString());
+        Assert.Equal("Warehouse:Read",
+            Assert.Single(body.RootElement.GetProperty("Permissions").EnumerateArray()).GetString());
     }
 
     private static async Task<JsonDocument> GrantTokenResponse(HttpClient browser, FixtureUser user, string scope,

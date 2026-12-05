@@ -573,7 +573,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
         return await client.SendAsync(request, Cancellation);
     }
 
-    private static async Task AssertWarehouseResult(HttpResponseMessage response, FixtureUser expectedUser)
+    internal static async Task AssertWarehouseResult(HttpResponseMessage response, FixtureUser expectedUser)
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(expectedUser.Id.ToString(CultureInfo.InvariantCulture),
