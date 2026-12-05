@@ -4,7 +4,7 @@ using System.Security.Claims;
 
 namespace SerenityApi.Administration;
 
-internal sealed class TargetPermissionEvaluator(ITwoLevelCache cache, ISqlConnections connections,
+public sealed class TargetPermissionEvaluator(ITwoLevelCache cache, ISqlConnections connections,
     ITypeSource typeSource, IOptions<PermissionServiceOptions> options, IPermissionKeyLister catalog)
 {
     private readonly RolePermissionService rolePermissions = new(cache, connections, typeSource);

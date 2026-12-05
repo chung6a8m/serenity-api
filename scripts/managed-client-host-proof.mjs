@@ -11,7 +11,8 @@ import { join, resolve } from 'node:path';
 
 if (!process.argv[2]) throw new Error('Pass the directory of playwright-core 1.57.0.');
 const sdkProof = process.argv.includes('--sdk');
-const adminRoles = process.argv.includes('--admin-roles');
+const adminPermissions = process.argv.includes('--admin-permissions');
+const adminRoles = adminPermissions || process.argv.includes('--admin-roles');
 const adminRead = adminRoles || process.argv.includes('--admin-read');
 const { chromium } = createRequire(import.meta.url)(resolve(process.argv[2]));
 const scratch = await mkdtemp(join(tmpdir(), 'sapi-managed-'));
@@ -327,9 +328,12 @@ try {
       const { ApiError, ApiTransport } = await import('../clients/typescript-sdk/dist/transport.js');
       const caller = new ApiClient(new ApiTransport(authority, () => rotated.access_token,
         async (url, options) => {
+          const headers = Object.fromEntries(options.headers.entries());
+          const useEscapedKeys = adminPermissions && new URL(url).pathname.endsWith('Permission/Update');
+          const data = useEscapedKeys ? options.body.replaceAll(String.fromCodePoint(30028), '\\u754c') : options.body;
+          if (useEscapedKeys) assert.equal(Buffer.byteLength(data) > 65536 && Buffer.byteLength(data) <= 1048576, true);
           const response = await adminContext.request.fetch(url.toString(), {
-            method: options.method, headers: Object.fromEntries(options.headers.entries()),
-            data: options.body, maxRedirects: 0,
+            method: options.method, headers, data, maxRedirects: 0,
           });
           return new Response(await response.body(), { status: response.status(), headers: response.headers() });
         }));
@@ -364,6 +368,45 @@ try {
         assert.deepEqual(after.RoleIds, source.RoleIds);
         console.log('TypeScript SDK List to Update verified the complete 1000-role set.');
       }
+      if (adminPermissions) {
+        stage = 'TypeScript permission List to Update with one thousand escaped Unicode keys';
+        sql(database, `
+          INSERT dbo.Roles (RoleName) VALUES ('TypeScript permission fixture');
+          DECLARE @roleId int = SCOPE_IDENTITY();
+          CREATE TABLE #keys (PermissionKey nvarchar(100) NOT NULL);
+          ;WITH numbers AS (
+            SELECT TOP (1000) ROW_NUMBER() OVER (ORDER BY a.object_id, b.object_id) n
+            FROM sys.all_objects a CROSS JOIN sys.all_objects b
+          )
+          INSERT #keys SELECT CONCAT('Legacy:', n, REPLICATE(NCHAR(30028), 100 - LEN(CONCAT('Legacy:', n)))) FROM numbers;
+          INSERT dbo.UserPermissions (UserId, PermissionKey, Granted)
+            SELECT TOP (999) owner.UserId, PermissionKey, 1 FROM dbo.Users owner CROSS JOIN #keys
+            WHERE owner.Username = 'sapi-managed-reader' ORDER BY PermissionKey;
+          INSERT dbo.RolePermissions (RoleId, PermissionKey) SELECT @roleId, PermissionKey FROM #keys;
+          DROP TABLE #keys;
+        `);
+        const subject = (await caller.adminUserList({ Search: 'sapi-managed-reader' })).Entities[0];
+        stage = 'TypeScript reads complete user overrides';
+        const overrides = await caller.adminUserPermissionList({ UserId: subject.UserId });
+        assert.equal(overrides.Permissions.length, 1000);
+        stage = 'TypeScript writes unchanged user overrides';
+        const overrideResult = await caller.adminUserPermissionUpdate({ ...overrides });
+        assert.equal(overrideResult.Version === overrides.Version, true);
+        stage = 'TypeScript removes one legacy user override';
+        const removed = await caller.adminUserPermissionUpdate({ ...overrides, Permissions: overrides.Permissions.slice(1) });
+        assert.equal(removed.Version !== overrides.Version, true);
+        const role = (await caller.adminRoleList({ Search: 'TypeScript permission fixture' })).Entities[0];
+        stage = 'TypeScript reads complete role grants';
+        const grants = await caller.adminRolePermissionList({ RoleId: role.RoleId });
+        assert.equal(grants.PermissionKeys.length, 1000);
+        stage = 'TypeScript writes unchanged role grants';
+        const roleResult = await caller.adminRolePermissionUpdate({ ...grants });
+        assert.equal(roleResult.Version === grants.Version, true);
+        stage = 'TypeScript removes a legacy role permission';
+        const trimmed = await caller.adminRolePermissionUpdate({ ...grants, PermissionKeys: grants.PermissionKeys.slice(1) });
+        assert.equal(trimmed.Version !== grants.Version, true);
+        console.log('TypeScript SDK round-tripped both complete 1000-key Unicode permission sets.');
+      }
       console.log('Managed admin-only TypeScript SDK proved bootstrap, refresh, /me, user list and Warehouse denial.');
     } finally {
       await adminContext.close();
@@ -394,7 +437,9 @@ try {
       'native dynamic loopback', 'generation disable/enable and remove/recreate', 'independent client'] }));
 } catch (error) {
   // Browser diagnostics and assertion values can include credential-bearing URLs.
-  const detail = stage === 'certificates and managed manifest' ? ', ' + error.message : error.code === 'ERR_ASSERTION' && typeof error.actual === 'number' &&
+  const detail = error.name === 'ApiError' && Number.isInteger(error.status) ?
+    ', HTTP ' + error.status + (/^[A-Za-z][A-Za-z0-9]+$/.test(error.serviceError?.Code ?? '') ? ', ' + error.serviceError.Code : '') :
+    stage === 'certificates and managed manifest' ? ', ' + error.message : error.code === 'ERR_ASSERTION' && typeof error.actual === 'number' &&
     typeof error.expected === 'number' ? ', expected ' + error.expected + ', actual ' + error.actual : '';
   console.error('Managed client host proof failed at ' + stage + ' (' + error.name + detail + ').');
   process.exitCode = 1;

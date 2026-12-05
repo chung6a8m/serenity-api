@@ -59,6 +59,11 @@ public sealed class AdministrationReadEndpoint : ServiceEndpoint
         CancellationToken cancellationToken) =>
         new Result<AdminRolePermissionListResponse>(await reader.ListRolePermissionsAsync(connection, request.RoleId, cancellationToken));
 
+    [HttpPost("UserPermission/Effective"), AdminJsonRequest]
+    public async Task<ActionResult<AdminUserEffectiveResponse>> EffectivePermissions(IDbConnection connection,
+        AdminUserIdRequest request, [FromServices] AdministrationReader reader, CancellationToken cancellationToken) =>
+        new Result<AdminUserEffectiveResponse>(await reader.ReadEffectiveAsync(connection, request.UserId, cancellationToken));
+
     [HttpPost("Permission/List"), AdminJsonRequest]
     public ActionResult<AdminPage<AdminPermissionInfo>> ListPermissions(AdminPermissionListRequest request,
         [FromServices] AdministrationReader reader) =>
