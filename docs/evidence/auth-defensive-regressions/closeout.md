@@ -37,3 +37,11 @@ Lượt chạy 05/12/2026 lúc 13:48 (UTC+07:00) trên Windows 11 và .NET SDK `
 ```powershell
 dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-class '*AuthenticationOracleTests'
 ```
+
+## CI của PR #17
+
+Lượt chạy ngày 05/12/2026, 13:49–13:52 (UTC+07:00), xác nhận suite chuẩn trên PR HEAD `dbd653eaabe9293a5455746d3488e50b54a677c8`. Runner checkout merge ref `78dbad8632c16f8a78d18d366d5f2ce9cbff71d1`, có cùng cây Git với PR HEAD (`4f7472c3730cdbabefd527532d43496d90857277`). [PR #17](https://github.com/chung6a8m/serenity-api/pull/17) · [GitHub Actions run #47490884380](https://github.com/chung6a8m/serenity-api/actions/runs/47490884380).
+
+**CI_VERIFIED** cho suite integration gồm **208 PASS, 0 FAIL, 1 skip**. Ca `RestoredSnapshotRequiresOfflineInvalidationBeforeReopeningTraffic` được đánh dấu explicit nên nằm ngoài lượt chạy mặc định. Kết quả này bao gồm 9 đối chứng âm ở lớp test. Cả hai mutation proof riêng vẫn `NOT_VERIFIED`.
+
+Log suite nằm trong `tests.txt` của artifact `sapi-bootstrap`, hạn lưu đến 19/12/2026 lúc 13:51:56 (UTC+07:00). Thay đổi tài liệu bổ sung liên kết này giữ nguyên source và cấu hình kiểm thử của lượt chạy. [Artifact `sapi-bootstrap`](https://github.com/chung6a8m/serenity-api/actions/runs/47490884380/artifacts/15920710885).
