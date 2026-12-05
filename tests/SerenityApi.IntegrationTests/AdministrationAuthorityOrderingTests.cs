@@ -50,7 +50,6 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
         command.Parameters.AddWithValue("@target", target.Id);
         command.Parameters.AddWithValue("@roleName", "Actor " + Guid.NewGuid().ToString("N"));
         command.Parameters.AddWithValue("@targetRoleName", "Target " + Guid.NewGuid().ToString("N"));
-        command.Parameters.AddWithValue("@subject", actor.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
         command.CommandText = """
             INSERT dbo.Roles (RoleName) VALUES (@roleName);
             SELECT CONVERT(int, SCOPE_IDENTITY());
@@ -64,6 +63,11 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
         var targetRole = Assert.IsType<int>(await command.ExecuteScalarAsync(Cancellation));
         command.Parameters.AddWithValue("@targetRole", targetRole);
         command.CommandText = """
+            INSERT dbo.Roles (RoleName) VALUES (@targetRoleName + N' alternative');
+            SELECT CONVERT(int, SCOPE_IDENTITY());
+            """;
+        var alternativeRole = Assert.IsType<int>(await command.ExecuteScalarAsync(Cancellation));
+        command.CommandText = """
             INSERT dbo.UserRoles (UserId, RoleId) VALUES (@actor, @role);
             INSERT dbo.UserPermissions (UserId, PermissionKey, Granted) VALUES (@actor, N'Warehouse:Read', 1);
             """;
@@ -73,6 +77,8 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
         command.CommandText += change is "role credentials"
             ? "INSERT dbo.RolePermissions (RoleId, PermissionKey) VALUES (@role, N'Administration:Credentials');"
             : "INSERT dbo.UserPermissions (UserId, PermissionKey, Granted) VALUES (@actor, N'Administration:Credentials', 1);";
+        if (change == "account")
+            command.CommandText += "INSERT dbo.UserPermissions (UserId, PermissionKey, Granted) VALUES (@actor, N'Warehouse:Update', 1);";
         await command.ExecuteNonQueryAsync(Cancellation);
 
         var path = "/api/v1/Administration/" + operation;
@@ -100,14 +106,20 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
         command.Parameters.AddWithValue("@operation", operation.Replace("/", "", StringComparison.Ordinal));
         using (var temp = sql.CreateCommand())
         {
-            temp.CommandText = "SELECT TOP (0) PasswordHash INTO #OriginalCredential FROM dbo.Users;";
+            temp.CommandText = "CREATE TABLE #CredentialBaseline (PasswordHash varbinary(max), PasswordSalt varbinary(max));";
             await temp.ExecuteNonQueryAsync(Cancellation);
         }
-        command.CommandText = "INSERT #OriginalCredential SELECT PasswordHash FROM dbo.Users WHERE UserId = @target;";
-        await command.ExecuteNonQueryAsync(Cancellation);
+        await SaveCredentialBaseline();
         var initial = await ReadSnapshot();
         Assert.False(initial.CredentialChanged);
+        await using var authoritySql = new SqlConnection(fixture.ConnectionString);
+        await authoritySql.OpenAsync(Cancellation);
+        using var authority = PrepareAuthorityChange(authoritySql);
+        command.Parameters.AddWithValue("@authoritySession", authoritySql.ServerProcessId);
         var write = Send(initial.Version);
+        Task<int>? pendingAuthority = null;
+        string? authorityWaitType = null;
+        var authorityRows = 0;
         try
         {
             var reached = await Task.WhenAny(barrier.Reached.Task, write).WaitAsync(TimeSpan.FromSeconds(10), Cancellation);
@@ -115,19 +127,11 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
                 await FailBeforeCheckpoint(write);
             if (mutationFirst)
             {
-                command.CommandText = "SET LOCK_TIMEOUT 0; " + (change switch
-                {
-                    "account" => "SELECT SecurityRevision FROM dbo.Users WITH (XLOCK, ROWLOCK) WHERE UserId = @actor;",
-                    "family" => "SELECT RevokedAt FROM auth.TokenFamilies WITH (XLOCK, ROWLOCK) WHERE Subject = @subject;",
-                    _ => "SELECT Generation FROM dbo.PermissionGeneration WITH (XLOCK, ROWLOCK) WHERE Id = 1;"
-                });
-                var blocked = await Assert.ThrowsAsync<SqlException>(() => command.ExecuteScalarAsync(Cancellation));
-                Assert.Equal(1222, blocked.Number);
-                command.CommandText = "SET LOCK_TIMEOUT -1;";
-                await command.ExecuteNonQueryAsync(Cancellation);
+                pendingAuthority = authority.ExecuteNonQueryAsync(Cancellation);
+                authorityWaitType = await WaitForAuthorityWriter(pendingAuthority);
             }
             else
-                await ChangeAuthority();
+                authorityRows = await authority.ExecuteNonQueryAsync(Cancellation);
         }
         finally
         {
@@ -139,21 +143,24 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
         var denied = tokenInvalid ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden;
         var error = tokenInvalid ? "NotLoggedIn" : change == "grant authority" ? "PermissionGrantDenied" : "AccessDenied";
         if (mutationFirst)
-        {
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            await ChangeAuthority();
-        }
         else
             await AssertDenied(response);
 
+        if (pendingAuthority is not null)
+            authorityRows = await pendingAuthority;
+        Assert.Equal(1, authorityRows);
         var after = await ReadSnapshot();
         Assert.Equal(initial.AuditCount + (mutationFirst ? 1 : 0), after.AuditCount);
         Assert.Equal(mutationFirst, after.Version != initial.Version);
         Assert.Equal(mutationFirst && operation == "User/SetPassword", after.CredentialChanged);
         Assert.Equal(mutationFirst && operation == "User/Update", after.DisplayName != initial.DisplayName);
-        Assert.Equal(mutationFirst && operation == "UserRole/Update" ? 1 : 0, after.Memberships);
-        Assert.Equal(mutationFirst && operation == "UserPermission/Update" ? 1 : 0, after.DirectGrants);
-        Assert.Equal(mutationFirst && operation == "RolePermission/Update" ? 1 : 0, after.RoleGrants);
+        Assert.Equal(mutationFirst && operation == "UserRole/Update" ? $"[{{\"RoleId\":{targetRole}}}]" : "[]",
+            after.Memberships);
+        Assert.Equal(mutationFirst && operation == "UserPermission/Update"
+            ? """[{"PermissionKey":"Warehouse:Read","Granted":true}]""" : "[]", after.DirectGrants);
+        Assert.Equal(mutationFirst && operation == "RolePermission/Update"
+            ? """[{"PermissionKey":"Warehouse:Read"}]""" : "[]", after.RoleGrants);
         var changesGeneration = operation is "UserRole/Update" or "UserPermission/Update" or "RolePermission/Update";
         Assert.Equal(initial.Generation + (tokenInvalid ? 0 : 1) + (mutationFirst && changesGeneration ? 1 : 0),
             after.Generation);
@@ -167,17 +174,31 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
             Assert.DoesNotContain(currentProfile.RootElement.GetProperty("Permissions").EnumerateArray(),
                 permission => permission.GetString() == "Warehouse:Read");
         }
+        await SaveCredentialBaseline();
         using var subsequent = await Send(after.Version, subsequent: true);
         await AssertDenied(subsequent);
-        Assert.Equal(after, await ReadSnapshot());
+        var final = await ReadSnapshot();
+        Assert.Equal(after with { CredentialChanged = false }, final);
         TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new
         {
             change, operation, mutationFirst,
-            Checkpoint = mutationFirst ? "handler returned, SQL transaction still held (1222)" : "HTTP authorized, handler pending",
+            Checkpoint = mutationFirst ? "authority writer waiting on the administration transaction" : "HTTP authorized, handler pending",
+            AuthorityWaitType = authorityWaitType,
+            AuthorityRowsAffected = authorityRows,
             Sequence = mutationFirst ? "mutation commit, authority commit" : "authority commit, mutation rejected",
             InitialStatus = (int)response.StatusCode, SubsequentStatus = (int)subsequent.StatusCode,
             Error = error, VersionChanged = after.Version != initial.Version,
-            after.CredentialChanged, after.Memberships, after.DirectGrants, after.RoleGrants,
+            after.CredentialChanged, SubsequentCredentialUnchanged = !final.CredentialChanged,
+            SubsequentStateUnchanged = true,
+            Memberships = JsonSerializer.Deserialize<JsonElement>(after.Memberships),
+            DirectGrants = JsonSerializer.Deserialize<JsonElement>(after.DirectGrants),
+            RoleGrants = JsonSerializer.Deserialize<JsonElement>(after.RoleGrants),
+            InitialAssociations = new
+            {
+                Memberships = JsonSerializer.Deserialize<JsonElement>(initial.Memberships),
+                DirectGrants = JsonSerializer.Deserialize<JsonElement>(initial.DirectGrants),
+                RoleGrants = JsonSerializer.Deserialize<JsonElement>(initial.RoleGrants)
+            },
             GenerationDelta = after.Generation - initial.Generation, AuditDelta = after.AuditCount - initial.AuditCount
         }));
 
@@ -185,13 +206,14 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
         {
             object body = operation switch
             {
-                "User/Update" => new { UserId = target.Id, Version = version, Entity = new { DisplayName = "Changed fixture" } },
+                "User/Update" => new { UserId = target.Id, Version = version,
+                    Entity = new { DisplayName = subsequent ? "Must remain unchanged" : "Changed fixture" } },
                 "User/SetPassword" => new { UserId = target.Id, Version = version, NewPassword = "Replacement_" + Guid.NewGuid().ToString("N") },
                 "UserPermission/Update" => new { UserId = target.Id, Version = version, Permissions = new[] { new { PermissionKey = "Warehouse:Read", Granted = !subsequent } } },
-                "UserRole/Update" => new { UserId = target.Id, Version = version, RoleIds = new[] { targetRole } },
+                "UserRole/Update" => new { UserId = target.Id, Version = version,
+                    RoleIds = new[] { subsequent ? alternativeRole : targetRole } },
                 "RolePermission/Update" => new { RoleId = targetRole, Version = version,
-                    PermissionKeys = change == "grant authority" && mutationFirst && subsequent
-                        ? Array.Empty<string>() : new[] { "Warehouse:Read" } },
+                    PermissionKeys = RolePermissionKeys(subsequent) },
                 _ => throw new ArgumentOutOfRangeException(nameof(operation))
             };
             using var request = new HttpRequestMessage(HttpMethod.Post, path)
@@ -201,6 +223,16 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
             return await api.SendAsync(request, Cancellation);
         }
 
+        string[] RolePermissionKeys(bool subsequent)
+        {
+            if (!subsequent)
+                return ["Warehouse:Read"];
+            if (mutationFirst)
+                return [];
+            // For a rejected first write, keep trying to add the exact revoked grant.
+            return change == "grant authority" ? ["Warehouse:Read"] : ["Warehouse:Update"];
+        }
+
         async Task AssertDenied(HttpResponseMessage message)
         {
             Assert.Equal(denied, message.StatusCode);
@@ -208,9 +240,13 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
             Assert.Equal(error, json.RootElement.GetProperty("Error").GetProperty("Code").GetString());
         }
 
-        async Task ChangeAuthority()
+        SqlCommand PrepareAuthorityChange(SqlConnection connection)
         {
-            command.CommandText = change switch
+            var request = connection.CreateCommand();
+            request.Parameters.AddWithValue("@actor", actor.Id);
+            request.Parameters.AddWithValue("@role", role);
+            request.Parameters.AddWithValue("@subject", actor.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            request.CommandText = change switch
             {
                 "direct security" => "DELETE dbo.UserPermissions WHERE UserId = @actor AND PermissionKey = N'Administration:Security';",
                 "direct credentials" => "DELETE dbo.UserPermissions WHERE UserId = @actor AND PermissionKey = N'Administration:Credentials';",
@@ -222,7 +258,45 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
                 "family" => "UPDATE auth.TokenFamilies SET RevokedAt = SYSUTCDATETIME() WHERE Subject = @subject AND RevokedAt IS NULL;",
                 _ => throw new ArgumentOutOfRangeException(nameof(change))
             };
-            Assert.Equal(1, await command.ExecuteNonQueryAsync(Cancellation));
+            return request;
+        }
+
+        async Task<string> WaitForAuthorityWriter(Task<int> pending)
+        {
+            command.CommandText = """
+                SELECT r.wait_type
+                FROM sys.dm_exec_requests r
+                WHERE r.session_id = @authoritySession AND r.database_id = DB_ID() AND r.wait_type LIKE N'LCK[_]M[_]%'
+                  AND EXISTS (
+                      SELECT 1 FROM sys.dm_tran_locks held
+                      WHERE held.request_session_id = r.blocking_session_id AND held.resource_database_id = DB_ID()
+                        AND held.resource_type = 'APPLICATION' AND held.request_status = 'GRANT'
+                        AND held.request_owner_type = 'TRANSACTION' AND held.request_mode = 'X'
+                  );
+                """;
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+            deadline.CancelAfter(TimeSpan.FromSeconds(10));
+            using var poll = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
+            do
+            {
+                if (await command.ExecuteScalarAsync(deadline.Token) is string waitType)
+                    return waitType;
+                if (pending.IsCompleted)
+                    Assert.Fail($"Authority writer returned {await pending} affected rows before the administration barrier was released.");
+            }
+            while (await poll.WaitForNextTickAsync(deadline.Token));
+            throw new InvalidOperationException("The authority writer did not reach the expected SQL lock wait.");
+        }
+
+        async Task SaveCredentialBaseline()
+        {
+            command.CommandText = """
+                DELETE #CredentialBaseline;
+                INSERT #CredentialBaseline
+                SELECT CONVERT(varbinary(max), PasswordHash), CONVERT(varbinary(max), PasswordSalt)
+                FROM dbo.Users WHERE UserId = @target;
+                """;
+            await command.ExecuteNonQueryAsync(Cancellation);
         }
 
         async Task<Snapshot> ReadSnapshot()
@@ -230,19 +304,25 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
             command.CommandText = """
                 SELECT CASE WHEN @operation = N'RolePermissionUpdate'
                     THEN (SELECT Version FROM dbo.Roles WHERE RoleId = @targetRole) ELSE Version END,
-                    DisplayName, CAST(CASE WHEN ISNULL(PasswordHash, N'') =
-                        ISNULL((SELECT PasswordHash FROM #OriginalCredential), N'') THEN 0 ELSE 1 END AS bit),
+                    DisplayName, CAST(CASE WHEN EXISTS (
+                        SELECT CONVERT(varbinary(max), PasswordHash), DATALENGTH(PasswordHash),
+                               CONVERT(varbinary(max), PasswordSalt), DATALENGTH(PasswordSalt)
+                        EXCEPT SELECT PasswordHash, DATALENGTH(PasswordHash),
+                                      PasswordSalt, DATALENGTH(PasswordSalt) FROM #CredentialBaseline
+                    ) THEN 1 ELSE 0 END AS bit),
                     (SELECT Generation FROM dbo.PermissionGeneration WHERE Id = 1),
                     (SELECT COUNT(*) FROM dbo.AdministrationAudit WHERE ActorUserId = @actor AND Operation = @operation),
-                    (SELECT COUNT(*) FROM dbo.UserRoles WHERE UserId = @target),
-                    (SELECT COUNT(*) FROM dbo.UserPermissions WHERE UserId = @target),
-                    (SELECT COUNT(*) FROM dbo.RolePermissions WHERE RoleId = @targetRole)
+                    COALESCE((SELECT RoleId FROM dbo.UserRoles WHERE UserId = @target ORDER BY RoleId FOR JSON PATH), N'[]'),
+                    COALESCE((SELECT PermissionKey, Granted FROM dbo.UserPermissions WHERE UserId = @target
+                        ORDER BY PermissionKey COLLATE Latin1_General_100_BIN2 FOR JSON PATH), N'[]'),
+                    COALESCE((SELECT PermissionKey FROM dbo.RolePermissions WHERE RoleId = @targetRole
+                        ORDER BY PermissionKey COLLATE Latin1_General_100_BIN2 FOR JSON PATH), N'[]')
                 FROM dbo.Users WHERE UserId = @target;
                 """;
             await using var reader = await command.ExecuteReaderAsync(Cancellation);
             Assert.True(await reader.ReadAsync(Cancellation));
             return new(reader.GetGuid(0), reader.GetString(1), reader.GetBoolean(2), reader.GetInt64(3),
-                reader.GetInt32(4), reader.GetInt32(5), reader.GetInt32(6), reader.GetInt32(7));
+                reader.GetInt32(4), reader.GetString(5), reader.GetString(6), reader.GetString(7));
         }
     }
 
@@ -430,7 +510,7 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
         int GrantCount, int AuditCount, long Generation);
 
     private sealed record Snapshot(Guid Version, string DisplayName, bool CredentialChanged, long Generation,
-        int AuditCount, int Memberships, int DirectGrants, int RoleGrants);
+        int AuditCount, string Memberships, string DirectGrants, string RoleGrants);
 
     private sealed class MutationBarrier(string path, bool afterHandler) : IAsyncActionFilter, IOrderedFilter
     {
