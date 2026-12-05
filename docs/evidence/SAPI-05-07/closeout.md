@@ -10,7 +10,7 @@ Ngày 05/12/2026 ICT, PR #21–#28 đã merge tuần tự vào `main`, kết th�
 
 Tại closeout gốc, GitHub CI giữ `NOT_VERIFIED` do lỗi hạ tầng ở SQL gate. Kết quả từ SQL Server trên laptop là bằng chứng nghiệm thu theo quyết định của chủ dự án.
 
-**Bổ sung sau PR #32:** regression tích hợp SAPI-05–07F đạt `CI_VERIFIED` trên PR final HEAD với 281 PASS, 0 FAIL, 1 explicit skip. Main merge có cùng Git tree, nhưng run push còn `IN_PROGRESS` tại thời điểm ghi receipt; chưa ghi nhận Main CI PASS. Xem [provenance, raw artifacts và giới hạn](ci-recovery.md). Kết quả và SHA của từng proof local ở trên giữ nguyên.
+**Bổ sung sau PR #32:** regression tích hợp SAPI-05–07F đạt `CI_VERIFIED` trên PR final HEAD với 281 PASS, 0 FAIL, 1 explicit skip. Main merge có cùng Git tree; [Main CI #47545388352](https://github.com/chung6a8m/serenity-api/actions/runs/47545388352) tại `74ac9e6747d8e6ecdd21e4c25d2800b5417eacf0` cũng đạt 281 PASS, 0 FAIL, 1 explicit skip, với raw bootstrap/host artifacts đã đối chiếu độc lập. CI regression tích hợp đạt `CI_VERIFIED` (không xác nhận protected CI). Xem [provenance, raw artifacts và giới hạn](ci-recovery.md). Kết quả và SHA của từng proof local ở trên giữ nguyên.
 
 Managed Web/Native và API dùng một host, identity/quyền Serene và official OpenIddict stores. Contract 1.7.0 có 30 operation. App diff có 0 patch Serenity core. Hai package được cài local trong proof.
 

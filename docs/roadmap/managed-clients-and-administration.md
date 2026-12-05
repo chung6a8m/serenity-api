@@ -2,7 +2,7 @@
 
 Ngày lập: **05/12/2026** (Asia/Bangkok). Source đối chiếu: [`d6777f65fff3ae0509e074bcf70928e5affda572`](https://github.com/chung6a8m/serenity-api/tree/d6777f65fff3ae0509e074bcf70928e5affda572), HEAD `main` sau PR #19.
 
-PR #21–#28 đã merge tuần tự vào `main`, kết thúc tại [`5ad38d3`](https://github.com/chung6a8m/serenity-api/commit/5ad38d3239f0c0c0a2824b79e56c874d84c8fc95) ngày 05/12/2026 ICT. Tám increment giữ mức `LOCAL_VERIFIED`. SAPI-07F đã merge qua PR #31. PR #32 đã phục hồi SQL CI, regression tích hợp đạt `CI_VERIFIED`; Main CI sau merge chưa được xác nhận hoàn tất. [Hồ sơ CI](../evidence/SAPI-05-07/ci-recovery.md). [Closeout SAPI-05–07](../evidence/SAPI-05-07/closeout.md)
+PR #21–#28 đã merge tuần tự vào `main`, kết thúc tại [`5ad38d3`](https://github.com/chung6a8m/serenity-api/commit/5ad38d3239f0c0c0a2824b79e56c874d84c8fc95) ngày 05/12/2026 ICT. Tám increment giữ mức `LOCAL_VERIFIED`. SAPI-07F đã merge qua PR #31. PR #32 đã phục hồi SQL CI, regression tích hợp PR và Main CI [#47545388352](https://github.com/chung6a8m/serenity-api/actions/runs/47545388352) tại `74ac9e67` đạt `CI_VERIFIED`. [Hồ sơ CI](../evidence/SAPI-05-07/ci-recovery.md). [Closeout SAPI-05–07](../evidence/SAPI-05-07/closeout.md)
 
 Yêu cầu của chủ dự án: đăng ký web/native client cho managed host; bổ sung quyền thao tác vào `/me`; quản trị tài khoản/vai trò/quyền đầy đủ trong phạm vi **Web API và Client SDK**. Roadmap tiếp nối [baseline SAPI-00–04 đã CLOSED](../evidence/SAPI-00-04/closeout.md), giữ nguyên mức xác nhận Development/synthetic của baseline.
 
@@ -224,7 +224,7 @@ Mỗi increment phải đạt acceptance thuộc nó, host OpenAPI byte-matched,
 
 HEAD `d6777f6` có [Main CI #47498390740](https://github.com/chung6a8m/serenity-api/actions/runs/47498390740) thất bại ở bước khởi động SQL do image digest trả `manifest unknown` (job `145606610991`, exit 125); build và contract/SDK trước đó đã chạy thành công. Trước runtime acceptance, khôi phục một SQL image có provenance/pin hợp lệ hoặc chạy môi trường SQL tương đương với evidence rõ. Không đổi test thành skip, nới assertion hoặc coi CI SQL chưa chạy là PASS. Đây là dependency kiểm chứng, không phải yêu cầu triển khai production.
 
-Bổ sung sau PR #32: pin SQL Server 2022 CU27-GDR1 đã chạy thành công trong PR CI, 281 PASS và 1 explicit skip. PR đã merge; trạng thái Main CI và giới hạn evidence xem [CI recovery](../evidence/SAPI-05-07/ci-recovery.md).
+Bổ sung sau PR #32: pin SQL Server 2022 CU27-GDR1 đã chạy thành công cả PR CI và Main CI tại `74ac9e67`, 281 PASS, 0 FAIL và 1 explicit skip. Blocker SQL gate đã đóng trong phạm vi CI synthetic; giới hạn evidence xem [CI recovery](../evidence/SAPI-05-07/ci-recovery.md).
 
 Giữ các finding ngoài phạm vi ở [backlog bàn giao](../operations/sapi-04b-handoff.md): username/CSRF source mutants chưa có evidence không được đóng chỉ vì có regression mới; backlog ingress/topology/RTO-RPO không được nhập mặc định vào roadmap API/SDK này. Create reconciliation đã sửa ở PR #16 không mở lại như việc còn thiếu.
 
