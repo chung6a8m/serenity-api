@@ -8,7 +8,9 @@ Ngày 05/12/2026 ICT, PR #21–#28 đã merge tuần tự vào `main`, kết th�
 | 06A | [#23](https://github.com/chung6a8m/serenity-api/pull/23) | `LOCAL_VERIFIED` · [6 ID về capabilities](../SAPI-06/closeout.md) |
 | 07A–07E | [#24](https://github.com/chung6a8m/serenity-api/pull/24), [#25](https://github.com/chung6a8m/serenity-api/pull/25), [#26](https://github.com/chung6a8m/serenity-api/pull/26), [#27](https://github.com/chung6a8m/serenity-api/pull/27), [#28](https://github.com/chung6a8m/serenity-api/pull/28) | `LOCAL_VERIFIED` · [30 ID về quản trị, packed SDK và vận hành](../SAPI-07/closeout.md) |
 
-GitHub CI giữ `NOT_VERIFIED` do lỗi hạ tầng ở SQL gate. Kết quả từ SQL Server trên laptop là bằng chứng nghiệm thu theo quyết định của chủ dự án.
+Tại closeout gốc, GitHub CI giữ `NOT_VERIFIED` do lỗi hạ tầng ở SQL gate. Kết quả từ SQL Server trên laptop là bằng chứng nghiệm thu theo quyết định của chủ dự án.
+
+**Bổ sung sau PR #32:** regression tích hợp SAPI-05–07F đạt `CI_VERIFIED` trên PR final HEAD với 281 PASS, 0 FAIL, 1 explicit skip. Main merge có cùng Git tree, nhưng run push còn `IN_PROGRESS` tại thời điểm ghi receipt; chưa ghi nhận Main CI PASS. Xem [provenance, raw artifacts và giới hạn](ci-recovery.md). Kết quả và SHA của từng proof local ở trên giữ nguyên.
 
 Managed Web/Native và API dùng một host, identity/quyền Serene và official OpenIddict stores. Contract 1.7.0 có 30 operation. App diff có 0 patch Serenity core. Hai package được cài local trong proof.
 

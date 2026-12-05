@@ -2,6 +2,8 @@
 
 Ma trận theo dõi **46 ID** theo [roadmap/spec](../roadmap/managed-clients-and-administration.md). [Closeout SAPI-05–07](../evidence/SAPI-05-07/closeout.md) liên kết kết quả và giới hạn theo từng ID. Không sửa lại kết quả của [ma trận baseline SAPI-00–04](acceptance-matrix.md).
 
+Bổ sung cho ACC-EXTOPS-003: [CI recovery](../evidence/SAPI-05-07/ci-recovery.md) ghi nhận PR #32 regression `CI_VERIFIED` trên source tích hợp SAPI-05–07F; Main push chưa hoàn tất tại thời điểm ghi nhận. Không suy rộng kết quả CI suite sang toàn bộ 46 ID hay các proof browser/native/restore/mutation riêng.
+
 Mỗi ID cần evidence link, source SHA, environment, command/test, expected/actual và giới hạn theo [evidence policy](evidence-policy.md). `SQL` nghĩa SQL Server thật; `HTTP` nghĩa host thật khi liên quan protocol/process/CORS/native listener; TestServer có thể kiểm boundary/body nhưng không thay browser/process proof. `SDK × 2` nghĩa cả generated TypeScript và .NET. Mocks chỉ là test bổ sung, không là bằng chứng transaction/revocation. `SOURCE_REVIEWED` không chuyển dòng thành PASS.
 
 ## SAPI-05A — Registry và enforcement phía host
