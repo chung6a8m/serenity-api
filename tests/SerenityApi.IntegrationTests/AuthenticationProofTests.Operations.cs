@@ -89,6 +89,7 @@ public sealed partial class AuthenticationProofTests
                     ["ConnectionStrings:Default:ConnectionString"] = runtime.ConnectionString
                 })));
             using var client = host.CreateClient();
+            await ExecuteAsync($"DENY SELECT ON OBJECT::dbo.AdministrationAudit TO [{login}];");
             await AssertProbe(client, "/health/ready", HttpStatusCode.OK, "ok");
             foreach (var (permission, table) in new[]
             {

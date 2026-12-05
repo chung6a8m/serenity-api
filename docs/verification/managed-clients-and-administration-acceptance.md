@@ -51,7 +51,7 @@ Mỗi ID cần evidence link, source SHA, environment, command/test, expected/ac
 
 | ID | Oracle phải chứng minh | Bằng chứng tối thiểu |
 | --- | --- | --- |
-| ACC-USER-001 | Create/Update giữ chuẩn hóa/uniqueness username, required display name, email rules, password policy; Create state server = 1, Update IsActive chỉ 0/1. Subject không đổi sau rename; uniqueness race không tạo hai user tương đương. | SQL CRUD + collision/race tests, SDK × 2 |
+| ACC-USER-001 | Create/Update giữ chuẩn hóa/uniqueness username, required display name, email rules và password policy. Server tạo tài khoản active. Update dùng JSON boolean cho IsActive, giữ trạng thái khi omitted và trả 400 cho null hoặc số. Subject giữ nguyên sau rename. Uniqueness race không tạo hai user tương đương. | SQL CRUD + collision/race tests, SDK × 2 |
 | ACC-USER-002 | Sparse update giữ omitted, Email:null xóa; Entity không nhận Password/Roles/Permission/internal fields. Missing/malformed Version 400; hai writes cùng Version chỉ một commit, stale 409; version trả ra là giá trị sau trigger. | SQL partial-update/concurrency, SDK presence round-trip |
 | ACC-USER-003 | Create/SetPassword dùng modern hasher hiện có; SetPassword phải có Credentials và target checks, self-target bị từ chối. Password không lộ qua generated record ToString/PrintMembers, logs/errors/snapshots; schema writeOnly có test diagnostics thực. | Hasher/security regression + generator + SDK × 2 secret-output assertions |
 | ACC-USER-004 | Disable/delete/password command, Version, security revision, audit/cleanup intent commit nhất quán; cleanup lỗi vẫn chặn access/refresh/cookie. Failure trước commit rollback cả credential/state; không giả định hai UoW tự atomic. | SQL transaction injection + HTTP lifecycle |
@@ -89,6 +89,20 @@ Mỗi ID cần evidence link, source SHA, environment, command/test, expected/ac
 | ACC-EXTOPS-001 | Upgrade từ d6777f6 và fresh DB giữ users/roles/grants, chuyển singular registry, backfill Versions; root bootstrap không overwrite credential. Restore/rollback runbook không phục hồi token generation bị revoke. | SQL upgrade/restart/restore rehearsal, exact pins |
 | ACC-EXTOPS-002 | Chỉ planned routes được publish; không thêm Serene UI/demo/file endpoints hoặc privileged cookie fallback. Warehouse clients/regressions còn đúng; core patch inventory vẫn 0 hoặc có reproduction/disposition minh bạch. | Endpoint inventory, contract regression, dependency/source inventory |
 | ACC-EXTOPS-003 | Mỗi ID có result/evidence đúng SHA/môi trường; Main CI SQL thực sự chạy, hoặc capability blocker được ghi không giả PASS. Consumer docs, limits, registration/root recovery và unresolved backlog có handoff. | Aggregate closeout, CI jobs/artifacts, evidence matrix |
+
+## SAPI-07F — Administration security và evidence
+
+Các kết quả bên dưới bổ sung các nhánh được chạy riêng trong 07F. Hồ sơ giữ source SHA, lệnh và giới hạn. [Closeout 07F](../evidence/SAPI-07F/closeout.md)
+
+| ID | Oracle SAPI-07F | Bằng chứng |
+| --- | --- | --- |
+| ACC-USER-007, ACC-MCLIENT-006 | Sau HTTP authorization, thu hồi Security/Credentials trực tiếp hoặc qua role, xóa membership, disable account/client hoặc revoke family. Cả hai thứ tự commit, quan sát lệnh thu hồi thật chờ khóa, rồi đối chiếu request mới với credential và association state chính xác, Version và audit. | [SQL authority receipts và managed reconcile](../evidence/SAPI-07F/closeout.md#kiểm-chứng-bổ-sung-sau-review-pr-31) |
+| ACC-ROLE-003, ACC-PERM-006 | Membership cạnh tranh với raw grants và rename có virtual source. Hai editor dùng cùng RoleVersion cạnh tranh giữa rename và grant. Kiểm riêng actor mất grant authority dù vẫn có Security. | SQL application-lock wait, 403/409, Version và generation/audit |
+| ACC-USER-001, ACC-USER-005 | Create/Create, Create/Rename và Rename/Rename trên key tương đương case/trim, subject ổn định và tên reserved bị chặn. Boolean true/false, omitted, null và numeric qua HTTP. | SQL uniqueness/trigger state và HTTP |
+| ACC-USER-006 | User có credential, quyền và bearer còn hiệu lực. FK synthetic trả 409 và giữ state. Sau khi gỡ FK, Delete ghi audit/cleanup intent và bearer cũ bị từ chối. | SQL before/after, rollback và HTTP |
+| ACC-ME-001–006 | Sáu operation Warehouse qua bốn tập scope và 16 mặt nạ quyền. 20 operation Administration qua tám hồ sơ quyền và các ca payload/target/grant/Version riêng. Đối chiếu inventory, sessions, cookie-only, no-store và authority outage. | Ma trận máy đọc được, integration và SDK regressions |
+| ACC-PERM-006, ACC-EXTOPS-001 | Direct grant/deny/inherit, role grant add/remove, full replacement 1.000 → 1.000, no-op, audit failure rollback, fresh/upgrade và runtime readiness. | SQL audit delta, migration và rollback tests |
+| ACC-EXTOPS-002, ACC-EXTOPS-003 | Khớp OpenAPI, generated SDK, packed consumers và regression. Manifest có expected/actual, provenance, checksum và giới hạn. | Raw results, JSONL receipts và ZIP local |
 
 ## Quy tắc dùng ma trận
 

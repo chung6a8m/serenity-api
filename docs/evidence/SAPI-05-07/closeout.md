@@ -14,6 +14,7 @@ Managed Web/Native và API dùng một host, identity/quyền Serene và officia
 
 ## Bàn giao
 
+- SAPI-07F bổ sung bằng chứng riêng cho các nhánh còn thiếu và migration audit delta. Xem SHA, phạm vi oracle mới và trạng thái từng nhánh trong hồ sơ mới. [SAPI-07F](../SAPI-07F/closeout.md)
 - Triển khai host trước SDK, chạy migrate rồi plan/apply registration. Khi nâng từ singular, giữ client ID/callback và thông báo đăng nhập lại khi family chưa bind. [Registry runbook](../../operations/managed-clients.md) · [Client rollout](../../contracts/client-integration.md)
 - Kiểm readiness bằng runtime principal và cấp phát root offline khi bật administration. Khi restore, đối chiếu security events sau backup, dùng gate offline để thu hồi phiên và tăng generation cho cả tombstones có trong backup. [Hợp đồng admin](../../contracts/administration-api.md) · [Runbook phục hồi](../../operations/sapi-04a-recovery.md)
 - Native 503 SQL/Kestrel đã có bằng chứng 05B. Mất ACK refresh Native qua Kestrel, SQL Server và DPAPI đã đạt `LOCAL_VERIFIED` trong hai lượt bổ sung sau SAPI-07. Source mutants username/CSRF và diễn tập trên topology đích vẫn ở backlog. [05B](../SAPI-05B/closeout.md) · [Proof Native mất ACK](../native-refresh-lost-ack/closeout.md) · [Backlog](../../operations/sapi-04b-handoff.md#backlog-kỹ-thuật)

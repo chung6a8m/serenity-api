@@ -76,6 +76,9 @@ internal sealed class OperationsHealth(IConfiguration configuration, ILogger<Ope
                 )
                     THROW 51045, 'Required security or business write permissions are unavailable.', 1;
 
+                IF @administrationWrites = 1 AND COL_LENGTH(N'dbo.AdministrationAudit', N'PermissionDelta') IS NULL
+                    THROW 51044, 'Administration audit schema is unavailable.', 1;
+
                 IF @administrationWrites = 1 AND EXISTS (
                     SELECT 1
                     FROM (VALUES

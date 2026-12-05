@@ -290,7 +290,7 @@ public sealed class ManagedClientLifecycleTests(ManagedClientAuthenticationFixtu
         Assert.Equal(1222, exception.Number);
     }
 
-    private sealed class ActionBarrier(string path, bool afterAction) : IAsyncActionFilter, IOrderedFilter
+    internal sealed class ActionBarrier(string path, bool afterAction) : IAsyncActionFilter, IOrderedFilter
     {
         public int Order => int.MaxValue;
         public TaskCompletionSource Arrived { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -319,7 +319,7 @@ public sealed class ManagedClientLifecycleTests(ManagedClientAuthenticationFixtu
     }
 }
 
-public sealed class ManagedClientAuthenticationFixture : AuthenticationFixture
+public class ManagedClientAuthenticationFixture : AuthenticationFixture
 {
     internal const string ClientId = "managed-writer";
     internal const string Callback = "https://managed.example.test/callback";
@@ -338,8 +338,18 @@ public sealed class ManagedClientAuthenticationFixture : AuthenticationFixture
         ["Authentication:Keys:DataProtection:AllowCreateKeyRing"] = "true"
     };
 
-    public ManagedClientAuthenticationFixture()
+    public ManagedClientAuthenticationFixture() : this(enableAdministration: false)
     {
+    }
+
+    protected ManagedClientAuthenticationFixture(bool enableAdministration)
+    {
+        if (enableAdministration)
+        {
+            settings["Authentication:Clients:0:AllowedScopes:2"] = "administration.read";
+            settings["Authentication:Clients:0:AllowedScopes:3"] = "administration.write";
+            settings["PermissionService:SuperAdmins"] = "ManagedAdminRoot";
+        }
         settings["Authentication:Keys:DataProtection:Directory"] = directory.FullName;
         AddCertificate("Signing", X509KeyUsageFlags.DigitalSignature);
         AddCertificate("Encryption", X509KeyUsageFlags.KeyEncipherment);

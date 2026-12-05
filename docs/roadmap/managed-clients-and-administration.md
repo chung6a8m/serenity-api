@@ -38,7 +38,7 @@ Nguồn: [managed registration][head-registration], [MeController][head-me], [Ad
 | --- | --- | --- |
 | User List/Retrieve | Phân trang/tìm kiếm/lọc; DTO không chứa credential hoặc trường nội bộ | 07A |
 | User Create/Update | Username, DisplayName, Email; tạo credential theo policy; cập nhật sparse | 07B |
-| User IsActive | `User/Update` nhận IsActive 0 hoặc 1; khóa/mở khóa có lifecycle rõ | 07B |
+| User IsActive | `User/Update` nhận JSON boolean; khóa/mở khóa có lifecycle rõ | 07B, 07F |
 | User Delete | Xóa vật lý có dọn associations do ứng dụng sở hữu; references nghiệp vụ cản xóa trả 409 | 07B |
 | Admin đặt mật khẩu | `User/SetPassword` riêng; cùng hasher/policy và durable revocation | 07B |
 | Role List/Retrieve/Create/Update/Delete | RoleId/RoleName/Version; delete có policy `RoleInUse` | 07A, 07C |
@@ -127,9 +127,9 @@ Giữ action routes fixed dưới `/api/v1/Administration/...`; tất cả dư�
 | `RolePermission/List`, `RolePermission/Update` | `AdminRolePermissionList`, `AdminRolePermissionUpdate` | 07A, 07D |
 | `Permission/List` | `AdminPermissionList` | 07A |
 
-Dùng DTO prefix `Admin`, không serialize trực tiếp UserRow hoặc đổi nghĩa Warehouse DTO. UserId/RoleId là `int32` dương; Subject vẫn string. Public User gồm UserId, Username, DisplayName, Email nullable, IsActive 0/1 và Version; Role gồm RoleId, RoleName, Version. Không lộ association ID int64.
+Dùng DTO prefix `Admin`, không serialize trực tiếp UserRow hoặc đổi nghĩa Warehouse DTO. UserId/RoleId là `int32` dương; Subject vẫn string. Public User gồm UserId, Username, DisplayName, Email nullable, IsActive dạng JSON boolean và Version; Role gồm RoleId, RoleName, Version. Không lộ association ID int64.
 
-Create User nhận InitialPassword write-only, Username/DisplayName/Email và không nhận IsActive (server khởi tạo 1 theo Serene); Update nhận `{UserId, Version, Entity}` với fields Username/DisplayName/Email/IsActive được allowlist. Omitted nghĩa giữ nguyên; `Email: null` là xóa email; null cho required fields, unknown/case-wrong fields trả 400. Password/Roles/Permissions/Source/audit/normalized/revision/image fields không được ghi qua Entity. Credential change đi riêng qua `SetPassword`.
+Create User nhận InitialPassword write-only và Username/DisplayName/Email. Server khởi tạo tài khoản active theo Serene. Update nhận `{UserId, Version, Entity}` với fields Username/DisplayName/Email/IsActive được allowlist. Omitted giữ nguyên giá trị. `Email: null` xóa email. Null cho required fields, số ở IsActive và unknown/case-wrong fields trả 400. Password/Roles/Permissions/Source/audit/normalized/revision/image fields không được ghi qua Entity. Credential change đi riêng qua `SetPassword`.
 
 User/Role List và Permission catalog: default Take 50, max 200, trả Take/More và TotalCount theo policy đã công bố. Search/sort/filter allowlist typed; User search Username/DisplayName/Email, filter IsActive/RoleId; Role search RoleName; sort có ID/key tie-breaker. Không nhận arbitrary Criteria/IncludeColumns để đọc hoặc lọc credential fields. Body admin default cap 64 KiB; riêng full-set association commands cap 1 MiB, max 1000 entries và permission key max 100 ký tự, để cả JSON Unicode-escaped từ SDK còn round-trip được. Search max 100 ký tự, tối đa 3 sort fields; string độ dài theo Row/policy. Limits phải hiện trong schema và HTTP tests. 07A chứng minh full-set read/SDK decode; 07C và 07D lần lượt chứng minh List → UserRole.Update và List → Permission.Update ở biên số lượng/byte của cả hai SDK, khi write routes thực sự mở.
 
@@ -197,6 +197,7 @@ Mỗi increment xuất SDK và tests liên quan ngay. 07E kiểm thêm `npm pack
 | **SAPI-07C** | Role CRUD và UserRole replacement, version/target/grant guards, SDK | 07B | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-07C/closeout.md) |
 | **SAPI-07D** | User override/RolePermission replacement, effective query, full permission oracle, SDK | 07C | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-07D/closeout.md) |
 | **SAPI-07E** | Hai consumer SDK dùng quản trị xuyên suốt trên managed host; upgrade/packaging/closeout | 05B, 07D | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-07/closeout.md#sdk-đóng-gói-và-vận-hành) |
+| **SAPI-07F** | Kiểm chứng authority, role, username và FK trên SQL, ma trận `/me`, audit delta và evidence có checksum | 07E | [Hồ sơ SAPI-07F](../evidence/SAPI-07F/closeout.md) |
 
 Ưu tiên triển khai **05A, sau đó 06A**. Có thể nghiên cứu/spec/test trước song song; implementation 06A dùng registry đã có ở 05A để tránh hai bộ client policy. 05B có thể chạy song song 06A và chuỗi 07 sau 05A. 07A→07B→07C→07D giữ thứ tự để grant/version/root safeguards tồn tại trước khi mở mutation phụ thuộc. 07E chỉ kiểm sự kết hợp; không dời kiểm chứng bảo mật bắt buộc của 05A–07D tới cuối.
 
@@ -212,6 +213,7 @@ flowchart TD
     G --> P["07D Permissions"]
     P --> E["07E Integrated closeout"]
     S --> E
+    E --> F["07F Administration security và evidence"]
 ```
 
 Một increment ưu tiên một PR; nếu implementation quá lớn, tách PR trong cùng mã cha theo vertical slice có bằng chứng. Không merge endpoint mutation có guard còn placeholder. Chưa đặt ngày hoàn thành giả định: thời lượng phụ thuộc capability SQL/browser và kết quả proof native port/transaction; dependency và exit gate là cam kết của roadmap.
