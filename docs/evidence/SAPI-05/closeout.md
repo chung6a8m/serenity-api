@@ -13,4 +13,4 @@ Các dòng ghi phần đã kiểm chứng local và giới hạn đã biết. H�
 | ACC-MCLIENT-007 | Chrome preflight/token/API CORS đúng origin. Regression cookie/CSRF trong suite. [05A](../SAPI-05A/closeout.md) |
 | ACC-MCLIENT-008 | Cùng host, Web/Native theo cấu hình runtime, loopback port động, sai state và listener đóng. [05B](../SAPI-05B/closeout.md) |
 | ACC-MCLIENT-009 | Cross-client refresh thất bại, refresh vẫn rotate ở client gốc. [05B](../SAPI-05B/closeout.md) |
-| ACC-MCLIENT-010 | Cache partition, Windows DPAPI, 503 do SQL offline và Web mất ACK. Native mất ACK refresh qua Kestrel/vault còn mở. [05B](../SAPI-05B/closeout.md) |
+| ACC-MCLIENT-010 | Cache partition, Windows DPAPI, 503 do SQL offline và Web mất ACK. Native mất ACK refresh qua Kestrel, SQL và DPAPI đạt `LOCAL_VERIFIED` cho cả lệnh refresh và resume lúc khởi động. [05B](../SAPI-05B/closeout.md) · [Proof Native mất ACK](../native-refresh-lost-ack/closeout.md) |

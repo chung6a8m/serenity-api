@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 
 if (!process.argv[2]) throw new Error('Pass the directory of playwright-core 1.57.0.');
 const sdkProof = process.argv.includes('--sdk');
+const nativeRefreshLostAck = process.argv.includes('--native-refresh-lost-ack');
 const packedConsumers = process.argv.includes('--packed-consumers');
 const adminPermissions = packedConsumers || process.argv.includes('--admin-permissions');
 const adminRoles = adminPermissions || process.argv.includes('--admin-roles');
@@ -167,10 +168,10 @@ function checkTokens(result) {
   return result.json;
 }
 
-try {
+async function runProof() {
   stage = 'certificates and managed manifest';
   const tls = await certificate('tls', 'digitalSignature,keyEncipherment', ['subjectAltName=IP:127.0.0.1']);
-  if (!sdkProof && !packedConsumers) {
+  if (!sdkProof && !packedConsumers && !nativeRefreshLostAck) {
     env.Kestrel__Certificates__Default__Path = tls.pfx;
     env.Kestrel__Certificates__Default__Password = pfxPassword;
   }
@@ -275,6 +276,38 @@ try {
   stage = 'Kestrel and Chrome';
   const authority = await startHost();
   browser = await chromium.launch({ channel: 'chrome', headless: true });
+  if (nativeRefreshLostAck) {
+    stage = 'Native refresh ACK proof';
+    const { verifyNativeRefreshLostAck } = await import('./native-refresh-lost-ack-proof.mjs');
+    const subject = Number(sql(database, "SELECT UserId FROM dbo.Users WHERE Username = 'sapi-managed-reader';"));
+    assert.equal(Number.isSafeInteger(subject) && subject > 0, true);
+    await verifyNativeRefreshLostAck({
+      upstream: authority, scratch, browser, username, password, subject,
+      readFamilies() {
+        const rows = sql(database, `
+          SELECT CONCAT(family.Id, '|', family.RefreshGeneration, '|', COUNT(token.Id), '|',
+            SUM(CASE WHEN token.Status = 'redeemed' AND token.RedemptionDate IS NOT NULL THEN 1 ELSE 0 END), '|',
+            SUM(CASE WHEN token.Status = 'valid' THEN 1 ELSE 0 END), '|',
+            CASE WHEN family.RevokedAt IS NULL THEN '0' ELSE '1' END)
+          FROM auth.TokenFamilies family
+          LEFT JOIN auth.OpenIddictTokens token ON token.AuthorizationId = family.AuthorizationId
+            AND token.Type = 'urn:ietf:params:oauth:token-type:refresh_token'
+          WHERE family.ClientId = 'native-client' AND family.Subject = N'${subject}'
+          GROUP BY family.Id, family.RefreshGeneration, family.RevokedAt, family.CreatedAt
+          ORDER BY family.CreatedAt, family.Id;
+        `);
+        return rows ? rows.split(/\r?\n/).map(row => {
+          const [id, generation, entries, redeemed, valid, revoked] = row.split('|');
+          assert.match(id, /^[0-9a-f-]{36}$/i);
+          return { id, generation: Number(generation), entries: Number(entries), redeemed: Number(redeemed),
+            valid: Number(valid), revoked: revoked === '1' };
+        }) : [];
+      },
+    });
+    console.log(JSON.stringify({ Result: 'PASS', Browser: browser.version(),
+      SqlVersion: sql(database, "SELECT CONVERT(nvarchar(30),SERVERPROPERTY('ProductVersion'));") }));
+    return;
+  }
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const api = context.request;
   const tokenUrl = authority + '/connect/token';
@@ -533,6 +566,10 @@ try {
     SqlVersion: sql(database, "SELECT CONVERT(nvarchar(30),SERVERPROPERTY('ProductVersion'));"),
     Checks: ['plan/apply', 'exact callbacks and S256', 'Chrome token and bearer CORS',
       'native dynamic loopback', 'generation disable/enable and remove/recreate', 'independent client'] }));
+}
+
+try {
+  await runProof();
 } catch (error) {
   // Browser diagnostics and assertion values can include credential-bearing URLs.
   const detail = error.name === 'ApiError' && Number.isInteger(error.status) ?
