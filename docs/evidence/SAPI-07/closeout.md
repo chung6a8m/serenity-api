@@ -33,7 +33,7 @@ Các dòng ghi phần đã kiểm chứng local và giới hạn đã biết. H�
 | ACC-ASDK-003 | User Update, UserRole Update và SetPassword gửi một lần sau mất ACK. SQL kiểm đúng số commit. TypeScript dùng Kestrel, .NET fault fixture dùng TestServer + SQL thật. Chưa diễn tập 429 qua rate limiter trên topology đích. [07E](#sdk-đóng-gói-và-vận-hành) |
 | ACC-EXTOPS-001 | Upgrade từ baseline pin giữ dữ liệu và official ID, backfill Versions và thu hồi family chưa bind. Fresh bootstrap theo 07A. Restore giữ tombstone và tăng generation. Chưa diễn tập downgrade binary trên topology đích. [07E](#sdk-đóng-gói-và-vận-hành) |
 | ACC-EXTOPS-002 | OpenAPI 1.7 byte-match và inventory 30 operations. Warehouse regression qua Chrome và .NET/DPAPI. SOURCE_REVIEWED xác nhận 0 patch Serenity core. [07E](#sdk-đóng-gói-và-vận-hành) |
-| ACC-EXTOPS-003 | Đối chiếu 46 ID theo bằng chứng, giới hạn từng proof và CI NOT_VERIFIED. [07E](#sdk-đóng-gói-và-vận-hành) |
+| ACC-EXTOPS-003 | Closeout gốc: đối chiếu 46 ID, giới hạn từng proof và CI NOT_VERIFIED. [07E](#sdk-đóng-gói-và-vận-hành). Bổ sung: PR #32 và Main CI #47545388352 tại `74ac9e67` đạt regression CI_VERIFIED; kết quả từng proof local giữ nguyên. [CI recovery](../SAPI-05-07/ci-recovery.md) |
 
 ## SDK đóng gói và vận hành
 
