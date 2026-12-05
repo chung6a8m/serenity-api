@@ -45,8 +45,9 @@ public sealed class AdministrationPermissionWriter
             return new(request.UserId, request.Version);
 
         var addingKeys = adding.Select(entry => entry.PermissionKey).ToArray();
+        var changedKeys = removing.Union(addingKeys, StringComparer.OrdinalIgnoreCase).ToArray();
         actor.Grants.ValidateListed(addingKeys);
-        actor.Grants.ValidateGrants(removing.Union(addingKeys, StringComparer.OrdinalIgnoreCase));
+        actor.Grants.ValidateGrants(changedKeys);
         if (removing.Length != 0)
             await SqlMapper.ExecuteAsync(unit.Connection, """
                 DELETE dbo.UserPermissions WHERE UserId = @id AND PermissionKey IN @removing;
@@ -57,8 +58,10 @@ public sealed class AdministrationPermissionWriter
                 SELECT @id, PermissionKey, Granted FROM OPENJSON(@json)
                 WITH (PermissionKey nvarchar(100) '$.PermissionKey', Granted bit '$.Granted');
                 """, new { id = request.UserId, json = JsonSerializer.Serialize(adding) }, cancellationToken: cancellationToken);
+        var changes = changedKeys.Select(key => new AdministrationAudit.PermissionChange(key,
+            DirectState(current.GetValueOrDefault(key)), DirectState(next.GetValueOrDefault(key))));
         await AdministrationAudit.RecordAsync(unit.Connection, actor.Id, request.UserId, "UserPermissionUpdate",
-            correlation, ["Permissions"], cancellationToken);
+            correlation, ["Permissions"], cancellationToken, changes);
         return await AdministrationUserWriter.ReadVersionAsync(unit.Connection, request.UserId, cancellationToken);
     }
 
@@ -92,10 +95,19 @@ public sealed class AdministrationPermissionWriter
                 INSERT dbo.RolePermissions (RoleId, PermissionKey)
                 SELECT @id, PermissionKey FROM OPENJSON(@json) WITH (PermissionKey nvarchar(100) '$');
                 """, new { id = request.RoleId, json = JsonSerializer.Serialize(adding) }, cancellationToken: cancellationToken);
+        var changes = adding.Select(key => new AdministrationAudit.PermissionChange(key, "Absent", "Grant"))
+            .Concat(removing.Select(key => new AdministrationAudit.PermissionChange(key, "Grant", "Absent")));
         await AdministrationAudit.RecordAsync(unit.Connection, actor.Id, request.RoleId, "RolePermissionUpdate",
-            correlation, ["PermissionKeys"], cancellationToken);
+            correlation, ["PermissionKeys"], cancellationToken, changes);
         return await AdministrationRoleWriter.ReadVersionAsync(unit.Connection, request.RoleId, cancellationToken);
     }
+
+    private static string DirectState(AdminPermissionOverride? permission) => permission?.Granted switch
+    {
+        true => "Grant",
+        false => "Deny",
+        null => "Inherit"
+    };
 
     private static void ValidateKeys(string[] keys)
     {
