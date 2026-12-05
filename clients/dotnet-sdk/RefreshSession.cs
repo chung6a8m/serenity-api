@@ -7,6 +7,8 @@ public sealed class TokenSet(string accessToken, string refreshToken, TimeSpan l
     public TimeSpan Lifetime { get; } = lifetime;
 }
 
+public sealed class OAuthAuthorityUnavailableException() : Exception("The OAuth authority is temporarily unavailable");
+
 public sealed class ReauthenticationRequiredException() : Exception("Authorization is required");
 
 /// <summary>
@@ -82,14 +84,15 @@ public sealed class RefreshSession
                 rotation.TrySetResult(replacement.Value.AccessToken);
             }
         }
-        catch (Exception)
+        catch (Exception exception)
         {
             // The authority may have committed rotation even when the caller gets an error.
             lock (gate)
             {
                 tokens = null;
                 pending = null;
-                rotation.TrySetException(new ReauthenticationRequiredException());
+                rotation.TrySetException(exception is OAuthAuthorityUnavailableException
+                    ? exception : new ReauthenticationRequiredException());
             }
         }
     }

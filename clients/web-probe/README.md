@@ -43,3 +43,21 @@ npm --prefix clients/web-probe run proof
 Driver Playwright 1.57.0 tự mở web probe, điều khiển Chrome qua login, consent và callback, rồi thực hiện quy trình tương tự cho .NET probe trong phiên Chrome mới. Hai probe cùng kiểm tra từ chối callback sai state. Ca mất phản hồi chuyển một refresh thật đến authority, giữ lại response thành công, đợi timeout của trình duyệt và kiểm tra đăng nhập tương tác lại. Runner `scripts/contract-client-proof.mjs` còn khởi động lại tiến trình Kestrel trên cùng origin để kiểm tra access và refresh token đã cấp trước restart. Driver chỉ công bố phiên bản Chrome, kết quả assertion và bước thất bại nếu có. Khi chạy driver, để trống các cổng loopback 4173 và 4174.
 
 Proof tương thích yêu cầu database chỉ chứa một Warehouse `00000000-0000-4000-8000-000000000001` với `Code = SAPI-DEMO`, `Name = Synthetic Warehouse` và `Note = Synthetic note`. Luồng này xin `warehouse.read offline_access` qua authorization code có PKCE S256.
+
+
+## Managed profile
+
+Đăng ký public Web client theo [runbook](../../docs/operations/managed-clients.md). Server probe hỗ trợ HTTPS trên IPv4 loopback với một port được cấu hình trước. Dùng callback đã đăng ký chính xác và khai báo origin của callback trong `BrowserOrigins`. Certificate và private key PEM lấy từ cấu hình local và giữ ngoài repository.
+
+```powershell
+$env:SAPI_PROBE_AUTHORITY = 'https://localhost:5081'
+$env:SAPI_PROBE_CLIENT_ID = 'warehouse-web'
+$env:SAPI_PROBE_REDIRECT_URI = 'https://127.0.0.1:4443/callback'
+$env:SAPI_PROBE_SCOPES = 'warehouse.read offline_access'
+$env:SAPI_PROBE_TLS_CERT = '<absolute PEM certificate path>'
+$env:SAPI_PROBE_TLS_KEY = '<absolute PEM private key path>'
+npm --prefix clients/web-probe run build
+node clients/web-probe/server.mjs
+```
+
+Web probe giữ access và refresh trong bộ nhớ. OAuth state và PKCE transaction có hạn và gắn với authority, client và callback. Warehouse draft chỉ được khôi phục cho subject ban đầu sau khi đọc lại `/me`.

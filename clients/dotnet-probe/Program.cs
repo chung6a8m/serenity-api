@@ -14,15 +14,25 @@ if (args.Length is < 1 or > 2 || args[0] is not ("reader" or "denied" or "wareho
     return 2;
 }
 
+ClientProfile clientProfile;
+try
+{
+    clientProfile = NativeAuthorization.ReadProfile(authority, write: args[0] == "warehouse");
+}
+catch (ArgumentException)
+{
+    Console.Error.WriteLine("Check the public client ID, scope list and native loopback callback settings.");
+    return 2;
+}
 if (args[0] == "warehouse")
-    return await WarehouseConsole.RunAsync(authority);
+    return await WarehouseConsole.RunAsync(clientProfile);
 
 var stage = "browser authorization and token exchange";
 try
 {
     using var http = NativeAuthorization.CreateClient(authority);
-    var initial = await NativeAuthorization.SignInAsync(http, authority, write: false);
-    var session = new RefreshSession(initial, previous => NativeAuthorization.RotateAsync(http, authority, previous, store: null));
+    var initial = await NativeAuthorization.SignInAsync(http, clientProfile);
+    var session = new RefreshSession(initial, previous => NativeAuthorization.RotateAsync(http, clientProfile, previous, store: null));
     using var transport = new ApiTransport(authority, session.GetAccessTokenAsync, TimeSpan.FromSeconds(10));
     var api = new ApiClient(transport);
 
@@ -73,6 +83,11 @@ try
         Console.WriteLine(prefix + "List 403, Lookup 403, Retrieve 403, AccessDenied");
     }
     return 0;
+}
+catch (OAuthAuthorityUnavailableException)
+{
+    Console.Error.WriteLine("The authorization authority is temporarily unavailable. Start a new sign-in when it recovers.");
+    return 5;
 }
 catch (ReauthenticationRequiredException)
 {

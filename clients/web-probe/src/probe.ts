@@ -1,4 +1,5 @@
 import * as oauth from 'oauth4webapi';
+import { createClientProfile, type ClientProfile, type ClientProfileSettings } from '../../typescript-sdk/src/client-profile.js';
 import { ApiClient, type WarehouseRow } from '../../typescript-sdk/src/generated.js';
 import { RefreshSession, ReauthenticationRequired } from '../../typescript-sdk/src/refresh-session.js';
 import { ApiError, ApiTransport } from '../../typescript-sdk/src/transport.js';
@@ -8,11 +9,11 @@ import type { WarehouseContinuation } from './warehouse-draft.js';
 type Mode = 'reader' | 'denied';
 type SignInMode = Mode | 'warehouse';
 type Transaction = { mode: SignInMode; state: string; verifier: string; expires: number;
-  continuation?: WarehouseContinuation };
+  continuation?: WarehouseContinuation; redirectUri: string; scopes: string };
 
-const callback = new URL('/callback', location.origin);
-const client: oauth.Client = { client_id: 'sapi-web-probe' };
-const transactionKey = 'sapi-proof-transaction';
+function transactionStorageKey(profile: ClientProfile) {
+  return 'sapi-oauth:' + profile.sessionPartition('authorization');
+}
 const warehouseId = '00000000-0000-4000-8000-000000000001';
 const result = document.querySelector<HTMLElement>('#result')!;
 const refreshButton = document.querySelector<HTMLButtonElement>('#refresh')!;
@@ -24,23 +25,25 @@ function assert(condition: unknown): asserts condition {
   if (!condition) throw new Error();
 }
 
-async function authorize(server: oauth.AuthorizationServer, mode: SignInMode, forceLogin = false,
+async function authorize(server: oauth.AuthorizationServer, profile: ClientProfile, mode: SignInMode, forceLogin = false,
   continuation?: WarehouseContinuation) {
   const state = oauth.generateRandomState();
   const verifier = oauth.generateRandomCodeVerifier();
-  const transaction: Transaction = { mode, state, verifier, expires: Date.now() + 5 * 60 * 1000, continuation };
+  const scopes = profile.scopes.join(' ');
+  const transaction: Transaction = { mode, state, verifier, expires: Date.now() + 5 * 60 * 1000, continuation,
+    redirectUri: profile.redirectUri, scopes };
   const url = new URL(server.authorization_endpoint!);
   url.search = new URLSearchParams({
-    client_id: client.client_id,
-    redirect_uri: callback.href,
+    client_id: profile.clientId,
+    redirect_uri: profile.redirectUri,
     response_type: 'code',
-    scope: mode === 'warehouse' ? 'warehouse.read warehouse.write offline_access' : 'warehouse.read offline_access',
+    scope: scopes,
     state,
     code_challenge: await oauth.calculatePKCECodeChallenge(verifier),
     code_challenge_method: 'S256',
   }).toString();
   if (forceLogin) url.searchParams.set('prompt', 'login');
-  sessionStorage.setItem(transactionKey, JSON.stringify(transaction));
+  sessionStorage.setItem(transactionStorageKey(profile), JSON.stringify(transaction));
   location.assign(url);
 }
 
@@ -126,10 +129,22 @@ function fail() {
 async function run() {
   // Discard the visible callback URL and persist no authorization code or token.
   const current = new URL(location.href);
-  if (current.pathname === callback.pathname) history.replaceState(null, '', callback.pathname);
+  // Keep the captured query in memory while clearing it from the address bar.
+  if (current.search) history.replaceState(null, '', current.pathname);
   const config = await fetch('/config.json', { cache: 'no-store' });
   assert(config.ok);
-  const { authority } = await config.json() as { authority: string };
+  const settings = await config.json() as ClientProfileSettings & { developmentLoopback: boolean };
+  const profile = createClientProfile(settings, settings.developmentLoopback);
+  const authority = profile.authority;
+  const callback = new URL(profile.redirectUri);
+  assert(callback.origin === location.origin);
+  const client: oauth.Client = { client_id: profile.clientId };
+  const transactionKey = transactionStorageKey(profile);
+  function forMode(mode: SignInMode): ClientProfile {
+    return settings.developmentLoopback && mode !== 'warehouse'
+      ? createClientProfile({ ...settings, scopes: profile.scopes.filter(scope => scope !== 'warehouse.write') }, true)
+      : profile;
+  }
   const server: oauth.AuthorizationServer = {
     issuer: new URL('/', authority).href,
     authorization_endpoint: new URL('/connect/authorize', authority).href,
@@ -140,7 +155,7 @@ async function run() {
     button.addEventListener('click', () => {
       button.disabled = true;
       stage = 'authorize';
-      authorize(server, mode, forceLogin).catch(fail).finally(() => { button.disabled = false; });
+      authorize(server, forMode(mode), mode, forceLogin).catch(fail).finally(() => { button.disabled = false; });
     });
   }
   startSignIn('warehouse-sign-in', 'warehouse');
@@ -159,9 +174,10 @@ async function run() {
   const entry = sessionStorage.getItem(transactionKey);
   sessionStorage.removeItem(transactionKey);
   assert(entry);
-  const { mode, state, verifier, expires, continuation } = JSON.parse(entry) as Transaction;
+  const { mode, state, verifier, expires, continuation, redirectUri, scopes } = JSON.parse(entry) as Transaction;
   assert((mode === 'reader' || mode === 'denied' || mode === 'warehouse') && typeof state === 'string' &&
-    typeof verifier === 'string' && Date.now() < expires);
+    typeof verifier === 'string' && Date.now() < expires && redirectUri === profile.redirectUri &&
+    scopes === forMode(mode).scopes.join(' '));
   const parameters = oauth.validateAuthResponse(server, client, current, state);
   stage = 'token exchange';
   const exchange = await oauth.authorizationCodeGrantRequest(
@@ -182,7 +198,7 @@ async function run() {
       restart.hidden = !!draft?.draft.pendingCreate;
       signInAgain.hidden = false;
       result.textContent = 'Sign in again to continue.';
-      signInAgain.addEventListener('click', () => authorize(server, mode, true, draft).catch(fail), { once: true });
+      signInAgain.addEventListener('click', () => authorize(server, forMode(mode), mode, true, draft).catch(fail), { once: true });
     }, () => {
       history.replaceState(null, '', '/');
       actions.hidden = false;
@@ -206,7 +222,7 @@ async function run() {
   }
 
   refreshButton.addEventListener('click', () => check(true).catch(fail));
-  signInAgain.addEventListener('click', () => authorize(server, mode, true).catch(fail), { once: true });
+  signInAgain.addEventListener('click', () => authorize(server, forMode(mode), mode, true).catch(fail), { once: true });
   await check(false);
   document.querySelector<HTMLElement>('#restart')!.hidden = false;
 }

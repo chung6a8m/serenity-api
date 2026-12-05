@@ -1,6 +1,7 @@
 ﻿using System.Buffers.Text;
 using System.Diagnostics;
 using System.ComponentModel;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using Duende.IdentityModel.Client;
@@ -12,9 +13,26 @@ internal sealed class NativeAuthorizationException(string message) : Exception(m
 
 internal static class NativeAuthorization
 {
-    private const string ClientId = "sapi-dotnet-probe";
-    private const string CallbackOrigin = "http://127.0.0.1:4174";
-    private const string RedirectUri = CallbackOrigin + "/callback";
+    internal static ClientProfile ReadProfile(Uri authority, bool write)
+    {
+        var clientId = Environment.GetEnvironmentVariable("SAPI_PROBE_CLIENT_ID");
+        var redirect = Environment.GetEnvironmentVariable("SAPI_PROBE_REDIRECT_URI");
+        var scopes = Environment.GetEnvironmentVariable("SAPI_PROBE_SCOPES");
+        if (clientId is not null || redirect is not null || scopes is not null)
+        {
+            if (clientId is null || scopes is null || !Uri.TryCreate(redirect, UriKind.Absolute, out var callback))
+                throw new ArgumentException("Configure client ID, scopes and loopback callback together.");
+            return new(authority, clientId, scopes.Split(' ', StringSplitOptions.RemoveEmptyEntries),
+                callback, ClientCallbackKind.Native);
+        }
+
+        return DevelopmentProfile(authority, write);
+    }
+
+    internal static ClientProfile DevelopmentProfile(Uri authority, bool write) =>
+        new(authority, "sapi-dotnet-probe",
+            write ? ["warehouse.read", "warehouse.write", "offline_access"] : ["warehouse.read", "offline_access"],
+            new Uri("http://127.0.0.1:4174/callback"), ClientCallbackKind.DevelopmentLoopback);
 
     internal static bool UsesPrivateBrowserPipe =>
         Environment.GetEnvironmentVariable("SAPI_PROBE_BROWSER_STDIO") == "1" && Console.IsOutputRedirected;
@@ -26,35 +44,34 @@ internal static class NativeAuthorization
             Timeout = TimeSpan.FromSeconds(10)
         };
 
-    internal static async Task<TokenSet> SignInAsync(HttpClient http, Uri authority, bool write)
+    internal static async Task<TokenSet> SignInAsync(HttpClient http, ClientProfile profile)
     {
         using var callbackTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
         var state = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var verifier = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var challenge = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
-        var scope = write ? "warehouse.read warehouse.write offline_access" : "warehouse.read offline_access";
-        var code = await GetCode(authority, scope, state, challenge, callbackTimeout.Token);
+        var (code, redirect) = await GetCode(profile, state, challenge, callbackTimeout.Token);
 
         return ReadTokenSet(await http.RequestAuthorizationCodeTokenAsync(new AuthorizationCodeTokenRequest
         {
-            Address = new Uri(authority, "/connect/token").AbsoluteUri,
-            ClientId = ClientId,
+            Address = new Uri(profile.Authority, "/connect/token").AbsoluteUri,
+            ClientId = profile.ClientId,
             ClientCredentialStyle = ClientCredentialStyle.PostBody,
             Code = code,
             CodeVerifier = verifier,
-            RedirectUri = RedirectUri
+            RedirectUri = redirect
         }));
     }
 
-    internal static async Task<TokenSet> RotateAsync(HttpClient http, Uri authority, string previous,
+    internal static async Task<TokenSet> RotateAsync(HttpClient http, ClientProfile profile, string previous,
         WindowsRefreshTokenStore? store)
     {
         // Once sent, this refresh credential may be consumed even if no response arrives.
         store?.Clear();
         var replacement = ReadTokenSet(await http.RequestRefreshTokenAsync(new RefreshTokenRequest
         {
-            Address = new Uri(authority, "/connect/token").AbsoluteUri,
-            ClientId = ClientId,
+            Address = new Uri(profile.Authority, "/connect/token").AbsoluteUri,
+            ClientId = profile.ClientId,
             ClientCredentialStyle = ClientCredentialStyle.PostBody,
             RefreshToken = previous
         }));
@@ -64,27 +81,35 @@ internal static class NativeAuthorization
         return replacement;
     }
 
-    private static async Task<string> GetCode(Uri authority, string scope, string state, string challenge, CancellationToken cancellationToken)
+    internal static async Task<(string Code, string Redirect)> GetCode(ClientProfile profile, string state,
+        string challenge, CancellationToken cancellationToken, Action<Uri>? openBrowser = null)
     {
         var accepted = 0;
         var received = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
-        builder.WebHost.UseUrls(CallbackOrigin);
+        var callback = profile.RedirectUri;
+        var address = callback.Host == "[::1]" ? IPAddress.IPv6Loopback : IPAddress.Loopback;
+        var port = profile.CallbackKind == ClientCallbackKind.Native ? 0 : callback.Port;
+        builder.WebHost.ConfigureKestrel(options => options.Listen(address, port));
+        Uri? redirect = null;
         await using var app = builder.Build();
         app.Use(async (context, next) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             context.Response.Headers["Referrer-Policy"] = "no-referrer";
-            if (context.Request.Host != new HostString("127.0.0.1", 4174))
+            if (redirect is null || context.Request.Host.Value != redirect.Authority)
             {
                 context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 return;
             }
             await next(context);
         });
-        app.MapGet("/callback", (HttpContext context) =>
+        app.MapGet(callback.AbsolutePath, (HttpContext context) =>
         {
+            var rawTarget = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpRequestFeature>()?.RawTarget;
+            if (rawTarget?.Split('?', 2)[0] != callback.AbsolutePath)
+                return Results.NotFound();
             var query = context.Request.Query;
             if (query["state"].Count != 1 || !string.Equals(query["state"][0], state, StringComparison.Ordinal))
                 return Results.BadRequest("Authorization callback state did not match.");
@@ -100,7 +125,7 @@ internal static class NativeAuthorization
                     received.TrySetException(new ReauthenticationRequiredException());
                     return Task.CompletedTask;
                 });
-                return Results.Redirect("/complete");
+                return Results.Text("Authorization callback received. Return to the .NET probe.");
             }
 
             context.Response.OnCompleted(() =>
@@ -108,22 +133,26 @@ internal static class NativeAuthorization
                 received.TrySetResult(response.Code);
                 return Task.CompletedTask;
             });
-            return Results.Redirect("/complete");
+            return Results.Text("Authorization callback received. Return to the .NET probe.");
         });
-        app.MapGet("/complete", () => Results.Text("Authorization callback received. Return to the .NET probe."));
         try
         {
             await app.StartAsync(cancellationToken);
         }
         catch (IOException)
         {
-            throw new NativeAuthorizationException("Could not open the loopback callback on port 4174. Free the port and enter signin.");
+            throw new NativeAuthorizationException("Could not open the registered loopback callback. Enter signin to try again.");
         }
 
-        var authorize = new RequestUrl(new Uri(authority, "/connect/authorize").AbsoluteUri).CreateAuthorizeUrl(
-            clientId: ClientId, responseType: "code", scope: scope, redirectUri: RedirectUri,
+        redirect = new UriBuilder(callback) { Port = new Uri(app.Urls.Single()).Port }.Uri;
+        var authorize = new RequestUrl(new Uri(profile.Authority, "/connect/authorize").AbsoluteUri).CreateAuthorizeUrl(
+            clientId: profile.ClientId, responseType: "code", scope: string.Join(' ', profile.Scopes), redirectUri: redirect.AbsoluteUri,
             state: state, codeChallenge: challenge, codeChallengeMethod: "S256", prompt: "login");
-        if (UsesPrivateBrowserPipe)
+        if (openBrowser is not null)
+        {
+            openBrowser(new Uri(authorize));
+        }
+        else if (UsesPrivateBrowserPipe)
         {
             // The E2E driver consumes this launch URI on a private pipe and never writes it to evidence.
             Console.WriteLine($"AUTHORIZE {authorize}");
@@ -142,7 +171,7 @@ internal static class NativeAuthorization
         }
         try
         {
-            return await received.Task.WaitAsync(cancellationToken);
+            return (await received.Task.WaitAsync(cancellationToken), redirect.AbsoluteUri);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -152,6 +181,8 @@ internal static class NativeAuthorization
 
     private static TokenSet ReadTokenSet(TokenResponse response)
     {
+        if (response.HttpStatusCode == HttpStatusCode.ServiceUnavailable)
+            throw new OAuthAuthorityUnavailableException();
         if (response.IsError || !string.Equals(response.TokenType, "Bearer", StringComparison.OrdinalIgnoreCase) ||
             string.IsNullOrEmpty(response.AccessToken) || string.IsNullOrEmpty(response.RefreshToken) ||
             response.ExpiresIn <= 0)

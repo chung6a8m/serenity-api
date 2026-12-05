@@ -24,7 +24,7 @@ dotnet run --project clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --no-bu
 
 Khi API trả 401 hoặc xoay refresh mất phản hồi, nhập `signin` để tiếp tục. Nếu dịch vụ tạm thời gián đoạn trong bước kiểm tra hồ sơ sau khi đổi code, dùng `signin` để thử lại bước kiểm tra với phiên đang chờ xác nhận. Client giữ bản nháp trong bộ nhớ và chỉ hiển thị lại sau khi server xác nhận cùng subject. Khi thao tác ghi mất phản hồi, dùng `list` hoặc `show` để xác định trạng thái trước khi gửi thao tác mới. Khi logout offline, CLI xóa trạng thái cục bộ và báo chưa xác nhận thu hồi ở server. Cookie SSO thuộc browser hệ thống.
 
-Access token chỉ ở bộ nhớ. Trên Windows, vault mặc định dùng DPAPI CurrentUser với một file refresh được mã hóa cho từng HTTPS authority ở `%LOCALAPPDATA%\SerenityApi\DotnetProbe`. Một tiến trình Windows giữ lease độc quyền của vault theo authority, kể cả khi tiến trình chỉ đang chờ lệnh. `exit` giữ refresh đã mã hóa để có thể tiếp tục phiên khi chạy lại. Logout xóa file refresh. Client xóa refresh đã lưu trước mỗi lần gọi rotation, rồi lưu refresh mới sau phản hồi hợp lệ. Đặt `SAPI_PROBE_MEMORY_ONLY=1` để chạy tiến trình có family độc lập. Mỗi tiến trình chế độ này cần đăng nhập khi chạy lại. Các nền tảng ngoài Windows cũng dùng chế độ bộ nhớ. Hai tiến trình có thể hoạt động đồng thời sau khi mỗi tiến trình hoàn thành lượt đăng nhập riêng qua cổng callback 4174.
+Access token chỉ ở bộ nhớ. Trên Windows, vault mặc định dùng DPAPI CurrentUser với refresh file theo HTTPS authority, public client ID và subject đã xác nhận qua `/me` ở `%LOCALAPPDATA%\SerenityApi\DotnetProbe`. Một tiến trình Windows giữ lease độc quyền theo authority và client ID, kể cả khi tiến trình chỉ đang chờ lệnh. `exit` giữ refresh đã mã hóa để có thể tiếp tục phiên khi chạy lại. Logout xóa file refresh. Client xóa refresh đã lưu trước mỗi lần gọi rotation, rồi lưu refresh mới sau phản hồi hợp lệ. Đặt `SAPI_PROBE_MEMORY_ONLY=1` để chạy tiến trình có family độc lập. Mỗi tiến trình chế độ này cần đăng nhập khi chạy lại. Các nền tảng ngoài Windows cũng dùng chế độ bộ nhớ. Ở managed profile, mỗi lượt đăng nhập bind một cổng loopback động. Proof Development dùng port 4174. Vault từ bản cũ cần đăng nhập lại để tạo partition mới.
 
 
 ## Build và chạy thủ công
@@ -47,3 +47,18 @@ Với mỗi lệnh `run`, đăng nhập tài khoản synthetic tương ứng tro
 Kỳ vọng `reader` đọc đúng fixture bằng List/Retrieve và xác nhận field selection. `reader --refresh` yêu cầu hai lần lấy access token đồng thời, chờ cùng một lần xoay refresh token rồi kiểm tra kết quả đọc. Kỳ vọng `denied` nhận 403 và `AccessDenied` từ cả hai action. Xem [web probe](../web-probe/README.md#chạy-lại-cả-hai-probe-qua-chrome) để chạy cả hai tự động, gồm ca callback sai state.
 
 Probe xin `warehouse.read offline_access` và giữ token trong bộ nhớ của từng tiến trình. Nếu refresh lỗi hoặc mất phản hồi, probe bỏ cặp token và thoát với mã `3`. Chạy lại để bắt đầu một lượt đăng nhập tương tác với `prompt=login` và PKCE mới.
+
+
+## Managed profile
+
+Đăng ký public Native client theo [runbook](../../docs/operations/managed-clients.md). Cấu hình các biến bên dưới cùng lúc. Đặt callback với IP literal và path giống manifest. Probe lấy port từ listener đang lắng nghe, dùng system browser và gửi nguyên callback đó khi đổi code.
+
+```powershell
+$env:SAPI_PROBE_AUTHORITY = 'https://localhost:5081'
+$env:SAPI_PROBE_CLIENT_ID = 'warehouse-native'
+$env:SAPI_PROBE_REDIRECT_URI = 'http://127.0.0.1/callback'
+$env:SAPI_PROBE_SCOPES = 'warehouse.read offline_access'
+dotnet run --project clients/dotnet-probe -- reader --refresh
+```
+
+Dùng `warehouse.read warehouse.write offline_access` với registration cho phép ghi nếu thử mutation. Probe phân biệt HTTP 503 của token endpoint với credential không hợp lệ. Một refresh đã gửi có thể đã được dùng, nên tiến trình bỏ credential cũ và yêu cầu đăng nhập lại sau khi authority phục hồi.

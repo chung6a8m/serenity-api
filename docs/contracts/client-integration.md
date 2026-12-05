@@ -192,3 +192,13 @@ Bằng chứng gồm phiên bản client/runtime, request/response đã che secr
 [oidc-validation]: https://documentation.openiddict.com/guides/getting-started/implementing-token-validation-in-your-apis.html
 [rfc8252]: https://datatracker.ietf.org/doc/html/rfc8252
 [cors]: https://learn.microsoft.com/en-us/aspnet/core/security/cors?view=aspnetcore-10.0
+
+
+## Managed clients
+
+Đọc [runbook đăng ký client](../operations/managed-clients.md). `ClientProfile` và `createClientProfile` xác thực bộ cấu hình authority, public client ID, scopes và callback trước khi gọi OAuth adapter. Session partition gồm HTTPS authority đã chuẩn hóa, client ID và subject lấy từ `/me`. Thay đổi subject hoặc client tạo partition khác. API transport nhận bearer như trước, còn code exchange và refresh tiếp tục qua thư viện OAuth của probe.
+
+- [.NET probe và vault Windows](../../clients/dotnet-probe/README.md)
+- [Web probe qua HTTPS](../../clients/web-probe/README.md)
+
+Từ root trên Windows có SQL local, Chrome, OpenSSL, HTTPS dev certificate được trust và `playwright-core@1.57.0`, build .NET và web probe rồi chạy `node scripts/managed-client-proof.mjs <playwright-core-directory>`. Runner tạo synthetic SQL database và managed host, đóng các tiến trình con và dọn database sau khi chạy. Driver đọc launch URI qua pipe riêng và chỉ in trạng thái kiểm chứng.
