@@ -435,7 +435,7 @@ public sealed partial class AuthenticationProofTests(AuthenticationFixture fixtu
         List<string> authTables = [];
         while (await tables.ReadAsync(Cancellation))
             authTables.Add(tables.GetString(0));
-        Assert.Equal(new[] { "BrowserLoginSessions", "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictScopes",
+        Assert.Equal(new[] { "BrowserLoginSessions", "ManagedClients", "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictScopes",
             "OpenIddictTokens", "TokenFamilies", "__EFMigrationsHistory" },
             authTables);
 

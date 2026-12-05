@@ -86,6 +86,8 @@ public sealed class AuthorizationController(
         var identity = new ClaimsIdentity(ServerScheme);
         identity.SetClaim(Claims.Subject, subject);
         AccountRevision.Attach(identity, revision);
+        if (ManagedClientGuard.AuthorizationSnapshot(HttpContext) is { } registration)
+            ManagedClientGuard.Bind(identity, registration);
         login.Attach(identity);
         identity.SetScopes(request.GetScopes());
         if (request.HasScope(ProofAuthentication.WarehouseScope))

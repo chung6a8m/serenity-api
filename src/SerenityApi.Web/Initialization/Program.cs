@@ -12,11 +12,17 @@ public partial class Program
     {
         const string migrateCommand = "--migrate";
         const string exportCommand = "--export-openapi";
+        const string reconcileCommand = "--reconcile-clients";
+        var reconcile = args is [reconcileCommand, ..];
+        var reconcileApply = reconcile && args is [_, "apply", ..];
+        if (reconcile && args is not [_, "plan" or "apply", ..])
+            throw new ArgumentException("--reconcile-clients requires plan or apply.");
+        var adoptLegacy = reconcile && args is [_, _, "--adopt-legacy", ..];
         var migrate = args is [migrateCommand, ..];
         var export = args is [exportCommand, ..];
         if (export && args.Length < 2)
             throw new ArgumentException("--export-openapi requires an output file.");
-        var builder = WebApplication.CreateBuilder(migrate ? args[1..] : export ? args[2..] : args);
+        var builder = WebApplication.CreateBuilder(migrate ? args[1..] : reconcile || export ? args[(adoptLegacy ? 3 : 2)..] : args);
         DbProviderFactories.RegisterFactory("Microsoft.Data.SqlClient", SqlClientFactory.Instance);
         builder.Services.AddBootstrapServices(builder.Configuration);
         var proofEnabled = builder.Environment.IsDevelopment() &&
@@ -26,15 +32,9 @@ public partial class Program
             throw new InvalidOperationException("Choose one authentication host profile.");
         using var managedKeys = managedEnabled
             ? ManagedAuthenticationKeys.Load(builder.Configuration.GetSection("Authentication:Keys")) : null;
-        var managedClient = managedEnabled ? AuthenticationMigration.ReadManagedClient(builder.Configuration) : null;
-        string? managedBrowserOrigin = null;
-        if (managedEnabled && builder.Configuration.GetValue<bool>("Authentication:Client:EnableBrowserCors"))
-        {
-            var redirect = managedClient?.RedirectUris.Single()
-                ?? throw new InvalidOperationException("Managed browser CORS requires a configured HTTPS client callback.");
-            managedBrowserOrigin = new UriBuilder(redirect.Scheme, redirect.IdnHost, redirect.IsDefaultPort ? -1 : redirect.Port)
-                .Uri.GetLeftPart(UriPartial.Authority);
-        }
+        var managedClients = managedEnabled ? ManagedClientRegistration.ReadManifest(builder.Configuration) : null;
+        if (reconcile && !managedEnabled)
+            throw new InvalidOperationException("Client reconciliation requires the managed host profile.");
         var authenticationEnabled = proofEnabled || managedEnabled;
         if (export && !proofEnabled)
             throw new InvalidOperationException("OpenAPI export requires the Development authentication proof profile.");
@@ -48,7 +48,7 @@ public partial class Program
             builder.Logging.AddFilter("OpenIddict", LogLevel.None);
             builder.Logging.AddFilter("Microsoft.IdentityModel", LogLevel.None);
             builder.Services.AddSingleton<OperationsHealth>();
-            builder.Services.AddProofAuthentication(managedKeys, proofEnabled, managedClient, managedBrowserOrigin);
+            builder.Services.AddProofAuthentication(managedKeys, proofEnabled, managedClients);
         }
 
         await using var app = builder.Build();
@@ -57,6 +57,18 @@ public partial class Program
             BootstrapMigrations.Apply(app.Services);
             if (authenticationEnabled)
                 await AuthenticationMigration.ApplyAsync(app.Services, seedProofClients: proofEnabled);
+            return;
+        }
+
+        if (reconcile)
+        {
+            var adopt = adoptLegacy ? builder.Configuration["Authentication:Client:Id"]
+                ?? throw new InvalidOperationException("Legacy adoption requires Authentication:Client.") : null;
+            await using var scope = app.Services.CreateAsyncScope();
+            var reconciler = scope.ServiceProvider.GetRequiredService<ManagedClientReconciler>();
+            var changes = await reconciler.RunAsync(managedClients!, reconcileApply, adopt, CancellationToken.None);
+            foreach (var change in changes)
+                Console.WriteLine($"{change.Action} {change.ClientId} generation {change.Generation}");
             return;
         }
 
@@ -110,6 +122,8 @@ public partial class Program
                         endpoint, context.Response.StatusCode, context.TraceIdentifier);
                 }
             });
+            if (managedEnabled)
+                app.Use(ManagedClientGuard.CorsAsync);
             app.UseCors();
         }
 
@@ -123,8 +137,9 @@ public partial class Program
                 var ready = await health.DatabaseReadyAsync(context.RequestAborted);
                 if (ready && managedKeys is not null)
                     ready = health.KeysReady(managedKeys, app.Services);
-                if (ready && managedClient is not null)
-                    ready = await health.ManagedClientReadyAsync(managedClient, context.RequestServices, context.RequestAborted);
+                if (ready && managedEnabled)
+                    ready = await health.ManagedClientReadyAsync(
+                        context.RequestServices.GetRequiredService<ManagedClientRegistry>(), context.RequestAborted);
                 return OperationsHealth.ProbeResponse(context, ready);
             }).ShortCircuit();
             app.MapControllers();

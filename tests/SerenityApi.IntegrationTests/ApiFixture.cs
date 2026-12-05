@@ -56,13 +56,15 @@ public class ApiFixture : IAsyncLifetime
         BaseAddress = EnableAuthentication ? new Uri("https://localhost") : new Uri("http://localhost")
     });
 
+    protected virtual void ConfigureHost(IWebHostBuilder builder) { }
+
     protected virtual void ConfigureHostServices(IServiceCollection services) { }
 
     protected virtual Task ApplyAuthenticationMigrationsAsync(IServiceProvider services, CancellationToken cancellationToken) =>
         AuthenticationMigration.ApplyAsync(services, cancellationToken);
 
     internal WebApplicationFactory<Program> CreateHost() =>
-        new BootstrapHost(ConnectionString, EnableAuthentication, ConfigureHostServices);
+        new BootstrapHost(ConnectionString, EnableAuthentication, ConfigureHostServices, ConfigureHost);
 
     internal async Task RestartAsync(CancellationToken cancellationToken)
     {
@@ -79,7 +81,7 @@ public class ApiFixture : IAsyncLifetime
     }
 
     private sealed class BootstrapHost(string connectionString, bool enableAuthentication,
-        Action<IServiceCollection> configureHostServices) : WebApplicationFactory<Program>
+        Action<IServiceCollection> configureHostServices, Action<IWebHostBuilder> configureHost) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -100,6 +102,7 @@ public class ApiFixture : IAsyncLifetime
                     options.Filters.Add(new WarehouseCallerFilter())));
             }
 
+            configureHost(builder);
             builder.ConfigureServices(configureHostServices);
         }
     }
@@ -119,7 +122,7 @@ public class ApiFixture : IAsyncLifetime
         public void OnActionExecuted(ActionExecutedContext context) { }
     }
 
-    public async ValueTask DisposeAsync()
+    public virtual async ValueTask DisposeAsync()
     {
         try
         {

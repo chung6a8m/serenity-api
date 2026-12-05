@@ -18,14 +18,27 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
     private string? refreshClient;
     private DateTimeOffset? absoluteDeadline;
     private DateTimeOffset idleDeadline;
+    private bool managedCodeIssuance;
+
+    private ManagedClientRegistry? Registry =>
+        http.HttpContext?.RequestServices.GetService<ManagedClientRegistry>();
 
     public async ValueTask HandleAsync(ValidateTokenContext context)
     {
-        if (context is not { EndpointType: OpenIddictServerEndpointType.Token, Principal: { } principal, Request: { } request } ||
-            !request.IsRefreshTokenGrantType() || !principal.HasTokenType(TokenTypeIdentifiers.RefreshToken))
+        if (context is not { EndpointType: OpenIddictServerEndpointType.Token, Principal: { } principal, Request: { } request })
             return;
 
         var clientId = request.ClientId;
+        if (Registry is { } registry &&
+            (await registry.GetCurrentAsync(clientId, context.CancellationToken) is not { } current ||
+                !MatchesRegistration(principal, current) || !principal.HasPresenter(current.ClientId)))
+        {
+            context.Reject(Errors.InvalidToken);
+            return;
+        }
+
+        if (!request.IsRefreshTokenGrantType() || !principal.HasTokenType(TokenTypeIdentifiers.RefreshToken))
+            return;
         if (string.IsNullOrEmpty(clientId) || !principal.HasPresenter(clientId) ||
             !TokenFamily.TryGetGeneration(principal, out var generation))
         {
@@ -59,11 +72,33 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
 
     public async ValueTask HandleAsync(ProcessSignInContext context)
     {
-        if (context is not { EndpointType: OpenIddictServerEndpointType.Token, Principal: { } principal })
+        if (context.Principal is not { } principal)
+            return;
+
+        var registry = Registry;
+        var authorize = context.EndpointType == OpenIddictServerEndpointType.Authorization;
+        if (context.EndpointType != OpenIddictServerEndpointType.Token && (!authorize || registry is null))
             return;
 
         var now = DateTimeOffset.FromUnixTimeSeconds(clock.GetUtcNow().ToUnixTimeSeconds());
         await database.Database.BeginTransactionAsync(context.CancellationToken);
+        long? registrationGeneration = null;
+        if (registry is not null)
+        {
+            var current = await registry.LockCurrentAsync(context.Request.ClientId, context.CancellationToken);
+            if (current is null || !MatchesRegistration(principal, current))
+            {
+                context.Reject(authorize ? Errors.AccessDenied : Errors.InvalidGrant);
+                return;
+            }
+            registrationGeneration = current.Generation;
+        }
+
+        if (authorize)
+        {
+            managedCodeIssuance = true;
+            return;
+        }
 
         if (context.Request.IsAuthorizationCodeGrantType())
         {
@@ -95,6 +130,7 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
                 Subject = subject,
                 SecurityRevision = revision,
                 ClientId = clientId,
+                ClientGeneration = registrationGeneration,
                 AuthorizationId = principal.GetAuthorizationId() ?? throw new InvalidOperationException("Missing authorization."),
                 CreatedAt = now,
                 LastSeenAt = now,
@@ -108,6 +144,7 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
             BrowserLogin.Clear(principal);
             principal.SetClaim(TokenFamily.IdClaim, family.Id.ToString("D"));
             principal.FindFirst(TokenFamily.IdClaim)!.SetDestinations(Destinations.AccessToken);
+            principal.FindFirst(ManagedClientGuard.GenerationClaim)?.SetDestinations(Destinations.AccessToken);
             principal.SetClaim(TokenFamily.GenerationClaim, "0");
             return;
         }
@@ -152,6 +189,10 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
         principal.SetClaim(TokenFamily.GenerationClaim, (generation + 1).ToString(CultureInfo.InvariantCulture));
     }
 
+    private static bool MatchesRegistration(ClaimsPrincipal principal, ManagedClientSnapshot current) =>
+        ManagedClientGuard.TryReadGeneration(principal, out var generation) && generation == current.Generation &&
+        ManagedClientGuard.ScopesAllowed(current, principal.GetScopes());
+
     private async Task<DateTimeOffset?> LockBrowserLoginDeadlineAsync(int userId, long revision, Guid loginId,
         CancellationToken cancellationToken)
     {
@@ -186,6 +227,13 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
 
     internal async ValueTask CommitAsync(ProcessSignInContext context)
     {
+        if (managedCodeIssuance && database.Database.CurrentTransaction is { } authorization)
+        {
+            await authorization.CommitAsync(CancellationToken.None);
+            await authorization.DisposeAsync();
+            return;
+        }
+
         if (absoluteDeadline is { } absolute && database.Database.CurrentTransaction is { } transaction)
         {
             if (absolute <= clock.GetUtcNow())

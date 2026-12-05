@@ -30,18 +30,21 @@ Giữ manifest cùng bản publish. Kiểm tra commit nguồn, SDK/runtime, lock
 | `Authentication__Keys__DataProtection__ApplicationName` | Giá trị ổn định theo ứng dụng và môi trường |
 | `Authentication__Keys__DataProtection__Certificates__0__Path`, `...__Password` | PFX bọc key ring, tách khỏi các PFX của OpenIddict |
 | `Authentication__Keys__DataProtection__AllowCreateKeyRing` | `true` chỉ lúc provision ring mới có chủ đích, sau đó trả về `false` |
-| `Authentication__Client__Id`, `Authentication__Client__RedirectUri` | Cặp cấu hình đăng ký public client, callback HTTPS chính xác. Nếu bỏ cả cặp, managed host từ chối các grant authorize/token. Giữ cấu hình tại runtime sau migration. |
-| `Authentication__Client__EnableBrowserCors` | Mặc định `false`. Đặt `true` cho SPA khác origin để host cho phép đúng HTTPS origin của callback đã đăng ký, kể cả port. Token, Warehouse và session endpoints cho phép các method/header cần thiết, không trao quyền gửi cookie xuyên origin. |
+| `Authentication:Clients` | Manifest managed Web và Native. [Cấu hình và nâng cấp client đơn](managed-clients.md). |
 
 Các đường dẫn PFX tuyệt đối và nằm ngoài bản publish. RSA tối thiểu 2048 bit. Cấp quyền đọc PFX cho identity chạy host và quyền đọc/ghi key ring cho đúng identity. Lưu PFX, mật khẩu bọc và key ring trong các kho được quản lý. Chứng chỉ TLS của Kestrel được cấu hình riêng. Giữ nguyên issuer/host công khai qua restart. SPA managed dùng cùng origin cho ứng dụng web và callback. Policy Development giữ riêng origin của probe.
 
 ```powershell
 dotnet $sapiHost --migrate
 if ($LASTEXITCODE -ne 0) { throw 'Migration failed. Keep ingress closed.' }
+dotnet $sapiHost --reconcile-clients plan
+# Review the planned changes before applying.
+dotnet $sapiHost --reconcile-clients apply
+if ($LASTEXITCODE -ne 0) { throw 'Reconcile failed. Keep ingress closed.' }
 dotnet $sapiHost --urls https://localhost:5081
 ```
 
-Ví dụ start dùng HTTPS cục bộ có TLS certificate được tin cậy. Chạy migration đúng một lần ở mỗi rollout trước khi nhận request. FluentMigrator áp dụng DefaultDB trước, sau đó EF Core áp dụng `auth` và cấu hình scopes/client. Đối chiếu `dbo.VersionInfo` và `auth.__EFMigrationsHistory` trước và sau. Phục hồi dữ liệu đời cũ dùng cùng thứ tự khi nguồn đã được kiểm tra tương thích. Khi migration lỗi, giữ ingress đóng và chẩn đoán history trước khi chạy lại. [Bootstrap baseline](bootstrap.md)
+Ví dụ start dùng HTTPS cục bộ có TLS certificate được tin cậy. Chạy migration đúng một lần ở mỗi rollout trước khi nhận request. FluentMigrator áp dụng DefaultDB trước, sau đó EF Core áp dụng `auth` và seed scope. Quản lý manifest client bằng reconcile. Đối chiếu `dbo.VersionInfo` và `auth.__EFMigrationsHistory` trước và sau. Phục hồi dữ liệu đời cũ dùng cùng thứ tự khi nguồn đã được kiểm tra tương thích. Khi migration lỗi, giữ ingress đóng và chẩn đoán history trước khi chạy lại. [Bootstrap baseline](bootstrap.md)
 
 Ở terminal khác kiểm tra liveness và readiness. Khi cấp phát key ring ban đầu, xác nhận có key XML đã bọc trong thư mục trước khi đặt `AllowCreateKeyRing=false` và restart. Giữ log có quyền đọc hạn chế theo service identity và nhóm vận hành.
 

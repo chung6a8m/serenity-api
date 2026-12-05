@@ -16,6 +16,7 @@ internal sealed class TokenFamily
     public Guid Id { get; init; }
     public Guid? BrowserLoginId { get; init; }
     public required string Subject { get; init; }
+    public long? ClientGeneration { get; init; }
     public required string ClientId { get; init; }
     public required string AuthorizationId { get; init; }
     public long? SecurityRevision { get; init; }
@@ -37,8 +38,10 @@ internal sealed class TokenFamily
             !AccountRevision.TryRead(principal, out var revision))
             return families.Where(_ => false);
 
+        long? registrationGeneration = ManagedClientGuard.TryReadGeneration(principal, out var current) ? current : null;
         return families.Where(family => family.Id == id && family.Subject == subject &&
-            family.ClientId == clientId && family.AuthorizationId == authorizationId && family.SecurityRevision == revision);
+            family.ClientGeneration == registrationGeneration && family.ClientId == clientId &&
+            family.AuthorizationId == authorizationId && family.SecurityRevision == revision);
     }
 
     internal static bool TryGetGeneration(ClaimsPrincipal principal, out long generation) =>
