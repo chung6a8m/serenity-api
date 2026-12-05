@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 
-function probe(command, args, settings) {
+export function probe(command, args, settings) {
   const environment = Object.fromEntries(Object.entries(process.env)
     .filter(([name]) => !/^(?:Authentication__|ConnectionStrings__|SAPI_SQL_TEST_CONNECTION$|SAPI_PROBE_)/i.test(name)));
   const child = spawn(command, args, {
@@ -32,6 +32,11 @@ function probe(command, args, settings) {
   return {
     readUntil,
     send: line => child.stdin.write(line + '\n'),
+    async exit() {
+      child.stdin.end('exit\n');
+      const [code] = await ended;
+      assert.equal(code, 0);
+    },
     async close() {
       if (child.exitCode === null && child.signalCode === null) child.kill();
       await ended;
@@ -39,7 +44,7 @@ function probe(command, args, settings) {
   };
 }
 
-async function signIn(page, username, password) {
+export async function signIn(page, username, password) {
   await page.getByLabel('Username').fill(username, { timeout: 10_000 });
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
