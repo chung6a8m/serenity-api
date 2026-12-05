@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -30,8 +30,8 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
     [InlineData("role security", "UserPermission/Update", true)]
     [InlineData("role credentials", "User/SetPassword", false)]
     [InlineData("role credentials", "User/SetPassword", true)]
-    [InlineData("grant authority", "UserPermission/Update", false)]
-    [InlineData("grant authority", "UserPermission/Update", true)]
+    [InlineData("grant authority", "RolePermission/Update", false)]
+    [InlineData("grant authority", "RolePermission/Update", true)]
     [InlineData("membership", "UserRole/Update", false)]
     [InlineData("membership", "UserRole/Update", true)]
     [InlineData("account", "RolePermission/Update", false)]
@@ -179,7 +179,8 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
                 "User/SetPassword" => new { UserId = target.Id, Version = version, NewPassword = "Replacement_" + Guid.NewGuid().ToString("N") },
                 "UserPermission/Update" => new { UserId = target.Id, Version = version, Permissions = new[] { new { PermissionKey = "Warehouse:Read", Granted = !subsequent } } },
                 "UserRole/Update" => new { UserId = target.Id, Version = version, RoleIds = new[] { targetRole } },
-                "RolePermission/Update" => new { RoleId = targetRole, Version = version, PermissionKeys = new[] { "Warehouse:Read" } },
+                "RolePermission/Update" => new { RoleId = targetRole, Version = version,
+                    PermissionKeys = new[] { subsequent ? "Warehouse:Delete" : "Warehouse:Read" } },
                 _ => throw new ArgumentOutOfRangeException(nameof(operation))
             };
             using var request = new HttpRequestMessage(HttpMethod.Post, path)

@@ -96,6 +96,14 @@ dotnet ef migrations script OpenIddict8Preview AccountSessionRevision --project 
 - **Schema hoặc dữ liệu không tương thích.** Dùng bước rollback migration đã diễn tập và xác nhận bảo toàn dữ liệu, hoặc khôi phục bản backup thành một database riêng. Trước khi mở SQL đích cho runtime, reconcile các thay đổi account, quyền, mật khẩu, client và nghiệp vụ sau watermark, rồi áp dụng offline invalidation. Xác nhận token/cookie/code cũ bị từ chối, đăng nhập mới chạy được, queue cleanup xử lý xong và dữ liệu đúng trước cutover. [Restore và invalidation](sapi-04a-recovery.md#restore-từ-snapshot-cũ)
 - **Credentials.** Duy trì signing/encryption overlap và certificate bọc DP ring theo cửa sổ hiệu lực đã kiểm chứng. Dùng lại khóa cũ chỉ khi chúng còn hợp lệ trong policy hiện tại. Khi mất/lộ khóa, áp dụng incident plan, invalidation và đăng nhập lại trước khi mở traffic. [Restart và thay khóa](sapi-04a-recovery.md#restart-và-thay-khóa-định-kỳ)
 
+## Nâng cấp audit quyền quản trị
+
+Chạy business migration `20261205210000` trước khi bật binary SAPI-07F. Migration thêm cột nullable `dbo.AdministrationAudit.PermissionDelta` kiểu `nvarchar(max)`. Audit cũ giữ nguyên và có delta NULL. SQL kiểm JSON array và giới hạn 2.700.000 byte. Một thay thế toàn tập từ 1.000 key cũ sang 1.000 key mới ghi tối đa 2.000 delta. Cột giới hạn kích thước ở database mà vẫn giữ đủ các key Unicode khi JSON escape.
+
+Kiểm tra readiness sau migration bằng runtime principal có quyền INSERT audit. Host kiểm metadata cột bằng quyền hiện có. Audit giữ cùng transaction với permission state, Version và PermissionGeneration. Kiểm tra lỗi audit bằng fixture SQL synthetic. [Hồ sơ SAPI-07F](../evidence/SAPI-07F/closeout.md)
+
+Khi cần rollback binary, giữ cột mới và audit đã commit. SQL INSERT của binary trước với danh sách cột cũ vẫn hợp lệ sau migration. Down migration từ chối xóa dữ liệu audit. Diễn tập khởi động lại binary cũ trên topology đích theo hướng dẫn rollback ở trên.
+
 ## Backlog kỹ thuật
 
 Hai ca Native E2E lỗi chuyển tiếp đã có bằng chứng `LOCAL_VERIFIED` trên laptop. SAPI-05B kiểm HTTP 503 từ Kestrel khi SQL offline. Lượt sau SAPI-07 kiểm mất ACK refresh sau commit bằng Kestrel, SQL và DPAPI. [05B](../evidence/SAPI-05B/closeout.md) · [Proof Native mất ACK](../evidence/native-refresh-lost-ack/closeout.md)

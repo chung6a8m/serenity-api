@@ -59,3 +59,5 @@ Role mutations và membership thay đổi kiểm raw grant sources cùng virtual
 `UserPermission/Effective` nhận UserId, trả UserId, IsActive, Version và Permissions hiệu lực theo evaluator Serenity. Target inactive hoặc source không hỗ trợ trả mảng quyền rỗng. Dữ liệu role và direct permissions cần đọc lại khi authority thay đổi. Version vẫn là UserVersion của owner. Dùng endpoint này cho hiển thị và đối soát quyền target. Dùng `/me` để đọc khả năng thao tác của phiên hiện tại.
 
 Permission replacement kiểm Version, target authority và tier của key sau khi lấy khóa SQL. Toàn bộ replace set, Version, PermissionGeneration và audit commit cùng transaction. Các phiên còn hợp lệ thấy quyền mới qua request kế tiếp.
+
+Audit nội bộ của hai lệnh replacement chỉ ghi thay đổi. Mỗi phần tử lưu PermissionKey, Before và After. Direct permission dùng `Inherit`, `Grant` hoặc `Deny` và role permissions dùng `Absent` hoặc `Grant`. Audit giữ actor, target, operation, correlation ID và thời điểm từ database. [Vận hành audit](../operations/sapi-04b-handoff.md#nâng-cấp-audit-quyền-quản-trị)

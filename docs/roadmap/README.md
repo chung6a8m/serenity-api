@@ -17,6 +17,7 @@ PR #21–#28 đã merge tuần tự vào `main`, kết thúc tại [`5ad38d3`](h
 | SAPI-05 | Managed public Web/Native registration, lifecycle và cấu hình SDK | 05A, 05B | [LOCAL_VERIFIED](../evidence/SAPI-05/closeout.md) |
 | SAPI-06 | `/me` công bố quyền và Operations theo scopes/client/current permissions | 06A | [LOCAL_VERIFIED](../evidence/SAPI-06/closeout.md) |
 | SAPI-07 | User/Role/Permission APIs, SDK và integrated qualification | 07A, 07B, 07C, 07D, 07E | [LOCAL_VERIFIED](../evidence/SAPI-07/closeout.md) |
+| SAPI-07F | Administration security, permission audit delta và evidence | 07F | [Hồ sơ SAPI-07F](../evidence/SAPI-07F/closeout.md) |
 
 Thứ tự tích hợp là 05A → 05B → 06A → 07A → 07B → 07C → 07D → 07E. Phạm vi parity là public Serene 10.12.0 User/Role/Permission, có hardening được ghi riêng. [Implementation plan](../superpowers/plans/2026-12-05-managed-clients-and-administration.md) · [Ma trận 46 acceptance ID](../verification/managed-clients-and-administration-acceptance.md)
 

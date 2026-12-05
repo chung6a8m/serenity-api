@@ -197,6 +197,7 @@ Mỗi increment xuất SDK và tests liên quan ngay. 07E kiểm thêm `npm pack
 | **SAPI-07C** | Role CRUD và UserRole replacement, version/target/grant guards, SDK | 07B | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-07C/closeout.md) |
 | **SAPI-07D** | User override/RolePermission replacement, effective query, full permission oracle, SDK | 07C | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-07D/closeout.md) |
 | **SAPI-07E** | Hai consumer SDK dùng quản trị xuyên suốt trên managed host; upgrade/packaging/closeout | 05B, 07D | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-07/closeout.md#sdk-đóng-gói-và-vận-hành) |
+| **SAPI-07F** | Kiểm chứng authority, role, username và FK trên SQL, ma trận `/me`, audit delta và evidence có checksum | 07E | [Hồ sơ SAPI-07F](../evidence/SAPI-07F/closeout.md) |
 
 Ưu tiên triển khai **05A, sau đó 06A**. Có thể nghiên cứu/spec/test trước song song; implementation 06A dùng registry đã có ở 05A để tránh hai bộ client policy. 05B có thể chạy song song 06A và chuỗi 07 sau 05A. 07A→07B→07C→07D giữ thứ tự để grant/version/root safeguards tồn tại trước khi mở mutation phụ thuộc. 07E chỉ kiểm sự kết hợp; không dời kiểm chứng bảo mật bắt buộc của 05A–07D tới cuối.
 
@@ -212,6 +213,7 @@ flowchart TD
     G --> P["07D Permissions"]
     P --> E["07E Integrated closeout"]
     S --> E
+    E --> F["07F Administration security và evidence"]
 ```
 
 Một increment ưu tiên một PR; nếu implementation quá lớn, tách PR trong cùng mã cha theo vertical slice có bằng chứng. Không merge endpoint mutation có guard còn placeholder. Chưa đặt ngày hoàn thành giả định: thời lượng phụ thuộc capability SQL/browser và kết quả proof native port/transaction; dependency và exit gate là cam kết của roadmap.

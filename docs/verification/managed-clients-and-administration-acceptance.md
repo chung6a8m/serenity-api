@@ -90,6 +90,20 @@ Mỗi ID cần evidence link, source SHA, environment, command/test, expected/ac
 | ACC-EXTOPS-002 | Chỉ planned routes được publish; không thêm Serene UI/demo/file endpoints hoặc privileged cookie fallback. Warehouse clients/regressions còn đúng; core patch inventory vẫn 0 hoặc có reproduction/disposition minh bạch. | Endpoint inventory, contract regression, dependency/source inventory |
 | ACC-EXTOPS-003 | Mỗi ID có result/evidence đúng SHA/môi trường; Main CI SQL thực sự chạy, hoặc capability blocker được ghi không giả PASS. Consumer docs, limits, registration/root recovery và unresolved backlog có handoff. | Aggregate closeout, CI jobs/artifacts, evidence matrix |
 
+## SAPI-07F — Administration security và evidence
+
+Các kết quả bên dưới bổ sung các nhánh được chạy riêng trong 07F. Hồ sơ giữ source SHA, lệnh và giới hạn. [Closeout 07F](../evidence/SAPI-07F/closeout.md)
+
+| ID | Oracle SAPI-07F | Bằng chứng |
+| --- | --- | --- |
+| ACC-USER-007, ACC-MCLIENT-006 | Sau HTTP authorization, thu hồi Security/Credentials trực tiếp hoặc qua role, xóa membership, disable account/client hoặc revoke family. Cả hai thứ tự commit, kiểm lại request mới, Version, state và audit. | SQL authority ordering và managed reconcile với lock/barrier |
+| ACC-ROLE-003, ACC-PERM-006 | Membership cạnh tranh với raw grants và rename có virtual source. Hai editor dùng cùng RoleVersion cạnh tranh giữa rename và grant. Kiểm riêng actor mất grant authority dù vẫn có Security. | SQL application-lock wait, 403/409, Version và generation/audit |
+| ACC-USER-001, ACC-USER-005 | Create/Create, Create/Rename và Rename/Rename trên key tương đương case/trim, subject ổn định và tên reserved bị chặn. Boolean true/false, omitted, null và numeric qua HTTP. | SQL uniqueness/trigger state và HTTP |
+| ACC-USER-006 | User có credential, quyền và bearer còn hiệu lực. FK synthetic trả 409 và giữ state. Sau khi gỡ FK, Delete ghi audit/cleanup intent và bearer cũ bị từ chối. | SQL before/after, rollback và HTTP |
+| ACC-ME-001–006 | Sáu operation Warehouse qua bốn tập scope và 16 mặt nạ quyền. 20 operation Administration qua tám hồ sơ quyền và các ca payload/target/grant/Version riêng. Đối chiếu inventory, sessions, cookie-only, no-store và authority outage. | Ma trận máy đọc được, integration và SDK regressions |
+| ACC-PERM-006, ACC-EXTOPS-001 | Direct grant/deny/inherit, role grant add/remove, full replacement 1.000 → 1.000, no-op, audit failure rollback, fresh/upgrade và runtime readiness. | SQL audit delta, migration và rollback tests |
+| ACC-EXTOPS-002, ACC-EXTOPS-003 | Khớp OpenAPI, generated SDK, packed consumers và regression. Manifest có expected/actual, provenance, checksum và giới hạn. | Raw results, JSONL receipts và ZIP local |
+
 ## Quy tắc dùng ma trận
 
 - Mỗi increment chạy ngay những ID thuộc mình; 07E không phải nơi bù guard/test thiếu của các increment trước.
