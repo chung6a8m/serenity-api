@@ -1,62 +1,63 @@
 ﻿# Triển khai, phục hồi và nâng cấp
 
-## 1. Trạng thái của kế hoạch vận hành
+## 1. Trạng thái baseline vận hành
 
-Các phần dưới đây mô tả yêu cầu thiết kế và vận hành. Lệnh đóng gói, cấu hình host, migration và phục hồi của SAPI-04A nằm trong [runbook một host](sapi-04a-recovery.md). Tham chiếu hồ sơ của từng increment để biết kết quả runtime và môi trường đã kiểm chứng.
+Tài liệu này mô tả baseline đã triển khai và các yêu cầu còn phải kiểm chứng tại môi trường phát hành. [SAPI-00–04 đã CLOSED](../evidence/SAPI-00-04/closeout.md) trong phạm vi Development/synthetic một host; hồ sơ closeout gắn với source ứng dụng `72c6fe602227439c97ca7d156823b28f1a5d0d17`. Các thay đổi source sau mốc đó cần evidence riêng. Lệnh đóng gói, cấu hình host, migration và phục hồi nằm trong [runbook 04A](sapi-04a-recovery.md); tái lập upgrade/rollback và giới hạn bàn giao nằm trong [runbook 04B](sapi-04b-handoff.md).
 
-Mục tiêu đầu tiên là một host ASP.NET Core trên .NET 10, chứa API, authorization server OpenIddict và trang đăng nhập Serene tối thiểu; admin UI là phần tùy chọn. Linux là môi trường ứng viên cần proof thực tế. Chưa chọn nhà cung cấp cloud, hệ điều hành/distro, domain production, số instance hay topology sản phẩm cuối cùng. Tài liệu Microsoft mô tả cách chạy ASP.NET Core sau reverse proxy trên Linux, nhưng khả năng hỗ trợ nền tảng không chứng minh ứng dụng cụ thể đã deploy được. Nguồn: [ASP.NET Core trên Linux][linux-hosting].
+Ứng dụng hiện có một ASP.NET Core host .NET 10, chứa business API, OpenIddict server/validation và giao diện đăng nhập/consent dùng membership Serene; admin UI chưa được mở. [Workflow](../../.github/workflows/bootstrap.yml) chạy build, publish và SQL/TestServer regression trên Linux; process/recovery, Chrome và Windows DPAPI có evidence local theo hồ sơ từng increment. Chưa chọn nhà cung cấp, distro/domain production hay topology tại đích. Linux CI và synthetic managed-host proof không xác nhận khả năng vận hành sau reverse proxy production. Nguồn hướng dẫn triển khai khi chọn môi trường: [ASP.NET Core trên Linux][linux-hosting].
 
 Đọc cùng [hợp đồng API](../contracts/api-contract.md), [tích hợp client](../contracts/client-integration.md) và [vòng đời xác thực](../security/authentication-lifecycle.md). Các quy tắc security guard, refresh strict và thời hạn phiên lấy từ lifecycle; runbook này tập trung vào cách giữ các quy tắc đó qua restart, sự cố và upgrade.
 
 ## 2. Baseline và lock manifest
 
-| Thành phần | Lựa chọn hiện tại | Điều phải ghi lại trước khi triển khai |
+| Thành phần | Baseline đã triển khai | Nguồn cấu hình và bằng chứng |
 | --- | --- | --- |
-| Runtime/SDK | .NET 10 | Bản SDK/runtime chính xác, target framework, cách cập nhật bản vá và lock file |
-| Serenity | 10.12.0; mã nguồn đối chiếu tại `96f7432b8a8616bc545c010dcc47346d38a6c21b` | Các NuGet thực sự dùng, version/hash, restore graph và license của dependency |
-| Serene seed | Mã Serene trong cùng commit baseline | Chọn seed từ source hoặc gói template đã xác minh; không giả định có `Serene.Templates` 10.12.0 |
-| OpenIddict | Package đã khóa ở 7.10.1; commit nguồn `101aeb482264eed64c1b4b34bf8be11a50ff826b` | Giữ lock file, kiểm chứng restore/build và chạy proof trên từng release |
-| EF Core store | Store OpenIddict chính thức với `AuthDbContext` riêng | Version EF Core/provider, schema thực tế, migration, indexes và backup/restore |
-| Database | SQL Server là baseline khuyến nghị cho proof | Version/edition, license, collation, timezone policy, connection và giới hạn vận hành; chưa là topology production đã chọn |
-| Frontend | Build/deploy độc lập | Client registration, origins, redirect URI, contract/SDK version được hỗ trợ |
+| Runtime/SDK | Target `net10.0`, SDK `10.0.404`, `rollForward=disable`; publish framework-dependent | [global.json](../../global.json), [publisher](../../scripts/Publish-SapiHost.ps1). Runtime của mỗi lượt được ghi trong evidence; máy đích cần ASP.NET Core Runtime 10 tương thích |
+| Serenity | Packages `10.12.0`, dùng binaries upstream nguyên bản | [Package pins](../../Directory.Packages.props), [host lock](../../src/SerenityApi.Web/packages.lock.json), [inventory 04B](../evidence/SAPI-04B/inventory.md) |
+| Serene seed | Source tại `96f7432b8a8616bc545c010dcc47346d38a6c21b`, bảo trì trong ứng dụng | [Seed provenance](../../src/SerenityApi.Web/Upstream/README.md), [upstream baseline](../references/upstream-baseline.md). Package metadata và source seed được ghi riêng |
+| OpenIddict | `7.10.1`, official EF Core stores; source `101aeb482264eed64c1b4b34bf8be11a50ff826b` | [Pins/lock](../../Directory.Packages.props), [inventory 04B](../evidence/SAPI-04B/inventory.md). OpenIddict 8 preview chỉ là candidate rehearsal, không thay pin bàn giao |
+| Data/migration | EF Core SQL Server `10.0.15`, FluentMigrator SQL Server `8.0.1`, SqlClient `7.1.2` | [Package pins](../../Directory.Packages.props), [`AuthDbContext`](../../src/SerenityApi.Web/Authentication/AuthDbContext.cs), [DefaultDB migrations](../../src/SerenityApi.Web/Migrations/DefaultDB) |
+| Tooling | `sergen 10.12.0`, `dotnet-ef 10.0.15`; CI dùng Node `26.13.1` | [.NET tool manifest](../../.config/dotnet-tools.json), [workflow](../../.github/workflows/bootstrap.yml) |
+| Database | Một SQL Server database cho `dbo` và `auth`; local proof SQL Server 2017 Developer, CI SQL Server 2022 Developer CU28 pin image digest | [04A environment](../evidence/SAPI-04A/closeout.md), [workflow](../../.github/workflows/bootstrap.yml). Edition, license và topology production còn chọn tại đích |
+| Client/contract | Web và .NET clients build độc lập; OpenAPI 3.1/contract 1.2.0 | [Contract](../contracts/api-v1.openapi.json), [client integration](../contracts/client-integration.md), [03B proof](../evidence/SAPI-03B/closeout.md); managed registration có phạm vi riêng ở mục 4 |
 
-Nguồn Serenity và OpenIddict đã được pin giúp tái kiểm tra mã. Xem phạm vi đã restore, build và chạy thực tế trong [hồ sơ SAPI-00](../evidence/SAPI-00/closeout.md). Khi đối chiếu mẫu upstream, dùng đúng phiên bản từ lock manifest của dự án. [Serenity baseline][serenity-source], [OpenIddict baseline][openiddict-source].
+Pin hiện hành nằm trong source; kết quả restore/build/runtime thuộc từng SHA trong [hồ sơ baseline](../evidence/SAPI-00-04/closeout.md). Mỗi bản publish có manifest ghi source, SDK, trạng thái cây làm việc, lock hash và hash từng file. Khi nhận artifact hoặc nâng phiên bản, đối chiếu manifest của chính bản đó theo [hướng dẫn bàn giao](sapi-04b-handoff.md#nhận-bản-publish-và-kiểm-tra-contract). [Serenity source baseline][serenity-source], [OpenIddict baseline][openiddict-source].
 
 Quy tắc dependency là dùng package nguyên bản và giữ số patch core ở mức 0. Nếu gặp thiếu điểm mở rộng, trước hết dùng endpoint, handler, behavior, policy, configuration hoặc adapter trong ứng dụng. Bất kỳ đề xuất fork/vá package phải là quyết định kiến trúc có nguyên nhân, phạm vi và chi phí nâng cấp rõ ràng; không được lén đưa vào release.
 
-License phải được inventory theo thành phần thực sự đưa vào artifact. Serenity và Serene được nguồn baseline xác định là MIT; StartSharp và các module premium được phân biệt trong README. Không suy ra license hoặc quyền sử dụng Pro/StartSharp và mọi dependency bên thứ ba từ MIT của core. Demo/sample không mặc nhiên thuộc production và phải được tắt hoặc loại khỏi route/artifact theo capability inventory. Kiểm tra license của từng dependency đã pin là deliverable `00A`, không phải tuyên bố đã duyệt toàn bộ quyền sử dụng. Nguồn: [LICENSE baseline][serenity-license], [README baseline][serenity-readme].
+License phải được inventory theo thành phần thực sự đưa vào artifact. Serenity và Serene được nguồn baseline xác định là MIT; StartSharp và các module premium được phân biệt trong README. Không suy ra license hoặc quyền sử dụng Pro/StartSharp và mọi dependency bên thứ ba từ MIT của core. Demo/sample không mặc nhiên thuộc production và phải được tắt hoặc loại khỏi route/artifact theo capability inventory. [Inventory 04B](../evidence/SAPI-04B/inventory.md) đã ghi package/license metadata, attribution và patch register cho baseline synthetic; khi phân phối trên đích khác, kiểm tra thêm runtime/native assets và giữ các notices tương ứng. Nguồn: [LICENSE baseline][serenity-license], [README baseline][serenity-readme].
 
 ## 3. Thành phần triển khai và dữ liệu bền vững
 
-Baseline một host ứng dụng có các phụ thuộc sau:
+Các thành phần baseline và phần phụ thuộc triển khai tại đích được phân biệt như sau:
 
 | Thành phần | Trách nhiệm | Tính bền vững |
 | --- | --- | --- |
-| Reverse proxy/TLS ingress | HTTPS, host allowlist, giới hạn request và forwarded headers đáng tin | Cấu hình được quản lý; certificate có quy trình gia hạn |
+| Reverse proxy/TLS ingress tại đích | Chưa triển khai/kiểm chứng topology proxy; managed proof dùng Kestrel HTTPS loopback | Cần cấu hình proxy tin cậy, host allowlist, request limits và gia hạn TLS trước khi mở traffic qua ingress |
 | ASP.NET Core host | OpenIddict server/validation, native Serenity API, login UI | Binary/image bất biến theo release; không coi filesystem tạm là kho dữ liệu |
-| Store nghiệp vụ/Serene | User, role, permission, membership, Warehouse, security revision/family guard theo thiết kế | Backup và migration riêng có kiểm soát |
-| Store OpenIddict qua `AuthDbContext` | Client/application, scope, authorization, token | EF Core migration và dữ liệu bền vững; không tạo lại mỗi lần khởi động |
+| Schema `dbo` của ứng dụng/Serene | Users/roles/permissions, Warehouse, account security revision và queue thu hồi | FluentMigrator quản lý; nằm trong cùng SQL backup với `auth` |
+| Schema `auth` qua `AuthDbContext` | OpenIddict application/scope/authorization/token, `TokenFamilies` và `BrowserLoginSessions` | EF Core quản lý; dữ liệu giữ qua restart và cùng điểm backup với `dbo` |
 | Signing/encryption credentials | Bảo vệ token OpenIddict | Secret store hoặc certificate store có quyền truy cập tối thiểu và khả năng phục hồi |
 | ASP.NET Core Data Protection key ring | Bảo vệ cookie và payload thuộc Data Protection | Giữ qua restart; phân biệt theo ứng dụng/môi trường |
-| File storage, nếu mở upload | File đã gắn vào bản ghi và file tạm có hạn dùng | Storage bền vững, quyền và retention được thiết kế ở `02C` |
+| File storage | Upload/download/export hiện đóng theo [endpoint inventory](../evidence/SAPI-02C/endpoint-inventory.md) | Khi mở capability, thiết kế storage, quyền bản ghi, retention/cleanup và proof riêng |
 
-Một `AuthDbContext` riêng không bắt buộc đồng nghĩa một máy chủ database riêng. Việc dùng chung database vật lý hay tách database/schema cần chốt trong proof, sao cho quyền sở hữu table và migration không chồng lấn. Không chuyển user store Serene sang ASP.NET Core Identity chỉ để dùng store OpenIddict: official integration cho phép một `DbContext` thông thường. Nguồn: [OpenIddict EF Core integration][oidc-ef].
+Baseline đã chọn một database vật lý và cùng connection `Default`: FluentMigrator sở hữu `dbo`, `AuthDbContext` sở hữu `auth`; hai luồng migration không cùng sửa một table. User store vẫn thuộc Serene, không chuyển sang ASP.NET Core Identity. Layout này là đầu vào của transaction, backup và restore hiện có; tách database cần một thay đổi kiến trúc và proof tương ứng. Nguồn triển khai: [`Program`](../../src/SerenityApi.Web/Initialization/Program.cs), [`AuthDbContext`](../../src/SerenityApi.Web/Authentication/AuthDbContext.cs), [runbook migration](sapi-04a-recovery.md#publish-migration-và-start).
 
 ## 4. Cấu hình và secret
 
-Mỗi môi trường cần bản kê cấu hình có người sở hữu; tên dưới đây là hạng mục thiết kế, chưa phải các option class đã tồn tại trong source:
+Host đã có hai profile tách biệt: Development bật `Authentication:EnableProofClient`; managed bật `Authentication:EnableManagedHost`. Host từ chối khi Development proof và managed profile cùng được kích hoạt. Tên biến môi trường thực và cách cấp khóa nằm trong [runbook 04A](sapi-04a-recovery.md#publish-migration-và-start), được đọc bởi [`Program`](../../src/SerenityApi.Web/Initialization/Program.cs) và [`ManagedAuthenticationKeys`](../../src/SerenityApi.Web/Authentication/ManagedAuthenticationKeys.cs). Managed profile dùng tên môi trường `Production` trong rehearsal; tên cấu hình này không phải production acceptance.
 
 | Nhóm | Nội dung cần cấu hình | Kiểm tra trước khi mở traffic |
 | --- | --- | --- |
 | URL/identity | Public issuer HTTPS, API base URL, public host | Discovery, issuer trong token và địa chỉ client cùng môi trường |
-| Client | Client ID, loại public/confidential, redirect/post-logout URI, scopes | Không có wildcard rộng hoặc registration dev đi theo production |
-| Database | Connection nghiệp vụ và auth, TLS, quyền database | Kết nối đúng môi trường, quyền runtime không thay quyền migration tùy tiện |
-| Credentials | Tham chiếu signing key, encryption key, Data Protection key ring | Đọc được bằng identity host; không nằm trong image hoặc repository |
-| Browser | Origins CORS và chính sách cookie/CSRF | Cookie-only không vào API; route cookie vẫn có CSRF; header skip không lách được |
+| Client | Managed: `Authentication:Client:Id`, `RedirectUri`; một public web client, callback HTTPS chính xác, PKCE và scopes Warehouse | Đăng ký đang lưu phải khớp cấu hình; bỏ cả cặp thì authorize/token bị từ chối. Nhiều managed client, native callback hoặc confidential client cần increment riêng |
+| Database | `ConnectionStrings:Default:ProviderName` và `ConnectionString`; cùng database cho nghiệp vụ và auth | Kết nối đúng môi trường, TLS và quyền runtime/migration; readiness kiểm quyền DML hiệu lực |
+| Credentials | `Authentication:Keys:Signing`, `Encryption`, `DataProtection`; PFX ký/mã hóa và certificate bọc DP ring riêng | Host kiểm khóa/ring; secrets nằm ngoài publish/repo, ACL và backup được xác minh tại đích |
+| Browser | `Authentication:Client:EnableBrowserCors` mặc định false; khi bật dùng đúng origin của HTTPS callback | Không trao quyền cookie xuyên origin; bearer-only và CSRF của route cookie vẫn được thực thi |
 | Limits | List 50/200, request size, timeout, rate limit, upload nếu có | Phản hồi rõ ràng, khớp proxy và app; không có đường client bỏ giới hạn |
 | Telemetry | Log sink, correlation, retention, cảnh báo | Che token/secret, quyền đọc log và khả năng nối sự kiện qua các lớp |
 
-Ví dụ cấu hình trong các bước triển khai sau này chỉ dùng placeholder như `<ISSUER_HTTPS_URL>`, `<DATABASE_SECRET_REFERENCE>` hoặc `<SIGNING_CERT_REFERENCE>`. Không commit chuỗi kết nối thật, password bootstrap, private key, file PFX, token, authorization code hoặc PKCE verifier. Không đưa “khóa production mẫu” có thể được sử dụng nhầm vào repository.
+Ví dụ cấu hình được chia sẻ chỉ dùng placeholder như `<ISSUER_HTTPS_URL>`, `<DATABASE_SECRET_REFERENCE>` hoặc `<SIGNING_CERT_REFERENCE>`. Không commit chuỗi kết nối thật, password bootstrap, private key, file PFX, token, authorization code hoặc PKCE verifier. Không đưa “khóa production mẫu” có thể được sử dụng nhầm vào repository.
 
 Runtime cần kiểm tra cấu hình bắt buộc khi khởi động và dừng rõ ràng nếu thiếu. Trường hợp không đọc được trạng thái bảo mật có thẩm quyền phải từ chối các thao tác phụ thuộc vào nó; không bật chế độ cho phép từ cache cũ để đạt readiness xanh.
 
@@ -66,7 +67,7 @@ Chỉ tin forwarded headers từ proxy/network đã cấu hình. Scheme/host g�
 
 **Điều kiện mở login qua ingress.** Profile proof SAPI-01A tính quota theo `HttpContext.Connection.RemoteIpAddress` trong từng tiến trình. Nếu host chỉ thấy IP proxy, mọi login qua proxy đó sẽ dùng cùng quota. Trước khi mở login ra internet qua ingress, cấu hình Forwarded Headers Middleware trước kiểm tra HTTPS, xác thực và giới hạn đăng nhập. Chỉ nhận forwarded headers từ proxy hoặc dải mạng tin cậy với số hop đúng theo topology. Kiểm chứng trên ingress thật rằng hai nguồn client có quota độc lập và header tự khai từ nguồn không tin cậy không đổi địa chỉ dùng để tính quota. Trạng thái ingress cho login hiện là `NOT_VERIFIED`. [Hướng dẫn ASP.NET Core 10 về proxy và load balancer](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0)
 
-Thứ tự middleware cụ thể phải được kiểm chứng trong host ứng dụng: routing, CORS, authentication, authorization và endpoint conventions của Serenity/OpenIddict cần hoạt động cùng nhau. API chọn bearer scheme tường minh, còn login/admin dùng cookie; không đổi global default một cách làm cookie trở thành lối vào API hoặc bearer phá trang đăng nhập.
+Biên HTTP hiện có trong [`Program`](../../src/SerenityApi.Web/Initialization/Program.cs) và [`ApiHttpBoundary`](../../src/SerenityApi.Web/Initialization/ApiHttpBoundary.cs): kiểm HTTPS, CORS, authentication/authorization và API error mapping. API chọn bearer scheme tường minh; giao diện đăng nhập dùng cookie. [Proof 02A](../evidence/SAPI-02A/closeout.md) giữ provenance của các kiểm chứng cookie/bearer/CSRF; khi thêm middleware proxy phải kiểm lại thứ tự và hành vi trên topology mới.
 
 Phân loại route trước khi cấu hình antiforgery: cookie action giữ bảo vệ CSRF; protocol endpoint/bearer API có ngoại lệ được xác định ở phạm vi đúng. Tắt đường skip bằng header dùng chung theo lifecycle và kiểm tra request có cả cookie/bearer, request chỉ có cookie và `X-CSRF-SKIP: true`. Không disable antiforgery toàn host.
 
@@ -74,20 +75,20 @@ CORS chỉ mở origins cần cho client trình duyệt. Cấu hình development
 
 ## 6. Migration và bootstrap
 
-Giữ hai luồng sở hữu schema rõ ràng:
+Lệnh `--migrate` đã triển khai hai luồng theo thứ tự sau, trong cùng database `Default`:
 
-1. Migration của Serene/ứng dụng quản lý schema người dùng, quyền, membership, business Row và security guard thuộc miền ứng dụng.
-2. EF Core migration của `AuthDbContext` quản lý schema OpenIddict và extension có chủ ý thuộc context đó.
+1. [FluentMigrator](../../src/SerenityApi.Web/Initialization/BootstrapMigrations.cs) áp dụng DefaultDB migrations cho `dbo`; lịch sử ở `dbo.VersionInfo`.
+2. Khi profile auth được bật, [AuthenticationMigration](../../src/SerenityApi.Web/Authentication/AuthenticationMigration.cs) áp dụng EF Core migrations cho `auth`, lịch sử ở `auth.__EFMigrationsHistory`, rồi đăng ký scopes/client theo profile.
 
 Không để hai bộ migration cùng tạo/sửa một table. Không dùng việc “tạo lại database” trong ví dụ khởi đầu của một thư viện làm chiến lược upgrade production. Official OpenIddict EF integration cần tạo các entity tương ứng trong database; dự án chọn migration có lịch sử và artifact để review. Nguồn: [OpenIddict EF Core integration][oidc-ef].
 
 Mỗi release có migration plan gồm schema trước/sau, thứ tự áp dụng, thời gian khóa dự kiến, kiểm tra tiền điều kiện, backup và tiêu chí dừng. Migration chạy bằng một tác vụ có chủ sở hữu, không để nhiều replica cùng race migration lúc startup. Lựa chọn chạy thủ công có kiểm soát hay một deployment job cụ thể được chốt khi chọn môi trường.
 
-Bootstrap gồm client registrations/scopes cần thiết và tài khoản quản trị ban đầu theo cơ chế an toàn đã thiết kế. Chạy lặp không tạo trùng client hoặc đổi secret ngoài ý muốn. Không tạo tài khoản demo, mật khẩu mặc định hay cấp superadmin theo email đoán được. Cơ chế cấp và luân chuyển credential bootstrap phải có bằng chứng audit mà không ghi bí mật vào log.
+Development seed đăng ký các probe clients; managed seed chỉ đăng ký public web client đã cấu hình và từ chối drift của registration đang có. Baseline giữ tài khoản seed bất hoạt theo [provenance](../../src/SerenityApi.Web/Upstream/README.md), không cung cấp tài khoản admin mặc định để đăng nhập. Cấp tài khoản/quyền ban đầu cho môi trường thật vẫn cần quy trình bootstrap tại đích; không suy ra một UI quản trị hay dịch vụ provisioning sản phẩm đã có.
 
 Một transaction Serenity không tự bao gồm transaction EF Core. Những sự kiện như đổi/reset mật khẩu, vô hiệu hóa tài khoản hoặc thu hồi mọi phiên cần ghi security guard trong miền có thẩm quyền trước khi báo thành công; cleanup OpenIddict có thể retry theo lifecycle. Trong trạng thái cleanup pending, API/refresh vẫn phải bị chặn nếu guard yêu cầu. Nếu không ghi được trạng thái chặn, trả lỗi rõ ràng; không thông báo thu hồi hoàn tất.
 
-Khi chuyển môi trường proof từ SAPI-01B lên 01C, dừng các host 01B trước khi chạy `--migrate`. Lệnh áp dụng Default migrations trước, rồi áp dụng `AuthDbContext` migrations khi bật cấu hình proof. Cả hai context dùng cùng kết nối Default SQL Server. Khi đổi authorization code, transaction phát hành giữ khóa đọc trên revision của user và phiên trình duyệt cho tới lúc ghi xong family.
+Khi chuyển môi trường proof từ SAPI-01B lên 01C, dừng các host 01B trước khi chạy `--migrate`. Lệnh áp dụng Default migrations trước, rồi áp dụng `AuthDbContext` migrations khi bật profile authentication. Cả hai context dùng cùng kết nối Default SQL Server. Khi đổi authorization code, transaction phát hành giữ khóa đọc trên revision của user và phiên trình duyệt cho tới lúc ghi xong family.
 
 Client đăng nhập lại sau lần nâng cấp này. Migration đưa các family cũ thiếu revision vào hàng đợi cleanup. Cookie, code và token cấp trước 01C thiếu dữ liệu binding mà host mới yêu cầu. Chỉ phục vụ traffic sau khi toàn bộ host đã chuyển phiên bản. Duy trì trạng thái thu hồi đã commit khi xử lý sự cố sau cutover.
 
@@ -97,7 +98,7 @@ Dùng `UserCredentials.SetPassword` cho reset từ mã tin cậy. Kết nối SQ
 
 OpenIddict phân biệt signing credential và encryption credential; ASP.NET Core Data Protection có key ring riêng. Baseline JWT của dự án không tự chuyển sang Data Protection token format. Cấu hình key ring cookie không thay cho việc lưu khóa ký/giải mã OpenIddict. Nguồn: [OpenIddict credentials][oidc-keys].
 
-Baseline production cần:
+Managed profile đã triển khai persistent PFX ký/mã hóa tách biệt và DP ring bọc bằng certificate; [04A](../evidence/SAPI-04A/closeout.md) ghi proof restart/rollover local. Khi cấu hình tại đích, vẫn cần:
 
 - Khóa/certificate được giữ qua restart, deploy và thay host; không dùng ephemeral key trong production.
 - Cấp quyền đọc/ghi đúng identity của host; có cơ chế bảo vệ secret khi lưu và khi backup.
@@ -109,13 +110,13 @@ Key rotation bình thường phải giữ credential cũ đủ lâu cho mọi to
 
 Data Protection key ring cần persistence, application discriminator và quyền truy cập được quản lý nhất quán. Việc mã hóa key ring khi lưu không thay cho hạn chế quyền tạo/ghi vào kho. Khi scale nhiều instance, các instance thuộc cùng ứng dụng/môi trường phải có cấu hình tương thích và quyền truy cập kho phù hợp. Nguồn: [ASP.NET Core Data Protection configuration][data-protection].
 
-Proof `04A` phải phát hành token/cookie, restart hoặc thay container, xác nhận phần còn hợp lệ tiếp tục đúng policy, phần đã thu hồi vẫn bị từ chối và không có deadline nào bị kéo dài. Một server khởi động lại thành công nhưng mọi phiên vô tình mất hiệu lực chưa đạt proof duy trì phiên.
+[Proof 04A](../evidence/SAPI-04A/closeout.md#kết-quả-local) đã thay các tiến trình Kestrel, xác nhận cookie/access/refresh còn hợp lệ tiếp tục đúng policy, phiên đã revoke vẫn bị chặn và absolute deadline không đổi. Kết quả đó thuộc LOCAL_VERIFIED trên Windows loopback; khi đổi host topology hoặc kho khóa, chạy lại các proof chịu ảnh hưởng theo [runbook restart/rollover](sapi-04a-recovery.md#restart-và-thay-khóa-định-kỳ).
 
 ## 8. Health, telemetry và giới hạn vận hành
 
-Health phân biệt process đang sống với khả năng phục vụ request an toàn. Readiness cần kiểm tra các phụ thuộc đủ để auth và nghiệp vụ hoạt động theo chính sách; response public không tiết lộ connection string, stack trace, server name nội bộ hoặc credential. Khi authoritative security state không đọc được, các API liên quan trả lỗi khả dụng `503`, không gán nhầm thành token sai `401` hoặc tiếp tục xử lý bằng cached allow.
+Host đã có `/health/live` và `/health/ready`. [`OperationsHealth`](../../src/SerenityApi.Web/Initialization/OperationsHealth.cs) kiểm schema, SQL read/write và multi-user, trigger thu hồi, quyền DML hiệu lực; managed profile kiểm thêm khóa/ring và registration đã cấu hình. Public response chỉ có trạng thái, không lộ connection/credential. [04A](../evidence/SAPI-04A/closeout.md#kết-quả-local) ghi các proof mất phụ thuộc/phục hồi; security-authority outage phải trả `503` cho đường phụ thuộc. Readiness không thay bước reconciliation và quyết định mở traffic sau restore.
 
-Các tín hiệu tối thiểu để vận hành:
+Baseline có log auth outcomes, correlation, trạng thái cleanup và cảnh báo backlog theo [runbook](sapi-04a-recovery.md#tín-hiệu-và-diễn-tập). Bảng dưới là yêu cầu quan sát tại đích; không phải tuyên bố đã có dashboard, collector hoặc load/soak evidence cho mọi dòng:
 
 | Nhóm | Tín hiệu cần quan sát |
 | --- | --- |
@@ -134,9 +135,9 @@ Các ngưỡng rate limit, timeout, số kết nối và kích thước upload c
 
 ## 9. Quy trình triển khai lần đầu
 
-1. Hoàn tất `00A` và lock manifest; lưu bằng chứng restore/build cùng nguồn seed thật, package graph và inventory license/routes.
+1. Chọn source SHA/lock manifest của release; đối chiếu provenance, package/license và endpoint inventory hiện có, rồi xác minh restore/build cùng các regression chịu ảnh hưởng trên chính source đó.
 2. Chuẩn bị môi trường, database thật, public issuer, TLS, persistent keys, Data Protection và storage cần thiết; kiểm tra cấu hình và quyền.
-3. Review, backup theo tình huống và áp dụng migration đúng thứ tự; bootstrap client/scope/admin theo cơ chế đã chốt.
+3. Review, backup theo tình huống và áp dụng `--migrate` đúng thứ tự; kiểm registration/scopes theo profile và cấp tài khoản/quyền theo quy trình của môi trường đích.
 4. Tạo artifact từ source đã khóa; ghi commit, dependency lock, schema version, runtime, migration và hash artifact. Không build lại âm thầm trên máy production bằng dependency floating.
 5. Khởi động host trong môi trường kiểm chứng; xác minh readiness, discovery, login, bearer scheme, `/me`, một CRUD thật và lỗi permission.
 6. Chạy contract và lifecycle acceptance theo release scope, gồm cookie-only bị từ chối, CSRF route cookie, refresh/revocation và paging limits.
@@ -158,7 +159,9 @@ Backup bao phủ business/user store, OpenIddict store, security guard, credenti
 | Mất/lộ signing hoặc encryption key | Thực hiện incident plan và thay credential theo phạm vi ảnh hưởng; buộc đăng nhập lại khi cần | Credential cũ không cấp quyền ngoài chính sách sau phục hồi |
 | Migration lỗi | Dừng rollout, giữ traffic theo trạng thái an toàn; phục hồi/forward-fix từ plan đã kiểm chứng | Không chạy binary trên schema không tương thích |
 
-Restore từ backup cũ đặc biệt nguy hiểm với revoke state: backup có thể chứa một session/token từng hợp lệ nhưng đã bị thu hồi sau thời điểm backup. `04A` phải chọn và chứng minh recovery epoch hoặc cơ chế vô hiệu hóa toàn bộ phiên cũ tương đương, có state không bị quay lùi cùng backup. Nếu chưa có bằng chứng này, không mở lại traffic với giả định chữ ký token còn đúng là đủ. Cùng nguyên tắc áp dụng cho cookie cũ có thể xin code mới.
+Baseline đã chọn offline invalidation sau restore bằng [`Invalidate-RestoredSessions.sql`](../../scripts/Invalidate-RestoredSessions.sql). Khi mọi host/writer đã dừng và database khôi phục ở `RESTRICTED_USER`, script kiểm đúng database/schema rồi tăng toàn bộ account revision, revoke browser logins và token families trong một transaction; cleanup còn pending được giữ bền vững. [Proof 04A](../evidence/SAPI-04A/closeout.md#kết-quả-local) kiểm access, refresh, authorization code và cookie cũ bị từ chối ngay cả khi giữ bộ khóa cũ. Đây là restore SQL explicit thuộc LOCAL_VERIFIED, không nằm trong suite CI mặc định.
+
+Trước gate phải reconcile account bị khóa/xóa, password, roles/permissions và client changes sau watermark bằng hồ sơ ngoài database. Vô hiệu hóa phiên không sửa được mật khẩu/quyền bị quay lùi. Giữ ingress đóng đến khi hoàn tất các bước đối chiếu và thử đăng nhập mới trong [runbook restore](sapi-04a-recovery.md#restore-từ-snapshot-cũ).
 
 RPO, RTO, lịch backup, thời gian lưu backup và mục tiêu sẵn sàng chưa được chọn. Cần chốt theo yêu cầu sản phẩm và hạ tầng thật, sau đó diễn tập restore để đo. Việc ghi tài liệu này không phải bằng chứng đã đạt RPO/RTO nào.
 
@@ -166,7 +169,7 @@ RPO, RTO, lịch backup, thời gian lưu backup và mục tiêu sẵn sàng ch�
 
 Nâng cấp framework, template, OpenIddict, EF Core/provider và generator là các thay đổi cần đánh giá riêng. Không trộn toàn bộ vào một release rồi chỉ kiểm tra trang chủ mở được.
 
-Quy trình `04B`:
+[SAPI-04B](../evidence/SAPI-04B/closeout.md) đã diễn tập OpenIddict `7.10.1 → 8.0.0-preview.8.3250 → 7.10.1` với hai binary, cùng SQL/keys synthetic và oracle đối chiếu schema/state sau rollback. Đây là LOCAL_VERIFIED cho candidate đó; Serenity giữ `10.12.0`, OpenIddict baseline giữ `7.10.1`. [Artifacts và lệnh replay](sapi-04b-handoff.md#tái-lập-từ-đúng-bản-đã-kiểm-chứng) cho phép tái lập đúng bản đã chạy. Mỗi target upgrade mới áp dụng quy trình sau:
 
 1. Ghi candidate version/commit, release notes, migration guide và phạm vi thay đổi dependency. Kiểm tra lại license/package graph khi thêm hoặc thay dependency.
 2. Diff các extension point đang dùng: membership policy/session bridge, Row/converter, ServiceEndpoint/binding/UoW, permission, token validation và refresh/revocation behavior.
@@ -179,34 +182,39 @@ Quy trình `04B`:
 
 Một package patch vẫn có thể ảnh hưởng serializer, generated client, middleware hoặc logic thu hồi. Ngược lại, đổi version backend không tự buộc frontend redeploy nếu contract còn tương thích. Quyết định release dựa vào bằng chứng, không chỉ SemVer của dependency.
 
-## 12. Kiểm chứng và CI dự kiến
+## 12. Kiểm chứng và CI hiện có
 
-Chưa tạo workflow ứng dụng trong đợt tài liệu. CI sau khi có source được thiết kế quanh những rủi ro đã xác định, không tạo nhiều job lặp lại để thay thế proof thực tế.
+[Workflow `Bootstrap and authentication proofs`](../../.github/workflows/bootstrap.yml) đã tồn tại và chạy cho pull request cùng push vào `main`. Workflow dùng Ubuntu 24.04, SDK/Node đã pin và SQL Server image có digest. Các bước hiện hành gồm:
 
-| Cổng | Kiểm tra bắt buộc | Giới hạn của bằng chứng |
+| Phạm vi | Bước trong workflow | Giới hạn của bằng chứng |
 | --- | --- | --- |
-| Tài liệu hiện tại | Encoding/newline theo `.editorconfig` và `.gitattributes`, link nội bộ, tính nhất quán quyết định, trạng thái `NOT_VERIFIED` | Không chứng minh ứng dụng build/chạy |
-| `00A` | Restore/build pin thật; dependency/license/seed manifest | Build thành công chưa chứng minh login/DB |
-| `00B`/`01A–01C` | HTTP integration, store thật, policy user/session, race/replay/lost ACK và failure injection | Mock store không thay proof transaction/concurrency |
-| `02A`/`02B` | Native binding/UoW, error mapping/header, serializer và OpenAPI; SDK compile | File OpenAPI hợp lệ cú pháp chưa chứng minh wire khớp |
-| `02C`/`03A` | Limits, lookup/file khi mở, Warehouse CRUD và data isolation | Test List đơn lẻ chưa chứng minh Retrieve/Update/Delete an toàn |
-| `03B` | Hai client độc lập chạy acceptance | Một demo UI không thay contract tests |
-| `04A` | Publish/start trên môi trường đích, restart, backup/restore, key rotation và security outage | Đọc tài liệu Linux hoặc mở process không thay bằng chứng này |
-| `04B` | Migration từ bản hỗ trợ, compatibility với client cũ, token trước/sau upgrade | Database trắng và token mới không bao phủ upgrade |
+| Host/package | Locked restore, build solution, publish framework-dependent host và manifest | Build/publish không thay proof process restart hoặc rollout tại đích |
+| Contract | Xuất OpenAPI từ host, so byte với snapshot, kiểm generated SDK và contract tooling; PR so contract với base SHA | Bằng chứng thuộc source đã checkout; thay snapshot không tự xác nhận compatibility |
+| Clients | Test SDK TypeScript/.NET, build web/.NET probe, test web | Không chạy Chrome E2E hay Windows DPAPI trong workflow Linux này |
+| SQL regression | Chạy suite integration/TestServer với SQL Server thật | Restore explicit được tách khỏi suite mặc định; báo số skip đúng theo run |
+| Artifacts | Lưu log/contract/package manifest và host publish; retention 14 ngày | Kiểm run status và artifact availability thực tế; không coi artifact đã hết hạn là còn truy xuất được |
 
-Database in-memory/SQLite có thể hỗ trợ unit test cục bộ nếu phù hợp, nhưng không thay integration SQL Server thật đối với locking, transaction, schema/provider và cạnh tranh refresh. Secret cho CI do môi trường cấp; evidence che dữ liệu nhạy cảm và có thời gian, version, lệnh thực tế, exit status cùng log kết quả.
+Kết quả lịch sử đã đọc nằm trong [milestone 04](../evidence/SAPI-04/closeout.md), gồm [Main run #47477817573](https://github.com/chung6a8m/serenity-api/actions/runs/47477817573) trên `72c6fe602227439c97ca7d156823b28f1a5d0d17`. Kết quả của source hiện tại phải đọc ở [Actions](https://github.com/chung6a8m/serenity-api/actions) theo đúng full SHA và attempt. Workflow tồn tại, nhánh đã merge hoặc một run trước thành công đều không xác nhận HEAD mới PASS. Phân biệt CI_VERIFIED với protected CI theo [evidence policy](../verification/evidence-policy.md#final-head-và-tích-hợp).
+
+Các proof Chrome/CLI DPAPI, thay tiến trình Kestrel, key rollover, SQL restore explicit, hai-binary upgrade/rollback và mutation được ghi ở hồ sơ local tương ứng. Chúng giữ LOCAL_VERIFIED và các giới hạn đã công bố; không đổi thành CI_VERIFIED khi suite regression Linux đạt. Hai nhánh mutant username/CSRF riêng còn NOT_VERIFIED theo [acceptance matrix](../verification/acceptance-matrix.md#11-mutation-có-mục-tiêu-để-đánh-giá-sức-mạnh-kiểm-chứng); regression âm thông thường có kết quả riêng.
+
+Thay đổi chỉ tài liệu kiểm diff, links, encoding/newlines và tính nhất quán với source/evidence. Thay đổi auth/security/transaction cần regression hành vi và SQL thật theo phạm vi ảnh hưởng. Database in-memory/SQLite không thay proof SQL Server về locking, transaction, migration hay cạnh tranh refresh. Mỗi hồ sơ giữ command, môi trường, SHA, fail/skip và giới hạn; không nới oracle để làm kết quả xanh.
 
 ## 13. Quyết định còn phải chốt
 
-- Exact SDK/runtime, NuGet/provider/generator pin và nguồn seed được xác minh ở `00A`.
-- Hạ tầng production, database version/edition/license, TLS/domain, một hay nhiều instance và secret/key store.
-- Physical database/schema layout của `AuthDbContext`, quyền migration/runtime và thứ tự migration.
-- Cơ chế recovery epoch/force reauthentication sau restore, retention và thời gian giữ key/token tombstone.
-- RPO/RTO, giới hạn tải, rate limit, log retention và người sở hữu cảnh báo.
-- Phạm vi upload/export/admin thực sự mở và các chi phí license/storage đi kèm.
-- Cửa sổ hỗ trợ client cũ, quy trình rollout/rollback và ngưỡng để từ chối một upgrade.
+Các lựa chọn sau **đã được chốt cho baseline**, không còn là câu hỏi mở: SDK/tool/package pins và seed provenance; một database `Default` chia `dbo`/`auth`; FluentMigrator trước EF Core qua `--migrate`; publish có manifest; persistent token keys và DP ring; offline invalidation sau restore cùng runbook reconciliation. Nguồn triển khai và evidence ở các mục 2, 6, 7, 10 và [closeout SAPI-00–04](../evidence/SAPI-00-04/closeout.md). Evidence vẫn chỉ áp dụng cho SHA và môi trường được ghi nhận.
 
-Các mục này không thay đổi hướng kiến trúc đã chọn. Chúng là đầu vào triển khai còn thiếu và phải trở thành cấu hình hoặc bằng chứng cụ thể trước khi phát hành phần liên quan.
+Các quyết định/kiểm chứng còn lại phụ thuộc nhu cầu sản phẩm và môi trường đích:
+
+- Nhà cung cấp, OS/distro, database version/edition/license, TLS/domain và topology một hay nhiều instance; một host vẫn là baseline đã thử.
+- Ingress/forwarded headers theo proxy/hop thực tế, host allowlist và login quota theo nguồn; kiểm trước khi mở login qua ingress.
+- Identity/ACL thực cho migration, runtime, PFX, DP ring, backup và log sink; bootstrap tài khoản/quyền và cách cấp bí mật ở môi trường đích.
+- RPO/RTO, lịch/retention backup, key/token tombstones và audit; diễn tập recovery tại đích, người sở hữu cảnh báo và quy trình xử lý sự cố.
+- Giới hạn tải, rate limit, timeout và nhu cầu load/soak; multi-host cần proof riêng cho shared keys, migration, invalidation và worker.
+- Client registrations/callbacks sản phẩm, cửa sổ hỗ trợ client cũ và compatibility theo từng release. Managed profile hiện có một public web client; web + native managed đồng thời cần mở rộng và kiểm chứng registration, không suy ra từ hai Development probes.
+- Mở file/upload/export/admin hoặc retry mutation chỉ khi có increment chức năng: bổ sung quyền bản ghi, storage/retention hay idempotency/outcome contract và bằng chứng tương ứng.
+
+[Backlog bàn giao](sapi-04b-handoff.md#backlog-kỹ-thuật) còn theo dõi native SQL/Kestrel `503` và refresh mất ACK. Các mục tại đích không mở lại các quyết định baseline đã chốt và không ngăn phát triển nghiệp vụ trên môi trường synthetic; chúng cần hoàn tất trước khi phát hành capability hoặc topology liên quan.
 
 ## Nguồn tham chiếu
 

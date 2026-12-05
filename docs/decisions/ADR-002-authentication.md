@@ -4,9 +4,9 @@
 |---|---|
 | Ngày | 2026-12-04, Asia/Bangkok |
 | Trạng thái quyết định | `ACCEPTED` cho baseline kiến trúc |
-| Trạng thái triển khai | Proof Authorization Code + PKCE và Warehouse List (SAPI-00B) |
-| Bằng chứng chạy thực tế | [`LOCAL_VERIFIED` cho proof SAPI-00B](../evidence/SAPI-00B/closeout.md) |
-| OpenIddict candidate pin | `7.10.1`, commit `101aeb482264eed64c1b4b34bf8be11a50ff826b` |
+| Trạng thái triển khai | Baseline SAPI-00–04 `CLOSED`: Authorization Code + PKCE, token/session lifecycle, bearer boundary và recovery trong phạm vi Development/synthetic một host |
+| Bằng chứng chạy thực tế | [SAPI-01](../evidence/SAPI-01/closeout.md), [SAPI-02](../evidence/SAPI-02/closeout.md), [SAPI-04](../evidence/SAPI-04/closeout.md); provenance local/CI theo source ở từng hồ sơ |
+| OpenIddict baseline pin | `7.10.1`, commit `101aeb482264eed64c1b4b34bf8be11a50ff826b` |
 | Policy chi tiết duy nhất | [authentication-lifecycle](../security/authentication-lifecycle.md) |
 
 ## Bối cảnh
@@ -77,9 +77,9 @@ Signing/encryption credentials của OpenIddict và ASP.NET Core Data Protection
 
 ### 6. Pin và proof tương thích trước tích hợp rộng
 
-Candidate `OpenIddict 7.10.1` được đối chiếu tới upstream release công bố `2026-12-03T16:09:56Z` và commit `101aeb482264eed64c1b4b34bf8be11a50ff826b`. Source khai báo `net10.0` trong tập target frameworks. Hai dữ kiện đó là `SOURCE_REVIEWED`; không chứng minh package graph thực tế của ứng dụng restore/build/run thành công.[^oid-version]
+Pin baseline `OpenIddict 7.10.1` được đối chiếu tới upstream release công bố `2026-12-03T16:09:56Z` và commit `101aeb482264eed64c1b4b34bf8be11a50ff826b`. Source khai báo `net10.0` trong tập target frameworks. Hai dữ kiện đó là `SOURCE_REVIEWED`; không chứng minh package graph thực tế của ứng dụng restore/build/run thành công.[^oid-version]
 
-`SAPI-00A` xác minh NuGet availability và khóa SDK/runtime cùng graph Serenity. `SAPI-00B` tích hợp OpenIddict `7.10.1` và EF Core SQL Server `10.0.15` vào host. Các phiên bản đã resolve và content hash nằm trong [lock file của host](../../src/SerenityApi.Web/packages.lock.json).
+`SAPI-00A` xác minh NuGet availability và khóa SDK/runtime cùng graph Serenity. `SAPI-00B` tích hợp OpenIddict `7.10.1` và EF Core SQL Server `10.0.15` vào host. Các phiên bản đã resolve và content hash nằm trong [lock file của host](../../src/SerenityApi.Web/packages.lock.json). [SAPI-01](../evidence/SAPI-01/closeout.md) kiểm chứng lifecycle; [SAPI-04B](../evidence/SAPI-04B/closeout.md) diễn tập nâng cấp và rollback OpenIddict trên SQL synthetic. Candidate `8.0.0-preview.8.3250` chỉ dùng cho rehearsal; pin baseline vẫn là `7.10.1`.
 
 ## Phương án đã xem xét
 

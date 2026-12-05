@@ -25,7 +25,7 @@ Sự chấp thuận áp dụng cho hướng kiến trúc và việc tạo/commit
 
 ## Lựa chọn triển khai ban đầu
 
-Các lựa chọn sau cụ thể hóa hướng đã chấp thuận. Chúng là **project baseline**, không phải mô tả defaults của upstream và chưa có bằng chứng runtime:
+Bảng dưới giữ lựa chọn và phân công proof tại thời điểm quyết định ngày 04/12/2026, khi chưa có bằng chứng runtime. Đây là **project baseline**, không phải defaults của upstream. Trạng thái hiện tại: [SAPI-00–04 đã CLOSED](../evidence/SAPI-00-04/closeout.md) trong phạm vi Development/synthetic một host; các kết quả local và CI gắn với source/môi trường trong từng hồ sơ. Các quyết định và mốc quan sát ban đầu không thay đổi.
 
 | Nội dung | Baseline | Chủ thể chứng minh |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ Giá trị refresh strict là lựa chọn giảm phạm vi triển khai ban đ�
 
 ## Những kết luận chưa được phép suy ra
 
-- 0 patch core mới là mục tiêu kiến trúc, chưa phải kết quả build/integration.
+- Mục tiêu 0 patch core đã được chứng minh trong [baseline SAPI-00–04](../evidence/SAPI-00-04/closeout.md); kết quả này không tự chứng minh mọi surface, phiên bản hoặc topology mở rộng sau đó.
 - Metadata source và release hiện hữu không chứng minh packages đã restore hoặc deployment đã chạy.
 - Cookie session hooks của Serenity không tự bảo đảm thu hồi JWT.
 - API độc lập không đồng nghĩa bỏ mọi trang đăng nhập của authorization server.

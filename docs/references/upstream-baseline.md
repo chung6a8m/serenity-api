@@ -2,12 +2,13 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Ngày đối chiếu | 2026-12-04, Asia/Bangkok |
+| Ngày đối chiếu nguồn | 2026-12-04, Asia/Bangkok |
+| Ngày đồng bộ trạng thái | 2026-12-05, Asia/Bangkok |
 | Repository ứng dụng | `chung6a8m/serenity-api` |
-| Trạng thái tài liệu | `DOCS_BASELINED` |
-| Trạng thái triển khai | SAPI-00A có baseline host và SQL synthetic |
-| Phạm vi bằng chứng hiện có | Source/metadata upstream và bằng chứng bootstrap SAPI-00A |
-| Restore, build, migration, runtime | Xem closeout SAPI-00A cho phạm vi bootstrap và kết quả theo môi trường |
+| Trạng thái tài liệu | Giữ mốc source ban đầu; đã đồng bộ với closeout SAPI-00–04 |
+| Trạng thái triển khai | [SAPI-00–04 CLOSED](../evidence/SAPI-00-04/closeout.md), Development/synthetic một host |
+| Phạm vi bằng chứng hiện có | Source/metadata upstream, baseline ứng dụng và hồi quy bổ sung; provenance theo từng source/môi trường |
+| Restore, build, migration, runtime | [Closeout baseline](../evidence/SAPI-00-04/closeout.md) và các hồ sơ được dẫn tại mục 4; không suy ra CI của HEAD khác |
 
 ## 1. Cách đọc tài liệu này
 
@@ -42,6 +43,8 @@ SAPI-00A lấy seed từ source commit đã pin và dùng package framework chí
 
 ## Baseline thực thi SAPI-00A
 
+**Snapshot lịch sử:** bảng này giữ kết quả và phạm vi của SAPI-00A. OpenIddict `7.10.1` đã được tích hợp từ [SAPI-00B](../evidence/SAPI-00B/closeout.md) và là pin của baseline hiện tại; candidate `8.0.0-preview.8.3250` trong [SAPI-04B](../evidence/SAPI-04B/closeout.md) chỉ dùng cho diễn tập nâng cấp/rollback.
+
 | Hạng mục | Phiên bản và provenance |
 | --- | --- |
 | SDK và runtime local | .NET SDK `10.0.404`, MSBuild `18.9.15`, .NET và ASP.NET Core runtime `10.0.15` trên Windows x64 |
@@ -70,7 +73,7 @@ Direct dependencies nằm trong [Directory.Packages.props](../../Directory.Packa
 | `SRC-009` | [DynamicScriptMiddleware][s-dynamic] xử lý `/DynamicData/` dưới dạng JSON | Có đường JSON không đồng nghĩa một public API profile đã được định nghĩa |
 | `SRC-010` | [UserDataScript][s-user-data] có permission public, trả dữ liệu mặc định khi không có user và `CacheDuration = -1` | Anonymous được phép; setting cache này không tự chứng minh HTTP `Cache-Control: no-store`; không nhận là `/me` |
 | `SRC-011` | [RowJsonConverter][s-row-json] xử lý `IRow`, fields và extension data theo logic riêng | OpenAPI reflection mặc định và client type sinh sẵn cần được đối chiếu với JSON thực tế |
-| `SRC-012` | [Startup][s-startup] dùng cookie defaults; [AccountPage][s-account] có login UI/password validation/cookie sign-in | Chưa có OpenIddict authorization server tích hợp cho repo này; Auth UI phải tồn tại cả khi admin tắt |
+| `SRC-012` | [Startup][s-startup] dùng cookie defaults; [AccountPage][s-account] có login UI/password validation/cookie sign-in | Source template không tự cung cấp tích hợp OpenIddict của ứng dụng; host đã tích hợp từ SAPI-00B và giữ Auth UI khi admin tắt |
 | `SRC-013` | [OpenIddict EF Core integration][o-ef] hỗ trợ `DbContext` hoặc `IdentityDbContext` và official stores cho applications, authorizations, scopes, tokens | Không bắt buộc migration Serene users sang ASP.NET Core Identity; app vẫn phải cung cấp authentication bridge |
 | `SRC-014` | [OpenIddict validation guide][o-validation] có `UseLocalServer()` nhập cấu hình và signing/encryption keys của server cùng host | Không tự chọn policy endpoint hoặc chứng minh revoke/session latency |
 | `SRC-015` | [OpenIddict token formats][o-formats] mô tả JWT và encryption mặc định cho access tokens; có tùy chọn tắt encryption để tương tác resource server phù hợp | Frontend độc lập không cần giải mã token; JWS-only là quyết định interoperability riêng |
@@ -78,24 +81,26 @@ Direct dependencies nằm trong [Directory.Packages.props](../../Directory.Packa
 
 Tài liệu OpenIddict trên website là tài liệu sống, đã đọc ngày baseline và lúc đọc vẫn có ví dụ version `7.10.0`. Version candidate `7.10.1` được lấy từ release/tag source, không lấy từ version trong snippet hướng dẫn. Khi implementation thay version, phải đọc lại API/defaults có liên quan và cập nhật bằng chứng.
 
-## 4. Những điều chưa được chứng minh
+## 4. Trạng thái bằng chứng của baseline ứng dụng
 
-| Giả thuyết hoặc tiêu chí | Trạng thái hiện tại | Bằng chứng cần có |
+Bảng này cập nhật các giả thuyết ban đầu theo phạm vi đã thực thi. `LOCAL_VERIFIED` và `CI_VERIFIED` áp dụng cho source, môi trường và loại proof được ghi trong hồ sơ liên kết; kết quả tại mốc closeout không xác nhận mọi HEAD sau đó.
+
+| Tiêu chí | Bằng chứng hiện có | Phạm vi và giới hạn |
 |---|---|---|
-| Host .NET 10 restore/build/run với Serenity và OpenIddict đã pin | `NOT_VERIFIED` | Package graph/lock files, SDK/runtime/provider, logs và test host |
-| Seed Serene từ baseline mà không sửa framework | `LOCAL_VERIFIED` trong phạm vi bootstrap | [Closeout SAPI-00A](../evidence/SAPI-00A/closeout.md) |
-| Authorization Code + PKCE dùng user store Serene hiện hành | `NOT_VERIFIED` | Flow thực tế, principal mapping, negative cases và không có user migration ngầm |
-| Login vẫn hoạt động khi admin tắt | `NOT_VERIFIED` | Cấu hình admin-off và browser/protocol integration test |
-| Business API không chấp nhận cookie thay bearer | `NOT_VERIFIED` | Cookie-only, missing/invalid/expired token và valid-token requests |
-| Permission/record boundary giữ đúng trên mọi operation cần thiết | `NOT_VERIFIED` | Test chéo user/role/tenant/owner và từng đường đọc/ghi/lookup |
-| Session/revoke/refresh behavior đúng policy ứng dụng | `NOT_VERIFIED` | Test concurrency, replay, lost response và propagation theo auth lifecycle |
-| Claims của token hợp với helpers/user services Serenity | `NOT_VERIFIED` | ID ổn định, `Identity.Name`, rename, inactive/deleted user và đổi quyền |
-| OpenAPI đúng Row JSON và public DTO | `NOT_VERIFIED` | Payload từ host chạy thật, schema checks, nullable/omitted/read/write cases |
-| SDK/frontend không cần corelib hoặc admin scripts | `NOT_VERIFIED` | Dependency graph của client sạch, build và gọi API thực tế |
-| DI không giữ state giữa requests | `NOT_VERIFIED` | Lifetime validation và requests đồng thời khác user |
-| `0` patch Serenity core đủ đạt toàn bộ baseline | `NOT_VERIFIED` | Các proof trên đạt với package upstream nguyên bản, diff và provenance rõ ràng |
+| Host .NET 10 restore/build/run với Serenity và OpenIddict đã pin | [SAPI-00](../evidence/SAPI-00/closeout.md), [SAPI-04](../evidence/SAPI-04/closeout.md) | Build/SQL suite CI và process rehearsal local trên các source đã ghi |
+| Seed Serene từ baseline mà không sửa framework | [SAPI-00A](../evidence/SAPI-00A/closeout.md), [inventory SAPI-04B](../evidence/SAPI-04B/inventory.md) | Provenance nguồn, package và binary trong phạm vi baseline |
+| Authorization Code + PKCE dùng user store Serene hiện hành | [SAPI-00B](../evidence/SAPI-00B/closeout.md), [SAPI-01](../evidence/SAPI-01/closeout.md) | Flow/principal/lifecycle đã có proof; không mở thêm SSO hay directory |
+| Login hoạt động khi admin tắt | [SAPI-00B](../evidence/SAPI-00B/closeout.md) | Auth UI được bật, route admin vẫn đóng |
+| Business API không chấp nhận cookie thay bearer | [SAPI-02A](../evidence/SAPI-02A/closeout.md) | Scheme, HTTP status, cookie/CSRF và CORS trên surface đã inventory |
+| Permission/record boundary | [SAPI-02C](../evidence/SAPI-02C/closeout.md), [SAPI-03A](../evidence/SAPI-03A/closeout.md) | Warehouse List/Retrieve/Lookup và CRUD; chưa có mô hình tenant sản phẩm |
+| Session/revoke/refresh theo policy ứng dụng | [SAPI-01](../evidence/SAPI-01/closeout.md), [SAPI-04](../evidence/SAPI-04/closeout.md) | SQL race/replay/recovery đã có proof; native SQL/Kestrel `503` và mất ACK refresh còn theo backlog |
+| Claims hợp với helpers/user services Serenity | [SAPI-01](../evidence/SAPI-01/closeout.md), [hồi quy bổ sung PR #17](../evidence/auth-defensive-regressions/closeout.md) | ID ổn định, canonical username và account/permission changes; mutant username riêng vẫn `NOT_VERIFIED` |
+| OpenAPI đúng Row JSON và DTO công khai | [SAPI-02](../evidence/SAPI-02/closeout.md), [SAPI-03](../evidence/SAPI-03/closeout.md) | OpenAPI 3.1 / contract 1.2.0, 10 operations của baseline |
+| SDK/client không cần corelib hoặc admin scripts | [SAPI-03B](../evidence/SAPI-03B/closeout.md) | TypeScript/web và .NET/Windows CLI proof; không suy ra mọi client hoặc cấu hình managed |
+| DI và state theo request/caller | [SAPI-02B](../evidence/SAPI-02B/closeout.md) | Đã kiểm isolation A/B/A qua HTTP; extension mới tiếp tục phải kiểm lifetime và tránh capture state trong singleton |
+| `0` patch Serenity core đạt baseline | [Closeout SAPI-00–04](../evidence/SAPI-00-04/closeout.md), [inventory](../evidence/SAPI-04B/inventory.md) | Đạt trong Development/synthetic một host; surface/phiên bản mới cần proof tương ứng |
 
-Đây là danh sách cần kiểm chứng, không phải danh sách test đã chạy. [Acceptance matrix](../verification/acceptance-matrix.md) và [increments](../roadmap/increments.md) quyết định tiêu chí hoàn tất cho từng bước.
+[Acceptance matrix](../verification/acceptance-matrix.md) giữ trạng thái chi tiết. PR #17 bổ sung regression HTTP và đối chứng âm ở lớp test; hai mutant username (`ACC-MUTATION-004`) và header skip CSRF (`ACC-MUTATION-005`) vẫn `NOT_VERIFIED`, theo [issue #18](https://github.com/chung6a8m/serenity-api/issues/18). Production topology, ingress, retention và recovery tại đích tiếp tục theo [backlog bàn giao](../operations/sapi-04b-handoff.md#backlog-kỹ-thuật).
 
 ## 5. Phạm vi nguồn public và thương mại
 

@@ -2,7 +2,7 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
-**[Baseline SAPI-00–04 đã CLOSED](docs/evidence/SAPI-00-04/closeout.md)** — 05/12/2026, trong phạm vi Development/synthetic một host (không phải production). [SAPI-04 milestone](docs/evidence/SAPI-04/closeout.md) đóng sau PR [#13](https://github.com/chung6a8m/serenity-api/pull/13) và [#14](https://github.com/chung6a8m/serenity-api/pull/14) merge. Main source `72c6fe602227439c97ca7d156823b28f1a5d0d17`; [Main CI #47477817573](https://github.com/chung6a8m/serenity-api/actions/runs/47477817573) SUCCESS: SQL/TestServer **197 PASS**, **1 explicit skipped** (restore riêng **1/1 local**), .NET SDK **19/19**, TypeScript **20/20**, web **3/3**, tooling **6/6**. Vẫn giữ mục tiêu **0 patch Serenity core**; evidence Windows/Chrome/SQL rehearsal là `LOCAL_VERIFIED`, Main CI là `CI_VERIFIED` không protected.
+**[Baseline SAPI-00–04 đã CLOSED](docs/evidence/SAPI-00-04/closeout.md)** — 05/12/2026, trong phạm vi Development/synthetic một host (không phải production). [SAPI-04 milestone](docs/evidence/SAPI-04/closeout.md) đóng sau PR [#13](https://github.com/chung6a8m/serenity-api/pull/13) và [#14](https://github.com/chung6a8m/serenity-api/pull/14) merge. Source tại closeout baseline `72c6fe602227439c97ca7d156823b28f1a5d0d17`; [Main CI #47477817573](https://github.com/chung6a8m/serenity-api/actions/runs/47477817573) SUCCESS: SQL/TestServer **197 PASS**, **1 explicit skipped** (restore riêng **1/1 local**), .NET SDK **19/19**, TypeScript **20/20**, web **3/3**, tooling **6/6**. Vẫn giữ mục tiêu **0 patch Serenity core**; evidence Windows/Chrome/SQL rehearsal là `LOCAL_VERIFIED`, Main CI là `CI_VERIFIED` không protected.
 
 **[SAPI-03 đã CLOSED](docs/evidence/SAPI-03/closeout.md)** trong phạm vi Development proof: PR #10–#11 đã merge; Main CI trên `fe553ec1f3c416c10de802c73fc2b46aac81fca3` đạt SQL/TestServer 186/186, .NET SDK/native 19/19, TypeScript 20/20, web 3/3 và tooling 6/6, 0 fail/skip. Warehouse CRUD sử dụng Serenity handlers/UoW, OpenAPI 1.2.0 và hai client độc lập. Chín acceptance ID chức năng đạt PASS · LOCAL_VERIFIED; mutation `ACC-MUTATION-005` có bằng chứng record scope tại [SAPI-04B](docs/evidence/SAPI-04B/closeout.md#acc-mutation-005--oracle-phạm-vi-bản-ghi). [Hồ sơ milestone](docs/evidence/SAPI-03/closeout.md).
 
@@ -16,7 +16,7 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 - Store chính thức của OpenIddict dùng một EF Core `AuthDbContext` riêng; dữ liệu nghiệp vụ tiếp tục dùng Serenity.
 - Business API chọn bearer scheme rõ ràng; giữ một giao diện đăng nhập phía server và có thể dùng Serene administration.
 - Client gọi HTTP/JSON qua hợp đồng được kiểm chứng, không bắt buộc dùng `@serenity-is/corelib`.
-- Mục tiêu **0 patch Serenity core** đã được chứng minh trong phạm vi SAPI-00; tiếp tục giữ và kiểm chứng ở các increment sau.
+- Mục tiêu **0 patch Serenity core** đã được chứng minh trong [baseline SAPI-00–04](docs/evidence/SAPI-00-04/closeout.md); tiếp tục giữ và kiểm chứng ở các increment sau.
 
 ## Đọc theo thứ tự
 
