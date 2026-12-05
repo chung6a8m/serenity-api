@@ -85,6 +85,38 @@ internal static class ApiOpenApiSchemas
                 ("Skip", Int32(minimum: 0)),
                 ("Take", Int32(minimum: 1, maximum: 200)),
                 ("More", Boolean())), "Entities", "Skip", "Take", "More"),
+            ["AdminUserListRequest"] = Object(("Skip", Nullable(Int32(0, int.MaxValue - 201))), ("Take", Nullable(Int32(1, 200))),
+                ("Search", Nullable(Text(maxLength: 100))), ("Sort", Nullable(ArrayOf(Text(maxLength: 24), maxItems: 3))),
+                ("IsActive", Nullable(Boolean())), ("RoleId", Nullable(Int32(1)))),
+            ["AdminPageRequest"] = Object(("Skip", Nullable(Int32(0, int.MaxValue - 201))), ("Take", Nullable(Int32(1, 200))),
+                ("Search", Nullable(Text(maxLength: 100))), ("Sort", Nullable(ArrayOf(Text(maxLength: 24), maxItems: 3)))),
+            ["AdminPermissionListRequest"] = Object(("Skip", Nullable(Int32(0, int.MaxValue - 201))),
+                ("Take", Nullable(Int32(1, 200))), ("Search", Nullable(Text(maxLength: 100)))),
+            ["AdminUserIdRequest"] = Require(Object(("UserId", Int32(1))), "UserId"),
+            ["AdminRoleIdRequest"] = Require(Object(("RoleId", Int32(1))), "RoleId"),
+            ["AdminUser"] = Require(Object(("UserId", Int32(1)), ("Username", Text(maxLength: 100)),
+                ("DisplayName", Text(maxLength: 100)), ("Email", Nullable(Text(maxLength: 100))),
+                ("IsActive", Boolean()), ("Version", Text("uuid"))),
+                "UserId", "Username", "DisplayName", "Email", "IsActive", "Version"),
+            ["AdminRole"] = Require(Object(("RoleId", Int32(1)), ("RoleName", Text(maxLength: 100)), ("Version", Text("uuid"))),
+                "RoleId", "RoleName", "Version"),
+            ["AdminUserRetrieveResponse"] = Require(Object(("Entity", Ref("AdminUser"))), "Entity"),
+            ["AdminRoleRetrieveResponse"] = Require(Object(("Entity", Ref("AdminRole"))), "Entity"),
+            ["AdminUserPage"] = AdminPage("AdminUser"),
+            ["AdminRolePage"] = AdminPage("AdminRole"),
+            ["AdminPermissionPage"] = AdminPage("AdminPermissionInfo"),
+            ["AdminUserRoleListResponse"] = AdminAssociation("UserId", "RoleIds", ArrayOf(Int32(1), maxItems: 1000)),
+            ["AdminUserPermission"] = Require(Object(("PermissionKey", Text(maxLength: 100)), ("Granted", Boolean())),
+                "PermissionKey", "Granted"),
+            ["AdminUserPermissionListResponse"] = AdminAssociation("UserId", "Permissions",
+                ArrayOf(Ref("AdminUserPermission"), maxItems: 1000)),
+            ["AdminUserRolePermissionsResponse"] = AdminAssociation("UserId", "PermissionKeys",
+                ArrayOf(Text(maxLength: 100), maxItems: 1000)),
+            ["AdminRolePermissionListResponse"] = AdminAssociation("RoleId", "PermissionKeys",
+                ArrayOf(Text(maxLength: 100), maxItems: 1000)),
+            ["AdminPermissionInfo"] = Require(Object(("PermissionKey", Text(maxLength: 100)),
+                ("Title", Text()), ("Group", Text()), ("Implies", ArrayOf(Text())),
+                ("CanGrant", Boolean())), "PermissionKey", "Title", "Group", "Implies", "CanGrant"),
             ["MeResponse"] = Require(Object(
                 ("Subject", Describe(Text(), "Stable account subject.")),
                 ("DisplayName", Text()),
@@ -187,6 +219,13 @@ internal static class ApiOpenApiSchemas
     }
 
     private static JsonObject Contains(string value) => new() { ["contains"] = new JsonObject { ["const"] = value } };
+
+    private static JsonObject AdminPage(string entity) => Require(Object(("Entities", ArrayOf(Ref(entity), maxItems: 200)),
+        ("Skip", Int32(0)), ("Take", Int32(1, 200)), ("More", Boolean()), ("TotalCount", Int32(0))),
+        "Entities", "Skip", "Take", "More", "TotalCount");
+
+    private static JsonObject AdminAssociation(string id, string collection, JsonObject itemSchema) =>
+        Require(Object((id, Int32(1)), ("Version", Text("uuid")), (collection, itemSchema)), id, "Version", collection);
 
     private static JsonObject Object(params (string Name, JsonObject Schema)[] properties)
     {

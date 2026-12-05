@@ -90,7 +90,7 @@ public sealed class AuthorizationController(
             ManagedClientGuard.Bind(identity, registration);
         login.Attach(identity);
         identity.SetScopes(request.GetScopes());
-        if (request.HasScope(ProofAuthentication.WarehouseScope))
+        if (request.GetScopes().Any(ProofAuthentication.IsApiScope))
             identity.SetResources(ProofAuthentication.WarehouseAudience);
 
         // OpenIddict persists the ad-hoc authorization and carries its ID into the code.

@@ -1,0 +1,184 @@
+﻿using Microsoft.Extensions.Caching.Memory;
+using Serenity.Extensions;
+using System.Data;
+
+namespace SerenityApi.Administration;
+
+public sealed class AdministrationReader(IPermissionKeyLister permissionKeys, IPermissionGrantValidator grants,
+    IMemoryCache memoryCache, ITypeSource types, ITextLocalizer localizer)
+{
+    private const string UserProjection = "u.UserId, u.Username, u.DisplayName, u.Email, CAST(u.IsActive AS bit) IsActive, u.Version";
+    private const string RoleProjection = "r.RoleId, r.RoleName, r.Version";
+    private static readonly HashSet<string> UserSort = new(["UserId", "Username", "DisplayName", "Email", "IsActive"], StringComparer.Ordinal);
+    private static readonly HashSet<string> RoleSort = new(["RoleId", "RoleName"], StringComparer.Ordinal);
+
+    internal Task<AdminPage<AdminUser>> ListUsersAsync(IDbConnection connection, AdminUserListRequest request,
+        CancellationToken cancellationToken)
+    {
+        var (skip, take, search) = AdminRequestLimits.Page(request.Skip, request.Take, request.Search);
+        if (request.RoleId is { } roleId)
+            AdminRequestLimits.RequirePositive(roleId);
+        var sort = Sort(request.Sort, UserSort, "u", "Username", "UserId");
+        const string source = """
+            dbo.Users u WHERE (@search IS NULL OR CHARINDEX(@search, u.Username) > 0
+                OR CHARINDEX(@search, u.DisplayName) > 0 OR CHARINDEX(@search, u.Email) > 0)
+                AND (@IsActive IS NULL OR u.IsActive = @IsActive)
+                AND (@RoleId IS NULL OR EXISTS(SELECT 1 FROM dbo.UserRoles WHERE UserId = u.UserId AND RoleId = @RoleId))
+            """;
+        return ReadPageAsync<AdminUser>(connection, UserProjection, source, sort,
+            new { skip, takePlusOne = take + 1, search, request.IsActive, request.RoleId }, skip, take, cancellationToken);
+    }
+
+    internal async Task<AdminUserRetrieveResponse> RetrieveUserAsync(IDbConnection connection, int id, CancellationToken cancellationToken)
+    {
+        AdminRequestLimits.RequirePositive(id);
+        var rows = await SqlMapper.QueryAsync<AdminUser>(connection, $"SELECT {UserProjection} FROM dbo.Users u WHERE u.UserId = @id",
+            new { id }, cancellationToken: cancellationToken);
+        return new(rows.SingleOrDefault() ?? throw AdminRequestLimits.MissingEntity());
+    }
+
+    internal Task<AdminPage<AdminRole>> ListRolesAsync(IDbConnection connection, AdminPageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var (skip, take, search) = AdminRequestLimits.Page(request.Skip, request.Take, request.Search);
+        var sort = Sort(request.Sort, RoleSort, "r", "RoleName", "RoleId");
+        return ReadPageAsync<AdminRole>(connection, RoleProjection, "dbo.Roles r WHERE (@search IS NULL OR CHARINDEX(@search, r.RoleName) > 0)",
+            sort, new { skip, takePlusOne = take + 1, search }, skip, take, cancellationToken);
+    }
+
+    internal async Task<AdminRoleRetrieveResponse> RetrieveRoleAsync(IDbConnection connection, int id, CancellationToken cancellationToken)
+    {
+        AdminRequestLimits.RequirePositive(id);
+        var rows = await SqlMapper.QueryAsync<AdminRole>(connection, $"SELECT {RoleProjection} FROM dbo.Roles r WHERE r.RoleId = @id",
+            new { id }, cancellationToken: cancellationToken);
+        return new(rows.SingleOrDefault() ?? throw AdminRequestLimits.MissingEntity());
+    }
+
+    internal async Task<AdminUserRoleListResponse> ListUserRolesAsync(IDbConnection connection, int id,
+        CancellationToken cancellationToken)
+    {
+        var rows = await ReadAssociationAsync(connection, id, """
+            SELECT TOP (1001) owner.Version, membership.RoleId AS ItemId
+            FROM dbo.Users owner WITH (HOLDLOCK)
+            LEFT JOIN dbo.UserRoles membership ON owner.UserId = membership.UserId
+            WHERE owner.UserId = @id ORDER BY membership.RoleId;
+            """, cancellationToken);
+        return new(id, rows[0].Version, rows.Select(row => row.ItemId).OfType<int>().ToArray());
+    }
+
+    internal async Task<AdminUserPermissionListResponse> ListUserPermissionsAsync(IDbConnection connection, int id,
+        CancellationToken cancellationToken)
+    {
+        var rows = await ReadAssociationAsync(connection, id, """
+            SELECT TOP (1001) owner.Version, permission.PermissionKey, permission.Granted
+            FROM dbo.Users owner WITH (HOLDLOCK)
+            LEFT JOIN dbo.UserPermissions permission ON owner.UserId = permission.UserId
+            WHERE owner.UserId = @id ORDER BY permission.PermissionKey COLLATE Latin1_General_100_BIN2;
+            """, cancellationToken);
+        return new(id, rows[0].Version, rows.Where(row => row.PermissionKey is not null)
+            .Select(row => new AdminUserPermission(row.PermissionKey!, row.Granted!.Value)).ToArray());
+    }
+
+    internal async Task<AdminUserRolePermissionsResponse> ListRoleDerivedPermissionsAsync(IDbConnection connection, int id,
+        CancellationToken cancellationToken)
+    {
+        var rows = await ReadAssociationAsync(connection, id, """
+            SELECT TOP (1001) owner.Version, derived.PermissionKey
+            FROM dbo.Users owner WITH (HOLDLOCK)
+            OUTER APPLY (
+                SELECT DISTINCT permission.PermissionKey
+                FROM dbo.UserRoles membership
+                INNER JOIN dbo.RolePermissions permission ON membership.RoleId = permission.RoleId
+                WHERE membership.UserId = owner.UserId
+            ) derived
+            WHERE owner.UserId = @id ORDER BY derived.PermissionKey COLLATE Latin1_General_100_BIN2;
+            """, cancellationToken);
+        return new(id, rows[0].Version, rows.Select(row => row.PermissionKey).OfType<string>().ToArray());
+    }
+
+    internal async Task<AdminRolePermissionListResponse> ListRolePermissionsAsync(IDbConnection connection, int id,
+        CancellationToken cancellationToken)
+    {
+        var rows = await ReadAssociationAsync(connection, id, """
+            SELECT TOP (1001) owner.Version, permission.PermissionKey
+            FROM dbo.Roles owner WITH (HOLDLOCK)
+            LEFT JOIN dbo.RolePermissions permission ON owner.RoleId = permission.RoleId
+            WHERE owner.RoleId = @id ORDER BY permission.PermissionKey COLLATE Latin1_General_100_BIN2;
+            """, cancellationToken);
+        return new(id, rows[0].Version, rows.Select(row => row.PermissionKey).OfType<string>().ToArray());
+    }
+
+    internal AdminPage<AdminPermissionInfo> ListPermissionKeys(AdminPermissionListRequest request)
+    {
+        var (skip, take, search) = AdminRequestLimits.Page(request.Skip, request.Take, request.Search);
+        var implied = BasePermissionService.GetImplicitPermissions(memoryCache, types);
+        var keys = permissionKeys.ListPermissionKeys(includeRoles: false)
+            .Select(key => (Key: key, Title: localizer.TryGet("Permission." + key) ?? key))
+            .Where(item => search is null || item.Key.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                item.Title.Contains(search, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(item => item.Key, StringComparer.Ordinal).ToArray();
+        var entities = keys.Skip(skip).Take(take).Select(item =>
+        {
+            var split = item.Key.LastIndexOf(':');
+            return new AdminPermissionInfo(item.Key, item.Title, split < 0 ? "" : item.Key[..split],
+                implied.TryGetValue(item.Key, out var children) ? children.Order(StringComparer.Ordinal).ToArray() : [],
+                grants.GetDenial(item.Key) is null);
+        }).ToArray();
+        return new(entities, skip, take, skip + entities.Length < keys.Length, keys.Length);
+    }
+
+    private static async Task<AdminPage<T>> ReadPageAsync<T>(IDbConnection connection, string projection, string source,
+        string sort, object parameters, int skip, int take, CancellationToken cancellationToken)
+    {
+        var rows = (await SqlMapper.QueryAsync<T>(connection, $"""
+            SELECT {projection} FROM {source}
+            ORDER BY {sort} OFFSET @skip ROWS FETCH NEXT @takePlusOne ROWS ONLY;
+            """, parameters, cancellationToken: cancellationToken)).ToArray();
+        var count = (await SqlMapper.QueryAsync<int>(connection, $"SELECT COUNT(*) FROM {source}",
+            parameters, cancellationToken: cancellationToken)).Single();
+        return new(rows.Take(take).ToArray(), skip, take, rows.Length > take, count);
+    }
+
+    private static async Task<AssociationRow[]> ReadAssociationAsync(IDbConnection connection, int id, string query,
+        CancellationToken cancellationToken)
+    {
+        AdminRequestLimits.RequirePositive(id);
+        var rows = (await SqlMapper.QueryAsync<AssociationRow>(connection, query, new { id },
+            cancellationToken: cancellationToken)).ToArray();
+        if (rows.Length == 0)
+            throw AdminRequestLimits.MissingEntity();
+        if (rows.Length > AdminRequestLimits.MaximumAssociationCount)
+            throw AdminRequestLimits.AssociationTooLarge();
+        return rows;
+    }
+
+    private static string Sort(string[]? specifications, HashSet<string> allowed, string alias, string fallback, string id)
+    {
+        specifications ??= [fallback];
+        if (specifications.Length > 3)
+            throw AdminRequestLimits.InvalidRequest();
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        var columns = new List<string>();
+        foreach (var sort in specifications)
+        {
+            if (string.IsNullOrEmpty(sort))
+                throw AdminRequestLimits.InvalidRequest();
+            var descending = sort.EndsWith(" desc", StringComparison.OrdinalIgnoreCase);
+            var key = descending ? sort[..^5] : sort;
+            if (!allowed.Contains(key) || !keys.Add(key))
+                throw AdminRequestLimits.InvalidRequest();
+            columns.Add(alias + "." + key + (descending ? " DESC" : " ASC"));
+        }
+        if (!keys.Contains(id))
+            columns.Add(alias + "." + id + " ASC");
+        return string.Join(", ", columns);
+    }
+
+    private sealed class AssociationRow
+    {
+        public Guid Version { get; init; }
+        public int? ItemId { get; init; }
+        public string? PermissionKey { get; init; }
+        public bool? Granted { get; init; }
+    }
+}

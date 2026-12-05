@@ -69,9 +69,13 @@ public sealed class UserRow : LoggingRow<UserRow.RowFields>, IIdRow, INameRow, I
     StringField IPasswordRow.PasswordHashField => fields.PasswordHash;
     StringField IPasswordRow.PasswordSaltField => fields.PasswordSalt;
 
+    [NotNull, Insertable(false), Updatable(false), MinSelectLevel(SelectLevel.Never)]
+    public Guid? Version { get => fields.Version[this]; set => fields.Version[this] = value; }
+
     public class RowFields : LoggingRowFields
     {
-        public Int32Field UserId = null!;
+
+        public GuidField Version = null!;        public Int32Field UserId = null!;
         public StringField Username = null!;
         public StringField NormalizedUsername = null!;
         public StringField Source = null!;

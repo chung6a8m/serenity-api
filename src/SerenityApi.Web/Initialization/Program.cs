@@ -1,4 +1,7 @@
-﻿using Microsoft.Data.SqlClient;
+﻿using SerenityApi.Administration;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Options;
+using Serenity.Extensions;
 using Serenity.Extensions.DependencyInjection;
 using SerenityApi.Authentication;
 using SerenityApi.Initialization;
@@ -18,11 +21,12 @@ public partial class Program
         if (reconcile && args is not [_, "plan" or "apply", ..])
             throw new ArgumentException("--reconcile-clients requires plan or apply.");
         var adoptLegacy = reconcile && args is [_, _, "--adopt-legacy", ..];
+        var bootstrap = args is ["--bootstrap-admin", ..];
         var migrate = args is [migrateCommand, ..];
         var export = args is [exportCommand, ..];
         if (export && args.Length < 2)
             throw new ArgumentException("--export-openapi requires an output file.");
-        var builder = WebApplication.CreateBuilder(migrate ? args[1..] : reconcile || export ? args[(adoptLegacy ? 3 : 2)..] : args);
+        var builder = WebApplication.CreateBuilder(migrate || bootstrap ? args[1..] : reconcile || export ? args[(adoptLegacy ? 3 : 2)..] : args);
         DbProviderFactories.RegisterFactory("Microsoft.Data.SqlClient", SqlClientFactory.Instance);
         builder.Services.AddBootstrapServices(builder.Configuration);
         var proofEnabled = builder.Environment.IsDevelopment() &&
@@ -33,8 +37,10 @@ public partial class Program
         using var managedKeys = managedEnabled
             ? ManagedAuthenticationKeys.Load(builder.Configuration.GetSection("Authentication:Keys")) : null;
         var managedClients = managedEnabled ? ManagedClientRegistration.ReadManifest(builder.Configuration) : null;
-        if (reconcile && !managedEnabled)
-            throw new InvalidOperationException("Client reconciliation requires the managed host profile.");
+        var administrationEnabled = managedClients?.Values.Any(client => client.Enabled &&
+            client.AllowedScopes.Any(ProofAuthentication.IsAdministrationScope)) == true;
+        if ((reconcile || bootstrap) && !managedEnabled)
+            throw new InvalidOperationException("This operator command requires the managed host profile.");
         var authenticationEnabled = proofEnabled || managedEnabled;
         if (export && !proofEnabled)
             throw new InvalidOperationException("OpenAPI export requires the Development authentication proof profile.");
@@ -60,6 +66,17 @@ public partial class Program
             return;
         }
 
+        if (bootstrap)
+        {
+            var root = app.Services.GetRequiredService<AdministrationBootstrap>();
+            var created = root.Apply(AdministrationBootstrap.ReadPassword);
+            Console.WriteLine(created ? "Configured root credential initialized." : "Configured root is already initialized.");
+            return;
+        }
+
+        if (administrationEnabled)
+            AdministrationBootstrap.ConfiguredNames(app.Services.GetRequiredService<IOptions<PermissionServiceOptions>>().Value);
+
         if (reconcile)
         {
             var adopt = adoptLegacy ? builder.Configuration["Authentication:Client:Id"]
@@ -72,6 +89,7 @@ public partial class Program
             return;
         }
 
+        var administrationRoot = administrationEnabled ? app.Services.GetRequiredService<AdministrationBootstrap>() : null;
         managedKeys?.ValidateKeyRing(app.Services);
         RowFieldsProvider.SetDefaultFrom(app.Services);
         app.InitializeLocalTexts();
@@ -99,6 +117,16 @@ public partial class Program
 
                 try
                 {
+                    if (administrationRoot is not null &&
+                        (context.Request.Path.StartsWithSegments("/connect") ||
+                         context.Request.Path.StartsWithSegments("/api/v1/Administration")) &&
+                        !await administrationRoot.IsReadyAsync(context.RequestAborted))
+                    {
+                        context.Response.Headers.CacheControl = "no-store";
+                        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                        return;
+                    }
+
                     await next(context);
                 }
                 catch (Exception exception) when (!context.Response.HasStarted && !ApiHttpBoundary.AppliesTo(context) &&
@@ -140,6 +168,17 @@ public partial class Program
                 if (ready && managedEnabled)
                     ready = await health.ManagedClientReadyAsync(
                         context.RequestServices.GetRequiredService<ManagedClientRegistry>(), context.RequestAborted);
+                if (ready && administrationRoot is not null)
+                {
+                    try
+                    {
+                        ready = await administrationRoot.IsReadyAsync(context.RequestAborted);
+                    }
+                    catch (SecurityAuthorityUnavailableException)
+                    {
+                        ready = false;
+                    }
+                }
                 return OperationsHealth.ProbeResponse(context, ready);
             }).ShortCircuit();
             app.MapControllers();

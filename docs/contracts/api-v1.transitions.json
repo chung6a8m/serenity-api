@@ -10,5 +10,9 @@
   {
     "baseline": "375d92e7da0bde65774326110dc4f8ac32535d449e2f74a94b879251cc2f8b9d",
     "candidate": "34bb93d41c24342132332bd0f28bde59cc18164ecb61d3746a7ba033edea8d78"
+  },
+  {
+    "baseline": "34bb93d41c24342132332bd0f28bde59cc18164ecb61d3746a7ba033edea8d78",
+    "candidate": "beeff6dfe9e0575543f4b222db1395421e5cfc541f377eef3533d0d7e557a098"
   }
 ]

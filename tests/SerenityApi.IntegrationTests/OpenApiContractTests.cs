@@ -30,6 +30,15 @@ public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClass
         var paths = openApi["paths"]!.AsObject();
         Assert.Equal(
             [
+                "/api/v1/Administration/Permission/List",
+                "/api/v1/Administration/Role/List",
+                "/api/v1/Administration/Role/Retrieve",
+                "/api/v1/Administration/RolePermission/List",
+                "/api/v1/Administration/User/List",
+                "/api/v1/Administration/User/Retrieve",
+                "/api/v1/Administration/UserPermission/List",
+                "/api/v1/Administration/UserPermission/ListRolePermissions",
+                "/api/v1/Administration/UserRole/List",
                 "/api/v1/Warehouse/Create", "/api/v1/Warehouse/Delete", "/api/v1/Warehouse/List", "/api/v1/Warehouse/Lookup",
                 "/api/v1/Warehouse/Retrieve", "/api/v1/Warehouse/Update", "/api/v1/me",
                 "/api/v1/sessions", "/api/v1/sessions/revoke", "/api/v1/sessions/revoke-all"
