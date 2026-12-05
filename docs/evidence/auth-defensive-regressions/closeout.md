@@ -22,3 +22,18 @@ dotnet test --project $project --no-restore --no-build -- --filter-method '*Refr
 dotnet test --project $project --no-restore --no-build -- --filter-method '*RequiresAntiforgeryEvenWithLegacyHeader'
 dotnet test --project $project --no-restore --no-build
 ```
+
+## Đối chứng âm ở lớp test
+
+Lượt chạy 05/12/2026 lúc 13:48 (UTC+07:00) trên Windows 11 và .NET SDK `10.0.404`. Source test `b4f0849e89ce48ce68225ba889e8eafc84d6956d`. Cả **9/9 ca đạt PASS · LOCAL_VERIFIED**, 0 fail, 0 skip. Các ca dùng lại assertion của regression HTTP với dữ liệu quan sát tổng hợp trong bộ nhớ.
+
+| Acceptance | Đối chứng | Kết quả quan sát |
+| --- | --- | --- |
+| `ACC-MUTATION-004` | Sai subject, permission, NameIdentifier, canonical username hoặc có thêm bản ghi ngoài phạm vi. Mỗi ca thay đổi một quan sát. | 5/5 ca xác nhận assertion tương ứng báo lỗi. |
+| `ACC-MUTATION-005` | HTTP `400` kèm cookie đăng nhập tổng hợp, có authorization hoặc access token sau consent, hoặc mất truy cập bearer sau logout. | 4/4 ca xác nhận assertion về tác dụng phụ báo lỗi dù status của POST vẫn là `400`. |
+
+Đối chứng này kiểm tra assertion trên phản hồi và state tổng hợp. Phạm vi kết quả dừng ở lớp test. Các ca đối chứng chạy không cần SQL hay host, còn regression HTTP tiếp tục dùng TestServer và SQL Server thật. Cả hai mutation proof riêng giữ `NOT_VERIFIED`.
+
+```powershell
+dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-class '*AuthenticationOracleTests'
+```
