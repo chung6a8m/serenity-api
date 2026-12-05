@@ -53,6 +53,12 @@ Giá trị refresh strict là lựa chọn giảm phạm vi triển khai ban đ�
 - Không có quyết định tự chuyển user database sang ASP.NET Identity hoặc đổi DAL nghiệp vụ sang EF Core.
 - Không có mô hình tenant/organization sản phẩm được chốt trong bộ baseline này; record-scope checks phải được thiết kế khi nghiệp vụ yêu cầu.
 
+## Yêu cầu mở rộng ngày 05/12/2026
+
+Chủ dự án yêu cầu lập roadmap trong phạm vi **Web API và Client SDK** cho ba việc: đăng ký web/native client cho managed host; bổ sung quyền thao tác cần thiết vào `/me`; quản trị tài khoản/vai trò/quyền đầy đủ như Serenity. [Roadmap SAPI-05–07](../roadmap/managed-clients-and-administration.md) đối chiếu public Serene 10.12.0 và chia thành tám increment, tất cả NOT_STARTED.
+
+Phạm vi yêu cầu này đã rõ; các lựa chọn manifest/reconciliation, Operations, API commands, grant policy và protected root là thiết kế được đề xuất trong roadmap. Không ghi chúng thành những quyết định lịch sử đã được chủ dự án phê duyệt ở bảng OWN-SAPI-01..10; không coi việc tạo plan là bằng chứng chức năng hoặc chỉ thị triển khai toàn bộ runtime trong cùng lượt.
+
 ## Cách thay đổi quyết định
 
 Cập nhật ADR và bảng này khi cần thay đổi ranh giới kiến trúc, protocol hoặc semantics đã chốt. Các lựa chọn kỹ thuật trong phạm vi increment (tên file phụ trợ, framework test tương thích, cấu hình host thông thường) do người triển khai xử lý và ghi lại; không biến thành một vòng xin phép cho từng bước. Nếu có giới hạn upstream thực sự, hoàn tất reproduction và phương án cụ thể trước khi trình bày trade-off.

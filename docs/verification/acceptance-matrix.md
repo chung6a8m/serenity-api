@@ -1,5 +1,7 @@
 ﻿# Ma trận nghiệm thu và kiểm chứng
 
+**Mở rộng đã lên kế hoạch:** [ma trận SAPI-05–07](managed-clients-and-administration-acceptance.md) có 46 ID mới cho managed clients, `/me` và Administration API/SDK; tất cả NOT_VERIFIED. Ma trận bên dưới giữ nguyên kết quả/provenance baseline SAPI-00–04.
+
 Ngày lập: **2026-12-04**. Baseline: .NET 10, Serenity 10.12.0 và mã nguồn Serene tại commit `96f7432b8a8616bc545c010dcc47346d38a6c21b`; OpenIddict 7.10.1 là pin đã có proof trong baseline Development, còn 8.0.0-preview.8.3250 chỉ là target rehearsal SAPI-04B.
 
 11 acceptance IDs thuộc SAPI-00A–00C có bằng chứng PASS theo [milestone closeout](../evidence/SAPI-00/closeout.md). Giữ provenance LOCAL_VERIFIED ở các dòng đã ghi; Main CI xác nhận phần restore/build và SQL/TestServer trên commit đã tích hợp, không thay thế các browser/CLI proof local. SAPI-01A–01C đã CLOSED theo [milestone closeout](../evidence/SAPI-01/closeout.md): 27 ID chức năng (6 MEMBER, 10 TOKEN, 11 REVOKE) PASS theo phạm vi ghi trong từng dòng; bốn dòng mutation riêng của 01 đã ghi PASS và ACC-MUTATION-004 chỉ có proof cache quyền. Main CI 60/60, 84/84, 110/110 xác nhận suite SQL/TestServer trên source đã tích hợp. Giữ nguyên các mức LOCAL_VERIFIED ở từng dòng, không nâng browser/process/mutation proofs thành CI_VERIFIED; ACC-REVOKE-012 có bằng chứng riêng ở mục 9. Các dòng `NOT_VERIFIED` cần kiểm chứng trên artifact và môi trường quy định.
