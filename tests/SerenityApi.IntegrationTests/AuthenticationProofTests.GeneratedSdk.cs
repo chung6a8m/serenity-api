@@ -23,6 +23,10 @@ public sealed partial class AuthenticationProofTests
         var profile = await first.GetMeAsync(Cancellation);
         Assert.Equal(user.Id.ToString(CultureInfo.InvariantCulture), profile.Subject);
         Assert.Equal(["Warehouse:Read"], profile.Permissions);
+        Assert.Contains("WarehouseList", profile.Operations);
+        var old = await firstTransport.SendAsync<MeResponseV12>("GET", "/api/v1/me", cancellationToken: Cancellation);
+        Assert.Equal(profile.Subject, old.Subject);
+        Assert.Equal(profile.Permissions, old.Permissions);
         var listed = await first.ListSessionsAsync(Cancellation);
         Assert.Equal(2, listed.Entities.Length);
         var current = Assert.Single(listed.Entities, entry => entry.IsCurrent);
@@ -36,6 +40,8 @@ public sealed partial class AuthenticationProofTests
         await first.RevokeAllSessionsAsync(new RevokeAllSessionsInput(), Cancellation);
         await AssertUnauthorized(first);
     }
+
+    private sealed record MeResponseV12(string Subject, string DisplayName, string[] Permissions);
 
     private static async Task AssertUnauthorized(ApiClient client)
     {

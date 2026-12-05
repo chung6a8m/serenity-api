@@ -69,6 +69,16 @@ public class TransportTests
     }
 
     [Fact]
+    public async Task GetMeRejectsLegacyPayloadWithoutOperations()
+    {
+        using var client = CreateClient((_, _) => Task.FromResult(Respond(HttpStatusCode.OK,
+            """{"Subject":"20","DisplayName":"Synthetic","Permissions":["Warehouse:Read"]}""")));
+        using var transport = CreateTransport(client);
+        await Assert.ThrowsAsync<ApiProtocolError>(() =>
+            new ApiClient(transport).GetMeAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task DecodesServiceErrorAndHeadersWithoutReplay()
     {
         var calls = 0;

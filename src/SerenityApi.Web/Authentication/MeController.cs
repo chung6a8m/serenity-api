@@ -1,9 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors;
 using OpenIddict.Abstractions;
+using static OpenIddict.Abstractions.OpenIddictConstants;
 using OpenIddict.Validation.AspNetCore;
 using SerenityApi.Administration;
-using SerenityApi.Warehouse;
 using System.Security.Claims;
 
 namespace SerenityApi.Authentication;
@@ -23,6 +23,15 @@ public sealed class MeController(ISqlConnections connections, IPermissionService
             !AccountRevision.TryRead(User, out var revision))
             return ApiBearer.InvalidTokenChallenge();
 
+        if (HttpContext.RequestServices.GetService<IManagedClientRegistry>() is { } registry)
+        {
+            var current = await SecurityAuthorityUnavailableException.ReadAsync(
+                () => registry.GetCurrentAsync(User.GetClaim(Claims.ClientId), cancellationToken));
+            if (current is null || !ManagedClientGuard.TryReadGeneration(User, out var generation) ||
+                current.Generation != generation || !ManagedClientGuard.ScopesAllowed(current, User.GetScopes()))
+                return ApiBearer.InvalidTokenChallenge();
+        }
+
         using var connection = connections.NewFor<UserRow>();
         var fields = UserRow.Fields;
         var user = await SecurityAuthorityUnavailableException.ReadAsync(() =>
@@ -31,11 +40,10 @@ public sealed class MeController(ISqlConnections connections, IPermissionService
         if (user is not { IsActive: 1, DisplayName: not null } || user.SecurityRevision != revision)
             return ApiBearer.InvalidTokenChallenge();
 
-        var canReadWarehouse = User.HasScope(ProofAuthentication.WarehouseScope) &&
-            permissions.HasPermission(WarehousePermissionKeys.Read);
-        var profile = new MeResponse(subject!, user.DisplayName, canReadWarehouse ? [WarehousePermissionKeys.Read] : []);
+        var (visiblePermissions, operations) = ApiOperationCapabilities.ForCaller(User, permissions);
+        var profile = new MeResponse(subject!, user.DisplayName, visiblePermissions, operations);
         return new JsonResult(profile, JSON.Defaults.Strict);
     }
 
-    private sealed record MeResponse(string Subject, string DisplayName, string[] Permissions);
+    private sealed record MeResponse(string Subject, string DisplayName, string[] Permissions, string[] Operations);
 }

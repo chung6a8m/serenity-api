@@ -23,7 +23,8 @@ public sealed partial class AuthenticationProofTests
         var token = await GrantAccessToken(browser, user);
 
         using (var initial = await GetMe(api, token))
-            await AssertMe(initial, user.Username, ["Warehouse:Read"]);
+            await AssertMe(initial, user.Username, ["Warehouse:Read"],
+                ["GetMe", "ListSessions", "RevokeAllSessions", "RevokeSession", "WarehouseList", "WarehouseLookup", "WarehouseRetrieve"]);
 
         const string currentDisplayName = "Updated display name";
         await using var sql = await OpenSql();
@@ -39,19 +40,60 @@ public sealed partial class AuthenticationProofTests
             user.Id, roleId: 0);
 
         using var updated = await GetMe(api, token);
-        await AssertMe(updated, currentDisplayName, []);
+        await AssertMe(updated, currentDisplayName, [], ["GetMe", "ListSessions", "RevokeAllSessions", "RevokeSession"]);
+        using var denied = await List(api, token);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
 
-        async Task AssertMe(HttpResponseMessage response, string displayName, string[] permissions)
+        async Task AssertMe(HttpResponseMessage response, string displayName, string[] permissions, string[] operations)
         {
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.True(response.Headers.CacheControl?.NoStore);
             using var body = await ReadJson(response);
             var profile = body.RootElement;
-            Assert.Equal(3, profile.EnumerateObject().Count());
+            Assert.Equal(4, profile.EnumerateObject().Count());
             Assert.Equal(user.Id.ToString(CultureInfo.InvariantCulture), profile.GetProperty("Subject").GetString());
             Assert.Equal(displayName, profile.GetProperty("DisplayName").GetString());
             Assert.Equal(permissions, profile.GetProperty("Permissions").EnumerateArray().Select(x => x.GetString()));
+            Assert.Equal(operations, profile.GetProperty("Operations").EnumerateArray().Select(x => x.GetString()));
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MeOperationsMatchWarehouseScopePermissionMatrix(bool withWriteScope)
+    {
+        var user = await CreateUser("me-write-matrix", allowRead: true);
+        await using var sql = await OpenSql();
+        await ChangePermission(sql,
+            "INSERT dbo.UserPermissions (UserId, PermissionKey, Granted) VALUES (@user, 'Warehouse:Create', 1);",
+            user.Id, roleId: 0);
+        using var browser = fixture.CreateClient();
+        var authorization = AuthorizationRequest.Create(scope: withWriteScope ? "warehouse.read warehouse.write" : "warehouse.read");
+        var code = await GrantCode(browser, user, authorization);
+        using var exchange = await ExchangeCode(browser, code, authorization.Verifier);
+        var token = await ReadAccessToken(exchange);
+        using var api = fixture.CreateClient();
+        using var response = await GetMe(api, token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = await ReadJson(response);
+        var profile = body.RootElement;
+        var operations = profile.GetProperty("Operations").EnumerateArray().Select(value => value.GetString()).ToArray();
+        Assert.Equal(withWriteScope, operations.Contains("WarehouseCreate"));
+        Assert.Contains("WarehouseList", operations);
+        Assert.DoesNotContain("WarehouseUpdate", operations);
+        Assert.DoesNotContain("WarehouseDelete", operations);
+        Assert.Equal(withWriteScope, profile.GetProperty("Permissions").EnumerateArray()
+            .Any(value => value.GetString() == "Warehouse:Create"));
+
+        using var create = new HttpRequestMessage(HttpMethod.Post, "/api/v1/Warehouse/Create")
+        {
+            Content = System.Net.Http.Json.JsonContent.Create(new { Entity = new { Code = Guid.NewGuid().ToString("N"), Name = "Synthetic" } },
+                options: System.Text.Json.JsonSerializerOptions.Default)
+        };
+        create.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var created = await api.SendAsync(create, Cancellation);
+        Assert.Equal(withWriteScope ? HttpStatusCode.OK : HttpStatusCode.Forbidden, created.StatusCode);
     }
 
     [Fact]

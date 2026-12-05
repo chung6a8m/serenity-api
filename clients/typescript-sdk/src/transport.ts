@@ -26,6 +26,16 @@ export class ApiProtocolError extends Error {
   readonly name = 'ApiProtocolError';
 }
 
+export function requireStringArrayFields<T>(value: T, fields: readonly (keyof T)[]): T {
+  if (value == null || !fields.every(field => {
+    const items = value[field];
+    return Array.isArray(items) && items.every(item => typeof item === 'string');
+  })) {
+    throw new ApiProtocolError('API response lacks a required string array');
+  }
+  return value;
+}
+
 /** Exact text of a JSON decimal token. Supply a string to avoid a JavaScript Number conversion. */
 export class DecimalNumber {
   readonly #text: string;

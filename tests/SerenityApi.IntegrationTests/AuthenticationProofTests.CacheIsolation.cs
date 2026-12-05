@@ -88,10 +88,13 @@ public sealed partial class AuthenticationProofTests
         async Task AssertCaller(string token, string subject, string displayName, string[] permissions, Guid sessionId)
         {
             using var profile = await ReadPrivateJson(MePath, token);
-            AssertFields(profile.RootElement, "Subject", "DisplayName", "Permissions");
+            AssertFields(profile.RootElement, "Subject", "DisplayName", "Permissions", "Operations");
             Assert.Equal(subject, profile.RootElement.GetProperty("Subject").GetString());
             Assert.Equal(displayName, profile.RootElement.GetProperty("DisplayName").GetString());
             Assert.Equal(permissions, profile.RootElement.GetProperty("Permissions").EnumerateArray().Select(item => item.GetString()));
+
+            Assert.Equal(permissions.Contains("Warehouse:Read"), profile.RootElement.GetProperty("Operations")
+                .EnumerateArray().Any(operation => operation.GetString() == "WarehouseList"));
 
             using var sessions = await ReadPrivateJson(sessionsPath, token);
             AssertFields(sessions.RootElement, "Entities");

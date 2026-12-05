@@ -42,7 +42,7 @@ public sealed class ManagedClientLifecycleTests(ManagedClientAuthenticationFixtu
             await grant.ExecuteNonQueryAsync(Cancellation);
         }
 
-        var barrier = new WarehouseWriteBarrier(writeOwnsLock);
+        var barrier = new ActionBarrier(WritePath, writeOwnsLock);
         await using var host = fixture.Host.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.Configure<MvcOptions>(options => options.Filters.Add(barrier))));
         using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
@@ -232,6 +232,43 @@ public sealed class ManagedClientLifecycleTests(ManagedClientAuthenticationFixtu
         Assert.NotNull(completed.CleanupCompletedAt);
     }
 
+    [Fact]
+    public async Task MeUsesCurrentClientPolicyAfterBearerAuthentication()
+    {
+        await fixture.ReconcileAsync(enabled: true, Cancellation);
+        var user = await CreateUser(fixture, "managed-me", allowRead: true);
+        using var client = fixture.CreateClient();
+        var authorization = AuthorizationRequest.Create(clientId: ManagedClientAuthenticationFixture.ClientId,
+            redirectUri: ManagedClientAuthenticationFixture.Callback, scope: "warehouse.read");
+        var code = await GrantCode(client, user, authorization);
+        using var exchange = await ExchangeCode(client, code, authorization.Verifier,
+            ManagedClientAuthenticationFixture.ClientId, ManagedClientAuthenticationFixture.Callback);
+        Assert.Equal(HttpStatusCode.OK, exchange.StatusCode);
+        var access = await ReadTokenAsync(exchange, "access_token");
+
+        const string mePath = "/api/v1/me";
+        var barrier = new ActionBarrier(mePath, afterAction: false);
+        await using var host = fixture.Host.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Configure<MvcOptions>(options => options.Filters.Add(barrier))));
+        using var api = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        using var request = new HttpRequestMessage(HttpMethod.Get, mePath);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", access);
+        var response = api.SendAsync(request, Cancellation);
+        try
+        {
+            var first = await Task.WhenAny(barrier.Arrived.Task, response).WaitAsync(TimeSpan.FromSeconds(10), Cancellation);
+            Assert.Same(barrier.Arrived.Task, first);
+            await fixture.ReconcileAsync(enabled: false, Cancellation);
+        }
+        finally
+        {
+            barrier.Release.TrySetResult();
+        }
+        using var denied = await response;
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        Assert.True(denied.Headers.CacheControl?.NoStore);
+    }
+
     private static async Task<string> ReadTokenAsync(HttpResponseMessage response, string property)
     {
         using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(Cancellation));
@@ -253,7 +290,7 @@ public sealed class ManagedClientLifecycleTests(ManagedClientAuthenticationFixtu
         Assert.Equal(1222, exception.Number);
     }
 
-    private sealed class WarehouseWriteBarrier(bool afterAction) : IAsyncActionFilter, IOrderedFilter
+    private sealed class ActionBarrier(string path, bool afterAction) : IAsyncActionFilter, IOrderedFilter
     {
         public int Order => int.MaxValue;
         public TaskCompletionSource Arrived { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -261,7 +298,7 @@ public sealed class ManagedClientLifecycleTests(ManagedClientAuthenticationFixtu
 
         public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
-            if (!context.HttpContext.Request.Path.Equals(WritePath, StringComparison.OrdinalIgnoreCase))
+            if (!context.HttpContext.Request.Path.Equals(path, StringComparison.OrdinalIgnoreCase))
             {
                 await next();
                 return;

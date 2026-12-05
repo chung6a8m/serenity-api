@@ -1,6 +1,7 @@
 ﻿using Json.Schema;
 using Microsoft.Data.SqlClient;
 using SerenityApi.Warehouse;
+using SerenityApi.Authentication;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -34,6 +35,10 @@ public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClass
                 "/api/v1/sessions", "/api/v1/sessions/revoke", "/api/v1/sessions/revoke-all"
             ],
             paths.Select(path => path.Key).Order(StringComparer.Ordinal));
+
+        var documentedIds = paths.SelectMany(path => path.Value!.AsObject())
+            .Select(method => method.Value!["operationId"]!.GetValue<string>()).Order(StringComparer.Ordinal);
+        Assert.Equal(ApiOperationCapabilities.PublishedIds.Order(StringComparer.Ordinal), documentedIds);
 
         var reader = await AuthenticationProofTests.CreateUser(fixture, "openapi-reader", allowRead: true);
         var token = await AuthenticationProofTests.GrantAccessToken(client, reader);
