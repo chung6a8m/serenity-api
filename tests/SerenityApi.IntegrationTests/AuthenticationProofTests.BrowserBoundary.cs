@@ -12,10 +12,30 @@ public sealed partial class AuthenticationProofTests
     private const string OtherBrowserOrigin = "https://other.example.test";
 
     [Fact]
-    public async Task LegacyAntiforgeryHeaderDoesNotExemptLoginConsentOrLogout()
+    public async Task LoginRequiresAntiforgeryEvenWithLegacyHeader()
     {
-        const string logoutPath = "/Account/Logout";
-        var reader = await CreateUser("csrf-header", allowRead: true);
+        var reader = await CreateUser("csrf-login", allowRead: true);
+        var authorization = AuthorizationRequest.Create();
+        using var browser = fixture.CreateClient();
+
+        var loginUrl = await GetLoginUrl(browser, authorization);
+        using var loginPage = await browser.GetAsync(loginUrl, Cancellation);
+        var loginForm = await ReadForm(loginPage);
+
+        await AssertRejectedAntiforgeryRequests(browser,
+            csrf => SubmitLogin(browser, reader, loginForm["ReturnUrl"], csrf));
+        await GetLoginUrl(browser, authorization);
+
+        using var signedIn = await SubmitLogin(browser, reader, loginForm["ReturnUrl"], loginForm[AntiforgeryField]);
+        AssertLocalRedirect(signedIn, authorization.Path);
+        using var consentPage = await browser.GetAsync(authorization.Path, Cancellation);
+        _ = await ReadForm(consentPage);
+    }
+
+    [Fact]
+    public async Task ConsentRequiresAntiforgeryEvenWithLegacyHeader()
+    {
+        var reader = await CreateUser("csrf-consent", allowRead: true);
         var authorization = AuthorizationRequest.Create();
         using var browser = fixture.CreateClient();
         using var api = fixture.CreateClient();
@@ -23,29 +43,12 @@ public sealed partial class AuthenticationProofTests
         var loginUrl = await GetLoginUrl(browser, authorization);
         using var loginPage = await browser.GetAsync(loginUrl, Cancellation);
         var loginForm = await ReadForm(loginPage);
-        foreach (var (header, csrf) in new[] { ("true", (string?)null), ("True", "invalid-antiforgery-token"), ("1", null) })
-        {
-            browser.DefaultRequestHeaders.Add(LegacyAntiforgeryHeader, header);
-            using var rejected = await SubmitLogin(browser, reader, loginForm["ReturnUrl"], csrf);
-            browser.DefaultRequestHeaders.Remove(LegacyAntiforgeryHeader);
-            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
-            Assert.False(rejected.Headers.Contains("Set-Cookie"));
-            Assert.Null(rejected.Headers.Location);
-        }
-        await GetLoginUrl(browser, authorization);
-
         using var signedIn = await SubmitLogin(browser, reader, loginForm["ReturnUrl"], loginForm[AntiforgeryField]);
         AssertLocalRedirect(signedIn, authorization.Path);
         using var consentPage = await browser.GetAsync(authorization.Path, Cancellation);
         var consentForm = await ReadForm(consentPage);
-        foreach (var (header, csrf) in new[] { ("true", (string?)null), ("TRUE", "invalid-antiforgery-token") })
-        {
-            browser.DefaultRequestHeaders.Add(LegacyAntiforgeryHeader, header);
-            using var rejected = await SubmitConsent(browser, consentForm, csrf);
-            browser.DefaultRequestHeaders.Remove(LegacyAntiforgeryHeader);
-            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
-            Assert.Null(rejected.Headers.Location);
-        }
+
+        await AssertRejectedAntiforgeryRequests(browser, csrf => SubmitConsent(browser, consentForm, csrf));
 
         var beforeConsent = await ReadStoreState(reader.Id);
         Assert.Equal(0, beforeConsent.AuthorizationsForUser);
@@ -54,19 +57,25 @@ public sealed partial class AuthenticationProofTests
         var code = ReadAuthorizationCode(consent, authorization);
         using var exchange = await ExchangeCode(api, code, authorization.Verifier);
         Assert.Equal(HttpStatusCode.OK, exchange.StatusCode);
-        var access = await ReadAccessToken(exchange);
+        using var access = await List(api, await ReadAccessToken(exchange));
+        await AssertWarehouseResult(access, reader);
+    }
+
+    [Fact]
+    public async Task LogoutRequiresAntiforgeryEvenWithLegacyHeader()
+    {
+        const string logoutPath = "/Account/Logout";
+        var reader = await CreateUser("csrf-logout", allowRead: true);
+        using var browser = fixture.CreateClient();
+        using var api = fixture.CreateClient();
+        var access = await GrantAccessToken(browser, reader);
 
         using var logoutPage = await browser.GetAsync(logoutPath, Cancellation);
         var logoutForm = await ReadForm(logoutPage);
-        foreach (var (header, csrf) in new[] { ("true", (string?)null), ("TRUE", "invalid-antiforgery-token") })
-        {
-            browser.DefaultRequestHeaders.Add(LegacyAntiforgeryHeader, header);
-            using var rejected = await PostForm(browser, logoutPath, [], AntiforgeryField, csrf);
-            browser.DefaultRequestHeaders.Remove(LegacyAntiforgeryHeader);
-            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
-            Assert.False(rejected.Headers.Contains("Set-Cookie"));
-            Assert.Null(rejected.Headers.Location);
-        }
+
+        await AssertRejectedAntiforgeryRequests(browser,
+            csrf => PostForm(browser, logoutPath, [], AntiforgeryField, csrf));
+
         using var retained = await List(api, access);
         await AssertWarehouseResult(retained, reader);
 
@@ -74,6 +83,32 @@ public sealed partial class AuthenticationProofTests
         AssertLocalRedirect(logout, LoginPath);
         using var revoked = await List(api, access);
         await AssertBearerChallenge(revoked);
+    }
+
+    private static async Task AssertRejectedAntiforgeryRequests(HttpClient browser,
+        Func<string?, Task<HttpResponseMessage>> submit)
+    {
+        const string wrongToken = "invalid-antiforgery-token";
+        foreach (var (header, csrf) in new (string? Header, string? Csrf)[]
+        {
+            (null, null), (null, wrongToken), ("true", null), ("true", wrongToken),
+            ("True", wrongToken), ("TRUE", wrongToken), ("1", null)
+        })
+        {
+            if (header is not null)
+                browser.DefaultRequestHeaders.Add(LegacyAntiforgeryHeader, header);
+            try
+            {
+                using var rejected = await submit(csrf);
+                Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+                Assert.False(rejected.Headers.Contains("Set-Cookie"));
+                Assert.Null(rejected.Headers.Location);
+            }
+            finally
+            {
+                browser.DefaultRequestHeaders.Remove(LegacyAntiforgeryHeader);
+            }
+        }
     }
 
     [Fact]
