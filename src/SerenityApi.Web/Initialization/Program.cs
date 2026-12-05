@@ -27,6 +27,14 @@ public partial class Program
         using var managedKeys = managedEnabled
             ? ManagedAuthenticationKeys.Load(builder.Configuration.GetSection("Authentication:Keys")) : null;
         var managedClient = managedEnabled ? AuthenticationMigration.ReadManagedClient(builder.Configuration) : null;
+        string? managedBrowserOrigin = null;
+        if (managedEnabled && builder.Configuration.GetValue<bool>("Authentication:Client:EnableBrowserCors"))
+        {
+            var redirect = managedClient?.RedirectUris.Single()
+                ?? throw new InvalidOperationException("Managed browser CORS requires a configured HTTPS client callback.");
+            managedBrowserOrigin = new UriBuilder(redirect.Scheme, redirect.IdnHost, redirect.IsDefaultPort ? -1 : redirect.Port)
+                .Uri.GetLeftPart(UriPartial.Authority);
+        }
         var authenticationEnabled = proofEnabled || managedEnabled;
         if (export && !proofEnabled)
             throw new InvalidOperationException("OpenAPI export requires the Development authentication proof profile.");
@@ -40,7 +48,7 @@ public partial class Program
             builder.Logging.AddFilter("OpenIddict", LogLevel.None);
             builder.Logging.AddFilter("Microsoft.IdentityModel", LogLevel.None);
             builder.Services.AddSingleton<OperationsHealth>();
-            builder.Services.AddProofAuthentication(managedKeys, proofEnabled, managedClient);
+            builder.Services.AddProofAuthentication(managedKeys, proofEnabled, managedClient, managedBrowserOrigin);
         }
 
         await using var app = builder.Build();

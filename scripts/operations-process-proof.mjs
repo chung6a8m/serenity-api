@@ -15,6 +15,7 @@ const cookieRing = join(scratch, 'cookie-ring');
 const sqlServer = 'tcp:localhost,1433';
 const clientId = 'sapi-operations-proof';
 const callback = 'https://client.example.test/callback';
+const browserOrigin = new URL(callback).origin;
 const username = 'operations-reader';
 const password = proofValue();
 const pfxPassword = proofValue();
@@ -68,6 +69,7 @@ function environment(signing, encryption, wrap, initialize = false) {
     Authentication__EnableProofClient: 'false',
     Authentication__Client__Id: clientId,
     Authentication__Client__RedirectUri: callback,
+    Authentication__Client__EnableBrowserCors: 'true',
     Authentication__Keys__DataProtection__Directory: cookieRing,
     Authentication__Keys__DataProtection__ApplicationName: 'SapiOperationsProof',
     Authentication__Keys__DataProtection__AllowCreateKeyRing: String(initialize),
@@ -130,11 +132,11 @@ async function stop() {
   host = undefined;
 }
 
-function http(path, { cookies, method = 'GET', form, json, token } = {}) {
+function http(path, { cookies, method = 'GET', form, json, token, requestHeaders = {} } = {}) {
   const url = new URL(path, authority);
   requireThat(url.origin === authority, 'unexpected HTTP origin');
   const body = form ? new URLSearchParams(form).toString() : json ? JSON.stringify(json) : undefined;
-  const headers = {};
+  const headers = { ...requestHeaders };
   if (form || json) {
     headers['Content-Type'] = form ? 'application/x-www-form-urlencoded' : 'application/json';
     headers['Content-Length'] = Buffer.byteLength(body);
@@ -192,7 +194,7 @@ function authorization(redirect = callback) {
   return { path: '/connect/authorize?' + parameters, verifier, state };
 }
 
-async function issue(cookies, signIn) {
+async function issue(cookies, signIn, origin) {
   const auth = authorization();
   let page = await http(auth.path, { cookies });
   if (signIn) {
@@ -211,9 +213,14 @@ async function issue(cookies, signIn) {
   requireThat(redirect.origin + redirect.pathname === callback && redirect.searchParams.get('state') === auth.state && code,
     'callback or authorization code missing');
   markers.push(code);
-  return readTokens(expected(await http('/connect/token', { method: 'POST', form: {
+  const exchanged = expected(await http('/connect/token', { method: 'POST', requestHeaders: origin ? { Origin: origin } : {}, form: {
     client_id: clientId, grant_type: 'authorization_code', redirect_uri: callback, code, code_verifier: auth.verifier,
-  } }), 200));
+  } }), 200);
+  if (origin) {
+    requireThat(exchanged.headers['access-control-allow-origin'] === origin &&
+      !exchanged.headers['access-control-allow-credentials'], 'token response did not use the expected browser CORS policy');
+  }
+  return readTokens(exchanged);
 }
 
 function readTokens(response) {
@@ -277,6 +284,7 @@ try {
   await mkdir(cookieRing);
   const initial = environment([oldSigning], [oldEncryption], [oldWrap], true);
   const persistent = environment([oldSigning], [oldEncryption], [oldWrap]);
+  delete persistent.Authentication__Client__EnableBrowserCors;
   const overlap = environment([newSigning, oldSigning], [newEncryption, oldEncryption], [newWrap, oldWrap]);
 
   stage = 'migrate a fresh synthetic SQL database';
@@ -306,6 +314,21 @@ try {
     'median ' + ((healthTimes[4] + healthTimes[5]) / 2).toFixed(1) + ' ms, max ' +
     healthTimes.at(-1).toFixed(1) + ' ms.');
   expected(await http('/openapi/warehouse-proof.json'), 404);
+  stage = 'check managed browser preflight at the real HTTPS token endpoint';
+  for (const origin of [browserOrigin, 'https://other.example.test', 'null']) {
+    const preflight = expected(await http('/connect/token', { method: 'OPTIONS', requestHeaders: {
+      Origin: origin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type',
+    } }), 204);
+    requireThat(preflight.headers['access-control-allow-origin'] === (origin === browserOrigin ? browserOrigin : undefined) &&
+      !preflight.headers['access-control-allow-credentials'], 'unexpected token preflight origin or credential policy');
+    if (origin === browserOrigin) {
+      requireThat(preflight.headers['access-control-allow-methods'] === 'POST' &&
+        preflight.headers['access-control-allow-headers']?.toLowerCase().split(/,\s*/).includes('content-type'),
+        'configured browser preflight did not allow the token request');
+    }
+  }
+  console.log('Managed browser CORS: token preflight permits only the configured HTTPS callback origin, without credentials.');
+  stage = 'establish a managed session from the configured browser origin';
   const wrongPassword = proofValue();
   markers.push(wrongPassword);
   const rejectedCookies = new Map();
@@ -314,7 +337,7 @@ try {
   expected(await http('/Account/Login', { cookies: rejectedCookies, method: 'POST',
     form: { ...login, Username: username, Password: wrongPassword } }), 401);
   const cookies = new Map();
-  const active = await issue(cookies, true);
+  const active = await issue(cookies, true, browserOrigin);
   const originalFamily = await currentFamily(active);
 
   stage = 'reject a managed client with drifted registration in SQL';
@@ -353,6 +376,10 @@ try {
   stage = 'kill and replace Kestrel with the same SQL and keys';
   await stop();
   await start(persistent, tls);
+  const defaultCors = expected(await http('/connect/token', { method: 'OPTIONS', requestHeaders: {
+    Origin: browserOrigin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type',
+  } }), 204);
+  requireThat(!defaultCors.headers['access-control-allow-origin'], 'managed browser CORS should be disabled by default');
   expected(await warehouse(active), 200);
   expected(await warehouse(descendant), 401);
   rejectedRefresh(await refresh(descendant));

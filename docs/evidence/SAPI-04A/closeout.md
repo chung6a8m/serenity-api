@@ -42,6 +42,8 @@ Publish framework-dependent sinh 140 file. Đã đối chiếu SHA-256 của t�
 
 Các artifact cục bộ đặt tại `artifacts/sapi-04a/`.
 
+Các biên nhận đã rà soát được lưu trong PR để đối chiếu trực tiếp. Bản chia sẻ chuẩn hóa text sang LF và che đường dẫn workspace trong output TestServer. Manifest lưu cả SHA-256 nguyên bản và bản chia sẻ. Process và restore tiếp tục mang provenance `LOCAL_VERIFIED`. [Process receipt](receipts/process-run.txt) · [Restore receipt](receipts/restore-final.txt) · [Manifest biên nhận](receipts/manifest.json)
+
 | Artifact | SHA-256 |
 | --- | --- |
 | `package-manifest.json` | `cc632820588dd42a682838d9e8cdc3ec8ad80091f2e58a5aac2fcebdb669fe54` |

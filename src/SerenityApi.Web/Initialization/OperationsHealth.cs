@@ -48,6 +48,26 @@ internal sealed class OperationsHealth(IConfiguration configuration, ILogger<Ope
                 SELECT TOP (0) Id, Status FROM auth.OpenIddictAuthorizations;
                 SELECT TOP (0) Id, Status FROM auth.OpenIddictTokens;
                 SELECT TOP (0) Id, Name FROM auth.OpenIddictScopes;
+                IF EXISTS (
+                    SELECT 1
+                    FROM (VALUES
+                        (N'dbo.Users', N'UPDATE'),
+                        (N'dbo.AccountTokenRevocations', N'UPDATE'),
+                        (N'dbo.Warehouses', N'INSERT'),
+                        (N'dbo.Warehouses', N'UPDATE'),
+                        (N'dbo.Warehouses', N'DELETE'),
+                        (N'auth.BrowserLoginSessions', N'INSERT'),
+                        (N'auth.BrowserLoginSessions', N'UPDATE'),
+                        (N'auth.TokenFamilies', N'INSERT'),
+                        (N'auth.TokenFamilies', N'UPDATE'),
+                        (N'auth.OpenIddictAuthorizations', N'INSERT'),
+                        (N'auth.OpenIddictAuthorizations', N'UPDATE'),
+                        (N'auth.OpenIddictTokens', N'INSERT'),
+                        (N'auth.OpenIddictTokens', N'UPDATE')
+                    ) AS required(ObjectName, PermissionName)
+                    WHERE COALESCE(HAS_PERMS_BY_NAME(required.ObjectName, 'OBJECT', required.PermissionName), 0) <> 1
+                )
+                    THROW 51045, 'Required security or business write permissions are unavailable.', 1;
                 """;
             await command.ExecuteNonQueryAsync(deadline.Token);
             if (Interlocked.Exchange(ref databaseUnavailable, 0) != 0)

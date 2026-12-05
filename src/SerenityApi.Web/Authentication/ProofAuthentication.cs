@@ -33,7 +33,7 @@ internal static class ProofAuthentication
     internal const string WarehouseWriteScope = "warehouse.write";
 
     internal static void AddProofAuthentication(this IServiceCollection services, ManagedAuthenticationKeys? managedKeys = null,
-        bool enableProofClient = true, OpenIddictApplicationDescriptor? managedClient = null)
+        bool enableProofClient = true, OpenIddictApplicationDescriptor? managedClient = null, string? managedBrowserOrigin = null)
     {
         managedKeys?.RegisterDataProtection(services);
         const string requestAuthentication = "ProofRequestAuthentication";
@@ -91,7 +91,8 @@ internal static class ProofAuthentication
         services.Configure<AntiforgeryOptions>(options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
         services.AddCors(options =>
         {
-            if (!enableProofClient)
+            var browserOrigin = enableProofClient ? WebProbeOrigin : managedBrowserOrigin;
+            if (browserOrigin is null)
             {
                 options.AddPolicy(TokenCorsPolicy, _ => { });
                 options.AddPolicy(WebProbeCorsPolicy, _ => { });
@@ -100,14 +101,14 @@ internal static class ProofAuthentication
             }
 
             options.AddPolicy(TokenCorsPolicy, policy => policy
-                .WithOrigins(WebProbeOrigin).WithMethods(HttpMethods.Post)
+                .WithOrigins(browserOrigin).WithMethods(HttpMethods.Post)
                 .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType));
             options.AddPolicy(WebProbeCorsPolicy, policy => policy
-                .WithOrigins(WebProbeOrigin).WithMethods(HttpMethods.Post)
+                .WithOrigins(browserOrigin).WithMethods(HttpMethods.Post)
                 .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType)
                 .WithExposedHeaders(HeaderNames.WWWAuthenticate, HeaderNames.RetryAfter));
             options.AddPolicy(SessionCorsPolicy, policy => policy
-                .WithOrigins(WebProbeOrigin).WithMethods(HttpMethods.Get, HttpMethods.Post)
+                .WithOrigins(browserOrigin).WithMethods(HttpMethods.Get, HttpMethods.Post)
                 .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType)
                 .WithExposedHeaders(HeaderNames.WWWAuthenticate, HeaderNames.RetryAfter));
         });

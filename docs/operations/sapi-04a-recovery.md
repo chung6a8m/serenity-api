@@ -31,8 +31,9 @@ Giữ manifest cùng bản publish. Kiểm tra commit nguồn, SDK/runtime, lock
 | `Authentication__Keys__DataProtection__Certificates__0__Path`, `...__Password` | PFX bọc key ring, tách khỏi các PFX của OpenIddict |
 | `Authentication__Keys__DataProtection__AllowCreateKeyRing` | `true` chỉ lúc provision ring mới có chủ đích, sau đó trả về `false` |
 | `Authentication__Client__Id`, `Authentication__Client__RedirectUri` | Cặp cấu hình đăng ký public client, callback HTTPS chính xác. Nếu bỏ cả cặp, managed host từ chối các grant authorize/token. Giữ cấu hình tại runtime sau migration. |
+| `Authentication__Client__EnableBrowserCors` | Mặc định `false`. Đặt `true` cho SPA khác origin để host cho phép đúng HTTPS origin của callback đã đăng ký, kể cả port. Token, Warehouse và session endpoints cho phép các method/header cần thiết, không trao quyền gửi cookie xuyên origin. |
 
-Các đường dẫn PFX tuyệt đối và nằm ngoài bản publish. RSA tối thiểu 2048 bit. Cấp quyền đọc PFX cho identity chạy host và quyền đọc/ghi key ring cho đúng identity. Lưu PFX, mật khẩu bọc và key ring trong các kho được quản lý. Chứng chỉ TLS của Kestrel được cấu hình riêng. Giữ nguyên issuer/host công khai qua restart. Managed profile không tự mở CORS cho origins của proof; triển khai browser khác origin cần có cấu hình CORS riêng được kiểm chứng.
+Các đường dẫn PFX tuyệt đối và nằm ngoài bản publish. RSA tối thiểu 2048 bit. Cấp quyền đọc PFX cho identity chạy host và quyền đọc/ghi key ring cho đúng identity. Lưu PFX, mật khẩu bọc và key ring trong các kho được quản lý. Chứng chỉ TLS của Kestrel được cấu hình riêng. Giữ nguyên issuer/host công khai qua restart. SPA managed dùng cùng origin cho ứng dụng web và callback. Policy Development giữ riêng origin của probe.
 
 ```powershell
 dotnet $sapiHost --migrate
@@ -121,7 +122,7 @@ RESTORE FILELISTONLY FROM DISK = N'C:\SapiBackup\sapi-synthetic.bak';
 
 ## Tín hiệu và diễn tập
 
-- `/health/live` kiểm tra tiến trình. `/health/ready` kiểm tra schema, SQL ở chế độ ghi và multi-user, trigger thu hồi còn bật, khóa và đăng ký client managed đã cấu hình. Dùng status, timestamp và correlation ID để nối log khi readiness trả 503. Readiness và HTTP error không chứa key path, SQL connection string hoặc raw SQL error. Khi mất key ring trong lúc host chạy, đường đăng nhập và authorize trả 503 cho đến khi ring được phục hồi.
+- `/health/live` kiểm tra tiến trình. `/health/ready` kiểm tra schema, SQL ở chế độ ghi và multi-user, trigger thu hồi còn bật, khóa và đăng ký client managed đã cấu hình. SQL error 51045 trong log nghĩa là SQL principal của host thiếu một quyền ghi hiệu lực trên bảng. Cấp các quyền runtime cần cho cập nhật account và hàng đợi thu hồi, CRUD Warehouse, insert/update browser login, token family, OpenIddict authorization và token. Probe kiểm tra quyền bằng `HAS_PERMS_BY_NAME` qua chính kết nối runtime và không ghi dữ liệu. Dùng status, timestamp và correlation ID để nối log khi readiness trả 503. Khi mất key ring trong lúc host chạy, đường đăng nhập và authorize trả 503 cho đến khi ring được phục hồi. [Quyền hiệu lực trên SQL Server](https://learn.microsoft.com/en-us/sql/t-sql/functions/has-perms-by-name-transact-sql?view=sql-server-2017)
 - Worker xét backlog mỗi 30 giây và cảnh báo tuổi công việc vượt `Operations__CleanupWarningAgeSeconds` (mặc định 300). Trong outage giữ deny đã commit, sửa phụ thuộc và quan sát queue xử lý tiếp. Đối chiếu warning với thông tin commit/retry. Không gọi lại tự động mutation nghiệp vụ có kết quả chưa xác định.
 - Cấp quyền đọc sink chỉ cho service/nhóm vận hành phù hợp. Ở ingress, app và log collector không thu raw query, Authorization, Cookie, Set-Cookie, form/body đăng nhập hoặc protocol payload. Lưu số đo của probe cùng điều kiện mạng, tải và môi trường. Kết quả synthetic không xác lập SLA, RTO hay RPO production.
 
@@ -133,6 +134,8 @@ dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.Integration
 ```
 
 Sau khi publish, chạy proof tiến trình trên Windows có Node.js, OpenSSL, SQL Server cục bộ qua TCP 1433 và `sqlcmd` dùng Integrated Security. Runner sinh chứng chỉ và dữ liệu riêng, thay tiến trình Kestrel trong khi giữ nguyên HTTPS origin, rồi dọn state thử nghiệm. Giá trị cảnh báo tuổi công việc đặt 1 giây trong rehearsal để thấy warning ở tick 30 giây.
+
+Ca integration kiểm tra quyền ghi tạo một SQL login giới hạn trong database synthetic, thử `DENY` và `GRANT` rồi dọn login. SQL Server thử nghiệm cần cho phép SQL authentication và identity chạy suite cần quyền tạo/xóa login synthetic.
 
 ```powershell
 node scripts/operations-process-proof.mjs

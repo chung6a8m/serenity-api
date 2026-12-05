@@ -3,6 +3,8 @@ using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -51,6 +53,58 @@ public sealed partial class AuthenticationProofTests
             await SetOperationsSecurityTriggerAsync(enabled: true);
         }
         await AssertProbe(operations, "/health/ready", HttpStatusCode.OK, "ok");
+    }
+
+    [Fact]
+    public async Task ReadinessUsesTheRuntimeLoginEffectiveWritePermissions()
+    {
+        var login = $"SapiReady_{Guid.NewGuid():N}";
+        var password = "Aa1!" + RandomProof();
+        await using var admin = await OpenSql();
+        async Task ExecuteAsync(string sql)
+        {
+            using var command = admin.CreateCommand();
+            command.CommandText = sql;
+            await command.ExecuteNonQueryAsync(Cancellation);
+        }
+
+        await ExecuteAsync($"CREATE LOGIN [{login}] WITH PASSWORD = '{password}', CHECK_POLICY = OFF;");
+        try
+        {
+            await ExecuteAsync($"""
+                CREATE USER [{login}] FOR LOGIN [{login}];
+                GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::auth TO [{login}];
+                GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::dbo TO [{login}];
+                """);
+            var runtime = new SqlConnectionStringBuilder(fixture.ConnectionString)
+            {
+                IntegratedSecurity = false,
+                UserID = login,
+                Password = password,
+                Pooling = false
+            };
+            await using var host = fixture.Host.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:Default:ConnectionString"] = runtime.ConnectionString
+                })));
+            using var client = host.CreateClient();
+            await AssertProbe(client, "/health/ready", HttpStatusCode.OK, "ok");
+            foreach (var (permission, table) in new[] { ("INSERT", "auth.OpenIddictTokens"), ("UPDATE", "auth.TokenFamilies") })
+            {
+                await ExecuteAsync($"DENY {permission} ON OBJECT::{table} TO [{login}];");
+                await AssertProbe(client, "/health/live", HttpStatusCode.OK, "ok");
+                await AssertProbe(client, "/health/ready", HttpStatusCode.ServiceUnavailable, "unavailable");
+                await ExecuteAsync($"GRANT {permission} ON OBJECT::{table} TO [{login}];");
+                await AssertProbe(client, "/health/ready", HttpStatusCode.OK, "ok");
+            }
+        }
+        finally
+        {
+            using var command = admin.CreateCommand();
+            command.CommandText = $"DROP USER IF EXISTS [{login}]; DROP LOGIN [{login}];";
+            await command.ExecuteNonQueryAsync(CancellationToken.None);
+        }
     }
 
     [Fact]

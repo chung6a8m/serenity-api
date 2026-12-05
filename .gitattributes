@@ -28,3 +28,4 @@ web/** text eol=lf
 *.pfx binary
 docs/evidence/SAPI-00B/browser-review.txt text eol=lf
 docs/evidence/SAPI-00C/client-flow.txt text eol=lf
+docs/evidence/SAPI-04A/receipts/*.txt text eol=lf
