@@ -39,6 +39,9 @@ public partial class Program
         var managedClients = managedEnabled ? ManagedClientRegistration.ReadManifest(builder.Configuration) : null;
         var administrationEnabled = managedClients?.Values.Any(client => client.Enabled &&
             client.AllowedScopes.Any(ProofAuthentication.IsAdministrationScope)) == true;
+        var administrationWritesEnabled = managedClients?.Values.Any(client => client.Enabled &&
+            client.AllowedScopes.Contains(ProofAuthentication.AdministrationReadScope) &&
+            client.AllowedScopes.Contains(ProofAuthentication.AdministrationWriteScope)) == true;
         if ((reconcile || bootstrap) && !managedEnabled)
             throw new InvalidOperationException("This operator command requires the managed host profile.");
         var authenticationEnabled = proofEnabled || managedEnabled;
@@ -162,7 +165,8 @@ public partial class Program
         {
             app.MapGet("/health/ready", async (HttpContext context, OperationsHealth health) =>
             {
-                var ready = await health.DatabaseReadyAsync(context.RequestAborted);
+                var ready = await health.DatabaseReadyAsync(proofEnabled || administrationEnabled,
+                    proofEnabled || administrationWritesEnabled, context.RequestAborted);
                 if (ready && managedKeys is not null)
                     ready = health.KeysReady(managedKeys, app.Services);
                 if (ready && managedEnabled)

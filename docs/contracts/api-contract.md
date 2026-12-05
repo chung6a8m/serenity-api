@@ -243,7 +243,7 @@ Upload, download, export, DynamicData, DynJS và admin/demo hiện đóng. Hồ 
 
 ## 10. OpenAPI và tiêu chí phát hành contract
 
-Host xuất OpenAPI 3.1 từ route và bearer metadata, kiểm tra binding Warehouse qua MVC ApiExplorer và định nghĩa schema công khai trong mã ứng dụng. Phiên bản contract `1.3.0` có mười operation, gồm sáu operation Warehouse, `/me`, session list và hai lệnh thu hồi phiên. [Fixture serializer](serialization-fixture.json) ghi payload test cho Row và giá trị biên. Quy trình xuất, sinh SDK và so sánh baseline nằm trong [tích hợp client](client-integration.md#9-sdk-version-và-quy-trình-phát-hành).
+Host xuất OpenAPI 3.1 từ route và bearer metadata, kiểm tra binding Warehouse qua MVC ApiExplorer và định nghĩa schema công khai trong mã ứng dụng. Phiên bản contract `1.7.0` có 30 operation, gồm Warehouse, `/me`, quản lý phiên và các route quản trị theo [hợp đồng Administration API](administration-api.md). [Fixture serializer](serialization-fixture.json) ghi payload test cho Row và giá trị biên. Quy trình xuất, sinh SDK và so sánh baseline nằm trong [tích hợp client](client-integration.md#9-sdk-version-và-quy-trình-phát-hành).
 
 Danh sách kiểm chứng bắt buộc:
 

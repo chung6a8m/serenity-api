@@ -1,0 +1,17 @@
+﻿# Chạy consumer độc lập từ SDK đã đóng gói
+
+Lên môi trường Windows có .NET SDK/Node đúng pin, SQL Server theo Windows Integrated Security, `sqlcmd`, OpenSSL, Chrome, HTTPS dev certificate đã được trust và `playwright-core@1.57.0`. Các lệnh chạy từ repository root.
+
+```powershell
+dotnet restore SerenityApi.slnx --locked-mode
+dotnet build SerenityApi.slnx --no-restore
+npm --prefix clients/typescript-sdk ci --ignore-scripts
+$sapiPlaywright = Join-Path $env:TEMP 'sapi-00b-playwright/node_modules/playwright-core'
+node scripts/administration-client-proof.mjs $sapiPlaywright
+```
+
+Runner đóng gói `serenity-api-sdk-1.7.0.tgz` và `SerenityApi.Sdk.1.7.0.nupkg`. Hai consumer được copy sang thư mục tạm và restore từ artifact local. Chúng chỉ reference SDK đóng gói. Runner dùng bản source archive của SHA lập kế hoạch `d6777f65fff3ae0509e074bcf70928e5affda572` cho legacy migration, nâng schema trên database synthetic, adopt singular registration và kiểm giữ membership/quyền cũ.
+
+Managed Kestrel tiếp nhận PKCE và refresh. Driver Chrome chạy PKCE cho account synthetic theo đăng ký Web của TypeScript và đăng ký Native loopback của .NET. Hai consumer sử dụng token này ở tiến trình riêng. Driver chuyển credential test bằng environment/pipe riêng và in kết quả đã lược bỏ secrets. Cả hai consumer gọi SDK từ `/me` đến User/Role, membership, grant/deny/inherit, revoke và cleanup. TypeScript runner cắt acknowledgement sau response thành công và SQL kiểm đúng số lần commit. .NET integration fixture cắt acknowledgement sau khi đã nhận response của host tạo từ cùng source. Các cơ chế proof thuộc phạm vi synthetic.
+
+Xem [API quản trị](../../docs/contracts/administration-api.md) và [runbook đăng ký client](../../docs/operations/managed-clients.md).
