@@ -91,7 +91,7 @@ PR #32 đã merge với expected head SHA vào `74ac9e6747d8e6ecdd21e4c25d2800b5
 | `sdk-packs/SerenityApi.Sdk.1.7.0.nupkg` | `64670d8998d7c7d1736e1982a64127d7308b8f8be7b4267187bcb2254a65ddda` |
 | `sdk-packs/serenity-api-sdk-1.7.0.tgz` | `71ecbfc412d9d6c4d3209d83051be4034d5524db1c235596872384220a992760` |
 
-Raw pull, inspect, SQL version và test summaries khớp job logs. OpenAPI hash khớp `api-v1.sha256` và PR; package-lock hash khớp PR. So sánh manifest publish với PR, 138/140 file có hash giống nhau; hai file host DLL/PDB khác hash giữa hai lần publish (không khẳng định binary reproducibility; mỗi package được xác minh theo manifest của chính nó). .NET SDK pack cũng có hash riêng từng run. Không có TRX từng test từ CI, và Main không chạy bước contract compatibility chỉ dành cho PR có base SHA; bước này đã PASS trên PR #32 cùng tree. 
+Raw pull, inspect, SQL version và test summaries khớp job logs. OpenAPI hash khớp `api-v1.sha256` và PR; package-lock hash khớp PR. So sánh manifest publish với PR, 138/140 file có hash giống nhau; hai file host DLL/PDB khác hash giữa hai lần publish (không khẳng định binary reproducibility; mỗi package được xác minh theo manifest của chính nó). .NET SDK pack cũng có hash riêng từng run. Không có TRX từng test từ CI, và Main không chạy bước contract compatibility chỉ dành cho PR có base SHA; bước này đã PASS trên PR #32 cùng tree.
 
 **Kết luận:** blocker SQL image đã được đóng cho CI synthetic; ACC-EXTOPS-003 có thêm Main regression evidence `CI_VERIFIED`. Không xác nhận protected CI, không nâng các proof local riêng lên CI_VERIFIED.
 
