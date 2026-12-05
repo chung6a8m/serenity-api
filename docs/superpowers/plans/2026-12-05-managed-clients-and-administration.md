@@ -10,7 +10,7 @@
 
 **Spec:** [Roadmap và contract decisions](../../roadmap/managed-clients-and-administration.md). **Acceptance:** [46 ID mở rộng](../../verification/managed-clients-and-administration-acceptance.md).
 
-**Planning base:** `d6777f65fff3ae0509e074bcf70928e5affda572` ngày 05/12/2026. **Tiến độ:** SAPI-05A và SAPI-05B đã có code và bằng chứng local. [Registry](../../evidence/SAPI-05A/closeout.md) · [SDK login](../../evidence/SAPI-05B/closeout.md) Người triển khai bắt đầu từ main mới nhất, rà diff so với planning base và giữ acceptance khi điều chỉnh tên file phù hợp quy ước repo.
+**Planning base:** `d6777f65fff3ae0509e074bcf70928e5affda572` ngày 05/12/2026. **Tiến độ:** 05A → 05B → 06A → 07A → 07B → 07C → 07D → 07E đã triển khai và kiểm chứng local theo từng phạm vi. [Closeout và bản đồ 46 ID](../../evidence/SAPI-05-07/closeout.md). GitHub CI chưa xác minh theo quyết định nghiệm thu bằng laptop.
 
 ## Global Constraints
 
