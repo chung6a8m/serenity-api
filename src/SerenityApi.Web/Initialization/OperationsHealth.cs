@@ -37,11 +37,13 @@ internal sealed class OperationsHealth(IConfiguration configuration, ILogger<Ope
                             AND parent_id = OBJECT_ID(N'dbo.Users', N'U') AND is_disabled = 0
                     )
                     THROW 51044, 'Security database readiness preconditions failed.', 1;
-                SELECT TOP (0) SecurityRevision, IsActive FROM dbo.Users;
+                SELECT TOP (0) SecurityRevision, IsActive, Version FROM dbo.Users;
+                SELECT TOP (0) RoleId, Version FROM dbo.Roles;
+                SELECT TOP (0) ClientId, ApplicationId, Generation FROM auth.ManagedClients;
                 SELECT TOP (0) * FROM dbo.PermissionGeneration;
                 SELECT TOP (0) * FROM dbo.Warehouses;
                 SELECT TOP (0) UserId, SecurityRevision, CompletedAt FROM dbo.AccountTokenRevocations;
-                SELECT TOP (0) Id, SecurityRevision, RevokedAt, CleanupCompletedAt FROM auth.TokenFamilies;
+                SELECT TOP (0) Id, SecurityRevision, ClientGeneration, RevokedAt, CleanupCompletedAt FROM auth.TokenFamilies;
                 SELECT TOP (0) Id, RevokedAt FROM auth.BrowserLoginSessions;
                 SELECT TOP (0) Id, ClientId FROM auth.OpenIddictApplications;
                 SELECT TOP (0) Id, Status FROM auth.OpenIddictAuthorizations;

@@ -1,5 +1,6 @@
 ﻿using OpenIddict.Abstractions;
 using SerenityApi.Warehouse;
+using SerenityApi.Administration;
 using System.Security.Claims;
 
 namespace SerenityApi.Authentication;
@@ -10,8 +11,19 @@ internal static class ApiOperationCapabilities
 
     private static readonly Requirements BearerOnly = new([], []);
     private static readonly Requirements WarehouseRead = new([ProofAuthentication.WarehouseScope], [WarehousePermissionKeys.Read]);
+    private static readonly Requirements AdministrationRead = new([ProofAuthentication.AdministrationReadScope],
+        [PermissionKeys.Security]);
     private static readonly IReadOnlyDictionary<string, Requirements> Operations = new Dictionary<string, Requirements>(StringComparer.Ordinal)
     {
+        ["AdminUserList"] = AdministrationRead,
+        ["AdminUserRetrieve"] = AdministrationRead,
+        ["AdminRoleList"] = AdministrationRead,
+        ["AdminRoleRetrieve"] = AdministrationRead,
+        ["AdminUserRoleList"] = AdministrationRead,
+        ["AdminUserPermissionList"] = AdministrationRead,
+        ["AdminUserPermissionListRolePermissions"] = AdministrationRead,
+        ["AdminRolePermissionList"] = AdministrationRead,
+        ["AdminPermissionList"] = AdministrationRead,
         ["GetMe"] = BearerOnly,
         ["ListSessions"] = BearerOnly,
         ["RevokeAllSessions"] = BearerOnly,

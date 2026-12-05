@@ -38,6 +38,10 @@ public sealed class RefreshRegistrationUpgradeTests(PreRefreshRegistrationFixtur
             var expectedPermissions = original.Permissions.Append(writePermission);
             if (original.ClientId is not ProofAuthentication.ClientId)
                 expectedPermissions = expectedPermissions.Append(Permissions.GrantTypes.RefreshToken);
+            if (original.ClientId == ProofAuthentication.ClientId)
+                expectedPermissions = expectedPermissions.Concat([
+                    Permissions.Prefixes.Scope + ProofAuthentication.AdministrationReadScope,
+                    Permissions.Prefixes.Scope + ProofAuthentication.AdministrationWriteScope]);
             Assert.Equal(expectedPermissions.Order(StringComparer.Ordinal), upgraded.Permissions);
         }
     }

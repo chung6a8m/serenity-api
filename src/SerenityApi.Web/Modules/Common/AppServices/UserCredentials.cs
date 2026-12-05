@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using System.Buffers.Binary;
 using SerenityApi.Administration;
 using System.Security.Cryptography;
 
@@ -37,6 +38,54 @@ public sealed class UserCredentials(
         var user = FindById(userId);
         return user is not null && IsLocalSource(user.Source) && ReplacePassword(user, password, revokeSessions: true);
     }
+
+    internal bool SetPassword(IUnitOfWork unitOfWork, UserRow observed, string password, bool activate = false)
+    {
+        ValidateNewPassword(password);
+        if (!IsLocalSource(observed.Source))
+            return false;
+
+        var updated = WritePassword(unitOfWork.Connection, observed, password, revokeSessions: true, activate);
+        if (updated)
+            InvalidateOnCommit(unitOfWork, observed);
+        return updated;
+    }
+
+    internal int CreateLocalAccount(IUnitOfWork unitOfWork, string username, string displayName, string? email,
+        string password, int actorId)
+    {
+        ValidateNewPassword(password);
+        var normalized = username.ToUpperInvariant();
+        var normalizedEmail = email?.ToUpperInvariant();
+        var hash = MakeHash(new UserRow { Username = username }, password);
+        return SqlMapper.Query<int>(unitOfWork.Connection, """
+            INSERT dbo.Users (Username, NormalizedUsername, DisplayName, Email, NormalizedEmail, Source,
+                PasswordHash, PasswordSalt, IsActive, InsertDate, InsertUserId)
+            OUTPUT INSERTED.UserId
+            VALUES (@username, @normalized, @displayName, @email, @normalizedEmail, 'site',
+                @hash, '', 1, SYSUTCDATETIME(), @actorId);
+            """, new { username, normalized, displayName, email, normalizedEmail, hash, actorId }).Single();
+    }
+
+    internal static bool HasUsableCredential(UserRow user)
+    {
+        if (!IsLocalSource(user.Source) || user.PasswordHash is not { } hash)
+            return false;
+        Span<byte> decoded = stackalloc byte[HashColumnLength];
+        if (user.PasswordSalt != "" || !hash.StartsWith(ModernPrefix, StringComparison.Ordinal))
+            return user.PasswordSalt is { Length: > 0 } salt && salt != "unassigned" &&
+                hash.Length == LegacyHashLength && Convert.TryFromBase64String(hash + "==", decoded, out var size) && size == 64;
+
+        if (!Convert.TryFromBase64String(hash[ModernPrefix.Length..], decoded, out var length) || length < 45 || decoded[0] != 1)
+            return false;
+        var prf = BinaryPrimitives.ReadUInt32BigEndian(decoded[1..]);
+        var iterations = BinaryPrimitives.ReadUInt32BigEndian(decoded[5..]);
+        var saltLength = BinaryPrimitives.ReadUInt32BigEndian(decoded[9..]);
+        return prf <= 2 && iterations is > 0 and <= int.MaxValue && saltLength >= 16 && saltLength <= length - 29;
+    }
+
+    internal void InvalidateOnCommit(IUnitOfWork unitOfWork, UserRow observed) =>
+        unitOfWork.OnCommit += () => users.RemoveCachedUser(observed.UserId!.Value.ToInvariant(), observed.Username!, cache);
 
     public bool ChangePassword(int userId, string currentPassword, string newPassword, long? expectedRevision = null)
     {
@@ -139,22 +188,28 @@ public sealed class UserCredentials(
     {
         using var connection = connections.NewFor<UserRow>();
         using var unitOfWork = new UnitOfWork(connection);
-        // A revision change queues protocol cleanup through the Users trigger in this transaction.
-        var rows = SqlMapper.Execute(connection, """
+        if (!WritePassword(connection, observed, password, revokeSessions, activate: false))
+            return false;
+
+        InvalidateOnCommit(unitOfWork, observed);
+        unitOfWork.Commit();
+        return true;
+    }
+
+    private static bool WritePassword(System.Data.IDbConnection connection, UserRow observed, string password,
+        bool revokeSessions, bool activate)
+    {
+        // The Users trigger queues cleanup on a revision change within the caller transaction.
+        return SqlMapper.Execute(connection, """
             UPDATE Users SET PasswordHash = @NewHash, PasswordSalt = '',
-                SecurityRevision = SecurityRevision + @RevisionIncrement WHERE
+                SecurityRevision = SecurityRevision + @RevisionIncrement,
+                IsActive = CASE WHEN @Activate = 1 THEN 1 ELSE IsActive END WHERE
             """ + " " + CredentialMatches, new
         {
             observed.UserId, observed.IsActive, observed.Source, observed.Username,
             observed.PasswordHash, observed.PasswordSalt, observed.SecurityRevision,
-            NewHash = MakeHash(observed, password), RevisionIncrement = revokeSessions ? 1 : 0
-        });
-        if (rows != 1)
-            return false;
-
-        unitOfWork.Commit();
-        users.RemoveCachedUser(observed.UserId!.Value.ToInvariant(), observed.Username!, cache);
-        return true;
+            NewHash = MakeHash(observed, password), RevisionIncrement = revokeSessions ? 1 : 0, Activate = activate
+        }) == 1;
     }
 
     private static string MakeHash(UserRow user, string password) => ModernPrefix + Hasher.HashPassword(user, password);

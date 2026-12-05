@@ -20,7 +20,8 @@ internal sealed class ApiServiceErrorsAttribute : ExceptionFilterAttribute, IAsy
             status = validation.ErrorCode switch
             {
                 "EntityNotFound" => StatusCodes.Status404NotFound,
-                "WarehouseVersionConflict" or "DuplicateWarehouseCode" => StatusCodes.Status409Conflict,
+                "AccessDenied" or "PermissionGrantDenied" or "ProtectedAccount" or "SelfMutationDenied" => StatusCodes.Status403Forbidden,
+                "WarehouseVersionConflict" or "DuplicateWarehouseCode" or "AssociationSetTooLarge" => StatusCodes.Status409Conflict,
                 _ => status
             };
             response = validation.ConvertToResponse<ServiceResponse>(context.HttpContext);

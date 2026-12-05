@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using OpenIddict.Validation.AspNetCore;
 using SerenityApi.Authentication;
+using SerenityApi.Administration;
 using SerenityApi.Warehouse;
 using System.Globalization;
 using System.Text.Json;
@@ -15,11 +16,29 @@ internal static class ApiOpenApiDocument
 {
     private sealed record Operation(string Id, string Response, bool SafeToReplay,
         string? Request = null, bool CanReturnNotFound = false, bool Warehouse = false, Type? BodyType = null,
-        string? Conflict = null);
+        string? Conflict = null, bool Administration = false);
 
     // The catalog specializes native request and response types at this HTTP boundary.
     private static readonly Dictionary<(Type Controller, string Action), Operation> Operations = new()
     {
+        [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.ListUsers))] =
+            new("AdminUserList", "AdminUserPage", true, "AdminUserListRequest", BodyType: typeof(AdminUserListRequest), Administration: true),
+        [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.RetrieveUser))] =
+            new("AdminUserRetrieve", "AdminUserRetrieveResponse", true, "AdminUserIdRequest", BodyType: typeof(AdminUserIdRequest), Administration: true, CanReturnNotFound: true),
+        [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.ListRoles))] =
+            new("AdminRoleList", "AdminRolePage", true, "AdminPageRequest", BodyType: typeof(AdminPageRequest), Administration: true),
+        [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.RetrieveRole))] =
+            new("AdminRoleRetrieve", "AdminRoleRetrieveResponse", true, "AdminRoleIdRequest", BodyType: typeof(AdminRoleIdRequest), Administration: true, CanReturnNotFound: true),
+        [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.ListUserRoles))] =
+            new("AdminUserRoleList", "AdminUserRoleListResponse", true, "AdminUserIdRequest", BodyType: typeof(AdminUserIdRequest), Administration: true, CanReturnNotFound: true, Conflict: "AssociationSetTooLarge."),
+        [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.ListUserPermissions))] =
+            new("AdminUserPermissionList", "AdminUserPermissionListResponse", true, "AdminUserIdRequest", BodyType: typeof(AdminUserIdRequest), Administration: true, CanReturnNotFound: true, Conflict: "AssociationSetTooLarge."),
+        [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.ListRoleDerivedPermissions))] =
+            new("AdminUserPermissionListRolePermissions", "AdminUserRolePermissionsResponse", true, "AdminUserIdRequest", BodyType: typeof(AdminUserIdRequest), Administration: true, CanReturnNotFound: true, Conflict: "AssociationSetTooLarge."),
+        [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.ListRolePermissions))] =
+            new("AdminRolePermissionList", "AdminRolePermissionListResponse", true, "AdminRoleIdRequest", BodyType: typeof(AdminRoleIdRequest), Administration: true, CanReturnNotFound: true, Conflict: "AssociationSetTooLarge."),
+        [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.ListPermissions))] =
+            new("AdminPermissionList", "AdminPermissionPage", true, "AdminPermissionListRequest", BodyType: typeof(AdminPermissionListRequest), Administration: true),
         [(typeof(WarehouseEndpoint), nameof(WarehouseEndpoint.List))] =
             new("WarehouseList", "WarehousePage", true, "ListInput", Warehouse: true, BodyType: typeof(WarehouseListRequest)),
         [(typeof(WarehouseEndpoint), nameof(WarehouseEndpoint.Lookup))] =
@@ -79,7 +98,7 @@ internal static class ApiOpenApiDocument
                 [OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme])
                 throw new InvalidOperationException($"The route '{route}' must use the published bearer scheme.");
 
-            if (operation.Warehouse)
+            if (operation.Warehouse || operation.Administration)
             {
                 var required = ApiOperationCapabilities.ForOperation(operation.Id);
                 var policiesForEndpoint = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()
@@ -88,7 +107,8 @@ internal static class ApiOpenApiDocument
                 {
                     ProofAuthentication.WarehouseScope => WarehouseEndpoint.ReadPolicy,
                     ProofAuthentication.WarehouseWriteScope => WarehouseEndpoint.WritePolicy,
-                    _ => throw new InvalidOperationException("Unknown Warehouse scope in capability catalog.")
+                    ProofAuthentication.AdministrationReadScope => "AdministrationRead",
+                    _ => throw new InvalidOperationException("Unknown scope in capability catalog.")
                 });
                 var servicePermissions = endpoint.Metadata.GetOrderedMetadata<ServiceAuthorizeAttribute>()
                     .Select(attribute => attribute.Permission).OfType<string>().ToHashSet(StringComparer.Ordinal);
@@ -118,7 +138,7 @@ internal static class ApiOpenApiDocument
             ["info"] = new JsonObject
             {
                 ["title"] = "Serenity API",
-                ["version"] = "1.3.0",
+                ["version"] = "1.4.0",
                 ["description"] = "Development v1 HTTP contract. Warehouse JSON requests have a configurable body size limit (16 KiB by default). " +
                     "A method unsupported by a published route receives 405 with Allow. OAuth/OIDC has its own protocol contract."
             },
@@ -159,12 +179,14 @@ internal static class ApiOpenApiDocument
             responses[400] = "Invalid request body or arguments.";
             responses[415] = "Unsupported request media type.";
         }
-        if (operation.Warehouse)
+        if (operation.Warehouse || operation.Administration)
         {
-            responses[403] = required.Permissions.Length == 1
+            responses[403] = operation.Administration ? "The bearer lacks an administration scope or permission." :
+                required.Permissions.Length == 1
                 ? "The bearer lacks Warehouse scope or read permission."
                 : "The bearer lacks Warehouse scope, read permission, or permission for this operation.";
-            responses[413] = "The request body exceeds the configured Warehouse JSON byte limit.";
+            responses[413] = operation.Administration ? "The request body exceeds 64 KiB." :
+                "The request body exceeds the configured Warehouse JSON byte limit.";
         }
         if (operation.CanReturnNotFound)
             responses[404] = "No matching resource is visible to the caller.";

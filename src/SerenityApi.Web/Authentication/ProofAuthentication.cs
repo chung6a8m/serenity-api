@@ -31,6 +31,13 @@ internal static class ProofAuthentication
     internal const string WarehouseAudience = "warehouse-api";
     internal const string WarehouseScope = "warehouse.read";
     internal const string WarehouseWriteScope = "warehouse.write";
+    internal const string AdministrationReadScope = "administration.read";
+    internal const string AdministrationWriteScope = "administration.write";
+
+    internal static bool IsApiScope(string scope) => scope is WarehouseScope or WarehouseWriteScope
+        or AdministrationReadScope or AdministrationWriteScope;
+
+    internal static bool IsAdministrationScope(string scope) => scope is AdministrationReadScope or AdministrationWriteScope;
 
     internal static void AddProofAuthentication(this IServiceCollection services, ManagedAuthenticationKeys? managedKeys = null,
         bool enableProofClient = true, IReadOnlyDictionary<string, ManagedClientRegistration>? managedClients = null)
@@ -190,7 +197,16 @@ internal static class ProofAuthentication
                     .SetOrder(OpenIddictValidationHandlers.ValidateAccessToken.Descriptor.Order + 1_000));
             });
 
-        services.AddAuthorizationBuilder().AddPolicy(WarehouseEndpoint.ReadPolicy, policy => policy
+        services.AddAuthorizationBuilder().AddPolicy("AdministrationRead", policy => policy
+                .AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context => context.User.HasScope(AdministrationReadScope)))
+            .AddPolicy("AdministrationWrite", policy => policy
+                .AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context => context.User.HasScope(AdministrationReadScope) &&
+                    context.User.HasScope(AdministrationWriteScope)))
+            .AddPolicy(WarehouseEndpoint.ReadPolicy, policy => policy
             .AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)
             .RequireAuthenticatedUser()
             .RequireAssertion(context => context.User.HasScope(WarehouseScope)))

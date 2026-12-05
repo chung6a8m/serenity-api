@@ -45,8 +45,8 @@ internal sealed record ManagedClientRegistration(string ClientId, string Display
             };
             var redirects = ReadList(section, "RedirectUris", value => ReadUri(value, native, false).OriginalString);
             var origins = ReadList(section, "BrowserOrigins", value => ReadUri(value, false, true).GetLeftPart(UriPartial.Authority));
-            var scopes = ReadList(section, "AllowedScopes", value => value is
-                ProofAuthentication.WarehouseScope or ProofAuthentication.WarehouseWriteScope ? value : throw InvalidManifest());
+            var scopes = ReadList(section, "AllowedScopes",
+                value => ProofAuthentication.IsApiScope(value) ? value : throw InvalidManifest());
             if (redirects.Length == 0 || (native && origins.Length != 0))
                 throw InvalidManifest();
             Add(new(id, displayName, native, redirects, scopes, ReadFlag(section, "AllowRefresh", false),

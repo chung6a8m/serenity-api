@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 
 if (!process.argv[2]) throw new Error('Pass the directory of playwright-core 1.57.0.');
 const sdkProof = process.argv.includes('--sdk');
+const adminRead = process.argv.includes('--admin-read');
 const { chromium } = createRequire(import.meta.url)(resolve(process.argv[2]));
 const scratch = await mkdtemp(join(tmpdir(), 'sapi-managed-'));
 const hostDll = resolve('src/SerenityApi.Web/bin/Debug/net10.0/SerenityApi.Web.dll');
@@ -81,8 +82,8 @@ function register(index, id, kind, redirect, origin) {
   if (origin) env[prefix + 'BrowserOrigins__0'] = origin;
 }
 
-function command(args, override = {}) {
-  const result = spawnSync('dotnet', [hostDll, ...args], { env: { ...env, ...override }, encoding: 'utf8', windowsHide: true });
+function command(args, override = {}, input) {
+  const result = spawnSync('dotnet', [hostDll, ...args], { env: { ...env, ...override }, input, encoding: 'utf8', windowsHide: true });
   if (result.status !== 0) {
     const type = /\b([A-Za-z]+Exception):/.exec(result.stderr ?? '')?.[1];
     throw new Error('host command exit ' + result.status + (type ? ', ' + type : ''));
@@ -110,12 +111,12 @@ async function startHost() {
   });
 }
 
-function authorization(authority, clientId, redirect, challenge = 'S256') {
+function authorization(authority, clientId, redirect, challenge = 'S256', scope = 'warehouse.read offline_access') {
   const verifier = randomBytes(32).toString('base64url');
   const state = randomBytes(24).toString('base64url');
   const url = new URL('/connect/authorize', authority);
   url.search = new URLSearchParams({
-    client_id: clientId, redirect_uri: redirect, response_type: 'code', scope: 'warehouse.read offline_access',
+    client_id: clientId, redirect_uri: redirect, response_type: 'code', scope,
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     code_challenge_method: challenge, state,
   });
@@ -179,6 +180,12 @@ try {
   register(0, 'web-client', 'Web', web + '/callback', web);
   register(1, 'other-client', 'Web', other + '/callback', other);
   register(2, 'native-client', 'Native', 'http://127.0.0.1/callback');
+  const rootPassword = adminRead ? randomBytes(32).toString('base64url') : undefined;
+  if (adminRead) {
+    register(3, 'admin-reader', 'Native', 'http://127.0.0.1/callback');
+    env.Authentication__Clients__3__AllowedScopes__0 = 'administration.read';
+    env.PermissionService__SuperAdmins = 'admin';
+  }
 
   stage = 'SQL migration, plan and explicit apply';
   sql('master', 'CREATE DATABASE [' + database + '];');
@@ -209,6 +216,12 @@ try {
   const api = context.request;
   const tokenUrl = authority + '/connect/token';
   const meUrl = authority + '/api/v1/me';
+  if (adminRead) {
+    stage = 'offline bootstrap and managed administration readiness';
+    assert.equal((await api.get(authority + '/health/ready')).status(), 503);
+    assert.match(command(['--bootstrap-admin'], {}, rootPassword + '\n'), /Configured root credential initialized/);
+    assert.match(command(['--bootstrap-admin']), /Configured root is already initialized/);
+  }
   assert.equal((await api.get(authority + '/health/ready')).status(), 200);
   stage = 'exact native redirect and S256 enforcement';
   for (const [redirect, challenge] of [
@@ -296,6 +309,39 @@ try {
     refresh_token: rotated.refresh_token } })).status(), 400);
   assert.equal((await api.get(meUrl, { headers: { Authorization: 'Bearer ' + nativeTokens.access_token } })).status(), 200);
 
+  if (adminRead) {
+    stage = 'admin-only authorization, refresh and generated TypeScript reads';
+    const adminContext = await browser.newContext({ ignoreHTTPSErrors: true });
+    try {
+      const adminRequest = authorization(authority, 'admin-reader', native + '/callback', 'S256', 'administration.read offline_access');
+      const adminGrant = await grant(adminContext, adminRequest, 'admin', rootPassword);
+      const exchanged = await adminContext.request.post(tokenUrl, { form: adminGrant.form });
+      const credentials = checkTokens({ status: exchanged.status(), json: await exchanged.json() });
+      const refresh = await adminContext.request.post(tokenUrl, { form: { client_id: 'admin-reader',
+        grant_type: 'refresh_token', refresh_token: credentials.refresh_token } });
+      const rotated = checkTokens({ status: refresh.status(), json: await refresh.json() });
+      const { ApiClient } = await import('../clients/typescript-sdk/dist/generated.js');
+      const { ApiError, ApiTransport } = await import('../clients/typescript-sdk/dist/transport.js');
+      const caller = new ApiClient(new ApiTransport(authority, () => rotated.access_token,
+        async (url, options) => {
+          const response = await adminContext.request.fetch(url.toString(), {
+            method: options.method, headers: Object.fromEntries(options.headers.entries()),
+            data: options.body, maxRedirects: 0,
+          });
+          return new Response(await response.body(), { status: response.status(), headers: response.headers() });
+        }));
+      const profile = await caller.getMe();
+      assert.equal(profile.Operations.includes('AdminUserList'), true);
+      assert.equal(profile.Operations.includes('WarehouseList'), false);
+      const users = await caller.adminUserList({ Search: 'admin' });
+      assert.equal(users.Entities.some(user => user.Username === 'admin' && user.IsActive), true);
+      assert.equal(users.Entities.some(user => Object.hasOwn(user, 'PasswordHash')), false);
+      await assert.rejects(caller.warehouseList({}), error => error instanceof ApiError && error.status === 403);
+      console.log('Managed admin-only TypeScript SDK proved bootstrap, refresh, /me, user list and Warehouse denial.');
+    } finally {
+      await adminContext.close();
+    }
+  }
   if (sdkProof) {
     stage = 'cross-client refresh and managed SDK probes';
     const cross = await api.post(tokenUrl, { form: { client_id: 'other-client', grant_type: 'refresh_token',

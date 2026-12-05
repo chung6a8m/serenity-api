@@ -50,6 +50,19 @@ internal static class BootstrapServices
         services.AddRoleListService<RoleListService>();
         services.AddSingleton<IRolePermissionService, RolePermissionService>();
         services.AddSingleton<UserCredentials>();
+        services.AddSingleton<AdministrationBootstrap>();
+        services.AddSingleton<TargetPermissionEvaluator>();
+        services.AddSingleton<IUserGrantedPermissionsProvider, UserGrantedPermissionsProvider>();
+        services.AddScoped<IPermissionGrantValidator, PermissionGrantValidator>();
+        services.AddOptions<PermissionGrantOptions>().Configure(options =>
+        {
+            options.Grantable = "";
+            options.HolderOnly = "*";
+            options.SuperAdminOnly = "Administration:Security, Administration:Credentials";
+            options.UseDefaultTiers = true;
+        });
+        services.AddScoped<AdministrationWriteGuard>();
+        services.AddScoped<AdministrationReader>();
         services.AddSingleton<UserPasswordValidator>();
         services.AddSingleton<IUserPasswordValidator>(provider => provider.GetRequiredService<UserPasswordValidator>());
         services.AddUserListService<UserListService>();
