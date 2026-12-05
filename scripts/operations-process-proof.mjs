@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 // Windows loopback proof. All credentials, HTTP payloads and raw host output are ephemeral.
 const dll = resolve(process.argv[2] ?? 'artifacts/sapi-04a/publish/SerenityApi.Web.dll');
+const candidateDll = process.argv[3] ? resolve(process.argv[3]) : undefined;
 const scratch = await mkdtemp(join(tmpdir(), 'sapi-04a-'));
 const database = 'SapiOperations_' + randomBytes(16).toString('hex');
 const cookieRing = join(scratch, 'cookie-ring');
@@ -92,8 +93,8 @@ function environment(signing, encryption, wrap, initialize = false) {
   return env;
 }
 
-async function start(env, tls) {
-  const child = spawn('dotnet', [dll, '--urls', authority ?? 'https://127.0.0.1:0'], {
+async function start(env, tls, executable = dll) {
+  const child = spawn('dotnet', [executable, '--urls', authority ?? 'https://127.0.0.1:0'], {
     cwd: scratch,
     env: { ...env, Kestrel__Certificates__Default__Path: tls.pfx,
       Kestrel__Certificates__Default__Password: pfxPassword },
@@ -121,6 +122,19 @@ async function start(env, tls) {
   authority = listening;
   requireThat(!processIds.has(child.pid), 'expected a new Kestrel process');
   processIds.add(child.pid);
+}
+
+function migrate(executable, env) {
+  const result = spawnSync('dotnet', [executable, '--migrate'], {
+    cwd: scratch, env, encoding: 'utf8', windowsHide: true,
+  });
+  logs.push(result.stdout ?? '', result.stderr ?? '');
+  requireThat(result.status === 0, 'migration exit ' + result.status);
+}
+
+async function openIddictVersion(executable) {
+  const deps = JSON.parse(await readFile(executable.replace(/\.dll$/i, '.deps.json'), 'utf8'));
+  return Object.keys(deps.libraries).find(name => name.startsWith('OpenIddict.Server/'))?.split('/')[1];
 }
 
 async function stop() {
@@ -272,6 +286,13 @@ function cleanupState(id) {
 }
 
 try {
+  if (candidateDll) {
+    const baselineVersion = await openIddictVersion(dll);
+    const candidateVersion = await openIddictVersion(candidateDll);
+    requireThat(baselineVersion && candidateVersion && baselineVersion !== candidateVersion,
+      'upgrade proof requires two different OpenIddict package versions');
+    console.log('OpenIddict rehearsal: ' + baselineVersion + ' -> ' + candidateVersion + ' -> ' + baselineVersion + '.');
+  }
   const tls = certificate('sapi-kestrel', 7, 'digitalSignature,keyEncipherment',
     ['subjectAltName=IP:127.0.0.1', 'extendedKeyUsage=serverAuth']);
   rootCertificate = await readFile(tls.pem);
@@ -290,9 +311,7 @@ try {
   stage = 'migrate a fresh synthetic SQL database';
   sql('master', 'CREATE DATABASE [' + database + '];');
   databaseCreated = true;
-  const migrated = spawnSync('dotnet', [dll, '--migrate'], { cwd: scratch, env: initial, encoding: 'utf8', windowsHide: true });
-  logs.push(migrated.stdout ?? '', migrated.stderr ?? '');
-  requireThat(migrated.status === 0, 'migration exit ' + migrated.status);
+  migrate(dll, initial);
   sql(database, `
     INSERT dbo.Users (Username, NormalizedUsername, DisplayName, Source, PasswordHash, PasswordSalt,
       InsertDate, InsertUserId, IsActive)
@@ -375,7 +394,12 @@ try {
 
   stage = 'kill and replace Kestrel with the same SQL and keys';
   await stop();
-  await start(persistent, tls);
+  if (candidateDll) {
+    stage = 'migrate the baseline SQL database offline with the candidate';
+    migrate(candidateDll, persistent);
+    stage = 'start the candidate with the persisted database, issuer and keys';
+  }
+  await start(persistent, tls, candidateDll);
   const defaultCors = expected(await http('/connect/token', { method: 'OPTIONS', requestHeaders: {
     Origin: browserOrigin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type',
   } }), 204);
@@ -386,7 +410,8 @@ try {
   const pending = cleanupState(revokedFamily.SessionId);
   requireThat(pending[0] === 1 && pending[1] >= attempts && pending[2] === 0 && pending[3] === 1,
     'pending cleanup was lost across restart');
-  const afterRestart = await currentFamily(readTokens(expected(await refresh(active), 200)));
+  const rotated = readTokens(expected(await refresh(active), 200));
+  const afterRestart = await currentFamily(rotated);
   requireThat(afterRestart.SessionId === originalFamily.SessionId &&
     afterRestart.CreatedAt === originalFamily.CreatedAt && afterRestart.AbsoluteExpiresAt === originalFamily.AbsoluteExpiresAt,
     'refresh moved the original absolute expiry');
@@ -411,6 +436,22 @@ try {
   requireThat(logs.join('').includes('Revocation cleanup backlog is stale for TokenFamily'),
     'aged cleanup backlog did not produce a warning');
   console.log('Cleanup: SQL rejected protocol revocation after guard commit; replacement worker drained persisted work after recovery.');
+
+  if (candidateDll) {
+    stage = 'roll back the host package on the candidate-used SQL database';
+    await stop();
+    await start(persistent, tls);
+    expected(await http('/health/ready'), 200);
+    const list = JSON.parse(expected(await warehouse(rotated), 200).data);
+    requireThat(list.Entities.some(row => row.Code === 'RESTART-1'), 'baseline Warehouse row missing after rollback');
+    const continued = await currentFamily(readTokens(expected(await refresh(rotated), 200)));
+    requireThat(continued.SessionId === originalFamily.SessionId &&
+      continued.AbsoluteExpiresAt === originalFamily.AbsoluteExpiresAt, 'rollback changed the original session');
+    expected(await warehouse(descendant), 401);
+    rejectedRefresh(await refresh(descendant));
+    await issue(cookies, false);
+    console.log('Package rollback: original Warehouse row, candidate-issued tokens and browser authentication worked; revocation persisted.');
+  }
 
   stage = 'activate new keys with old keys retained for overlap';
   await stop();
