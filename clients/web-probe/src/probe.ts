@@ -179,6 +179,7 @@ async function run() {
     const restart = document.querySelector<HTMLElement>('#restart')!;
     restart.hidden = false;
     await openWarehouse(api, session, continuation, draft => {
+      restart.hidden = !!draft?.draft.pendingCreate;
       signInAgain.hidden = false;
       result.textContent = 'Sign in again to continue.';
       signInAgain.addEventListener('click', () => authorize(server, mode, true, draft).catch(fail), { once: true });

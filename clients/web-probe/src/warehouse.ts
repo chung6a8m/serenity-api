@@ -2,8 +2,8 @@ import type { ApiClient, MeResponse, WarehouseRow } from '../../typescript-sdk/s
 import { ReauthenticationRequired, type RefreshSession } from '../../typescript-sdk/src/refresh-session.js';
 import { ApiError } from '../../typescript-sdk/src/transport.js';
 import {
-  restoreWarehouseDraft, warehouseUpdate, type WarehouseContinuation, type WarehouseDraft,
-  type WarehouseFields, type WarehouseRecord,
+  captureWarehouseCreate, restoreWarehouseDraft, warehouseUpdate, type WarehouseContinuation,
+  type WarehouseCreateSnapshot, type WarehouseDraft, type WarehouseFields, type WarehouseRecord,
 } from './warehouse-draft.js';
 
 const timeout = () => AbortSignal.timeout(10_000);
@@ -54,6 +54,7 @@ export async function openWarehouse(
   const compare = document.querySelector<HTMLButtonElement>('#warehouse-reload-detail')!;
   let profile: MeResponse | undefined;
   let original: WarehouseRecord | undefined;
+  let pendingCreate: WarehouseCreateSnapshot | undefined;
   let currentSessionId: string | undefined;
   let needsReview = false;
   let writeNote = false;
@@ -72,7 +73,8 @@ export async function openWarehouse(
 
   function showForm(draft?: WarehouseDraft) {
     original = draft?.original;
-    needsReview = draft?.needsReview ?? false;
+    pendingCreate = draft?.pendingCreate;
+    needsReview = !!pendingCreate || (draft?.needsReview ?? false);
     const fields = draft?.fields ?? emptyFields;
     writeNote = 'writeNote' in fields && fields.writeNote === true;
     form.hidden = draft === undefined;
@@ -95,7 +97,7 @@ export async function openWarehouse(
     if (!profile || form.hidden) return undefined;
     const fields = getFields();
     if (!needsReview && original && !warehouseUpdate(original, fields)) return undefined;
-    return { subject: profile.Subject, draft: { original, fields, needsReview } };
+    return { subject: profile.Subject, draft: { original, pendingCreate, fields, needsReview } };
   }
 
   function endWorkspace() {
@@ -117,16 +119,19 @@ export async function openWarehouse(
 
   function report(error: unknown, target: HTMLElement, warehouseMutation: boolean) {
     const failure = error instanceof ApiError ? error : undefined;
-    if (error instanceof ReauthenticationRequired || failure?.status === 401) {
+    const reauthenticate = error instanceof ReauthenticationRequired || failure?.status === 401;
+    const errorCode = failure?.serviceError?.Code;
+    const requiresReview = warehouseMutation && !reauthenticate && (!failure || failure.status === 408 ||
+      failure.status >= 500 && errorCode !== 'SecurityAuthorityUnavailable' ||
+      errorCode === 'WarehouseVersionConflict');
+    if (warehouseMutation && !requiresReview) pendingCreate = undefined;
+    if (reauthenticate) {
       const draft = preserveDraft() ?? continuation;
       endWorkspace();
       requireSignIn(draft);
       return;
     }
-    const errorCode = failure?.serviceError?.Code;
-    if (warehouseMutation && (!failure || failure.status === 408 ||
-        failure.status >= 500 && errorCode !== 'SecurityAuthorityUnavailable' ||
-        errorCode === 'WarehouseVersionConflict')) {
+    if (requiresReview) {
       needsReview = true;
       save.disabled = true;
       remove.disabled = true;
@@ -187,20 +192,36 @@ export async function openWarehouse(
     return warehouseRecord((await api.warehouseRetrieve({ EntityId: id }, timeout())).Entity);
   }
 
+  function mayAbandonCreate() {
+    return !(pendingCreate || continuation?.draft.pendingCreate) ||
+      window.confirm('Discard this draft and stop comparing the submitted Create? Check the saved record before creating another warehouse.');
+  }
+
   function mayDiscardDraft() {
+    if (pendingCreate) return mayAbandonCreate();
     return !preserveDraft() || window.confirm('Discard the current warehouse draft?');
   }
 
   function showProfile(nextProfile: MeResponse) {
+    const canRead = nextProfile.Permissions.includes('Warehouse:Read');
+    if (!canRead && pendingCreate?.subject === nextProfile.Subject) continuation = preserveDraft();
+    if (continuation?.subject !== nextProfile.Subject) continuation = undefined;
     profile = nextProfile;
     profileLabel.textContent = `Signed in as ${profile.DisplayName}`;
-    warehouseAccess.hidden = !profile.Permissions.includes('Warehouse:Read');
+    warehouseAccess.hidden = !canRead;
     delete result.dataset.code;
     result.textContent = warehouseAccess.hidden ? 'AccessDenied. This account cannot read warehouses.' : '';
     if (warehouseAccess.hidden) {
       showForm();
       list.replaceChildren();
       page.textContent = '';
+    } else if (continuation) {
+      const draft = restoreWarehouseDraft(profile.Subject, continuation);
+      continuation = undefined;
+      if (draft) {
+        showForm(draft);
+        status(warehouseStatus, 'WarehouseDraftRestored', 'Your warehouse draft was restored.');
+      }
     }
   }
 
@@ -260,13 +281,16 @@ export async function openWarehouse(
   onClick('warehouse-new', () => {
     if (mayDiscardDraft()) showForm({ fields: emptyFields, needsReview: false });
   });
-  onClick('warehouse-cancel', () => showForm());
+  onClick('warehouse-cancel', () => {
+    if (!pendingCreate || mayDiscardDraft()) showForm();
+  });
   note.addEventListener('input', () => { writeNote = true; });
   clearNote.addEventListener('change', () => { note.disabled = clearNote.checked; });
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    if (needsReview) return;
+    if (needsReview || !profile) return;
+    const subject = profile.Subject;
     perform(async () => {
       const fields = getFields();
       if (original) {
@@ -278,8 +302,8 @@ export async function openWarehouse(
         await api.warehouseUpdate(input, timeout());
         if (!ended) status(warehouseStatus, 'WarehouseUpdated', 'Warehouse updated. Reload list to see the change.');
       } else {
-        await api.warehouseCreate({ Entity: { Code: fields.code.trim(), Name: fields.name.trim(),
-          IsActive: fields.active, ...(fields.clearNote ? { Note: null } : fields.writeNote ? { Note: fields.note } : {}) } }, timeout());
+        pendingCreate = captureWarehouseCreate(subject, fields);
+        await api.warehouseCreate(pendingCreate.payload, timeout());
         if (!ended) status(warehouseStatus, 'WarehouseCreated', 'Warehouse created. Reload list to see the new record.');
       }
       if (!ended) showForm();
@@ -295,21 +319,22 @@ export async function openWarehouse(
   }, warehouseStatus, true));
 
   onClick('warehouse-reload-detail', () => perform(async () => {
-    const fields = getFields();
     if (!original) {
-      const matching = await api.warehouseList({ Take: 1, EqualityFilter: { Code: fields.code.trim() } }, timeout());
+      if (!pendingCreate || pendingCreate.subject !== profile?.Subject) return;
+      const submittedCode = pendingCreate.payload.Entity.Code;
+      const matching = await api.warehouseList({ Take: 1, EqualityFilter: { Code: submittedCode } }, timeout());
       if (ended) return;
       if (matching.Entities.length) {
         const row = warehouseRecord(matching.Entities[0]);
         serverState.textContent = `Saved record found: ${row.Code} — ${row.Name}. Reload list to inspect it.`;
-        status(warehouseStatus, 'WarehouseFound', 'A matching warehouse exists. Discard this create draft to open the saved record.');
+        status(warehouseStatus, 'WarehouseFound', 'A warehouse with the submitted code exists. Discard this create draft to open the saved record.');
       } else {
-        showForm({ fields, needsReview: false });
-        status(warehouseStatus, 'WarehouseMissing', 'No matching warehouse was found in your scope. Verify the draft before submitting again.');
+        serverState.textContent = '';
+        status(warehouseStatus, 'WarehouseMissing', `No warehouse with the submitted code ${submittedCode} was found in your scope. Save remains locked until you discard this draft.`);
       }
       return;
     }
-    const edits = warehouseUpdate(original, fields)?.Entity;
+    const edits = warehouseUpdate(original, getFields())?.Entity;
     let latest: WarehouseRecord;
     try {
       latest = await readWarehouse(original.WarehouseId);
@@ -333,17 +358,24 @@ export async function openWarehouse(
   }));
 
   onClick('session-reload', () => perform(loadSessions, sessionStatus));
-  onClick('session-logout', () => perform(() => logout(false), sessionStatus));
+  onClick('session-logout', () => {
+    if (mayAbandonCreate()) perform(() => logout(false), sessionStatus);
+  });
   onClick('session-revoke-all', () => {
-    if (window.confirm('Revoke all sessions for this account, including the current session?')) {
+    if (window.confirm('Revoke all sessions for this account, including the current session?') && mayAbandonCreate()) {
       perform(() => logout(true), sessionStatus);
     }
+  });
+  document.querySelector('#restart')!.addEventListener('click', event => {
+    if (!mayAbandonCreate()) event.preventDefault();
   });
   onClick('workspace-refresh', () => perform(async () => {
     const rotation = session.refreshAccessToken();
     const [nextProfile] = await Promise.all([api.getMe(timeout()), loadSessions(), rotation]);
     if (ended) return;
+    const wasHidden = warehouseAccess.hidden;
     showProfile(nextProfile);
+    if (wasHidden && !warehouseAccess.hidden) await loadList();
     status(sessionStatus, 'SessionRefreshed', 'Access refreshed.');
   }, sessionStatus));
 
@@ -359,12 +391,6 @@ export async function openWarehouse(
         showProfile(initialProfile);
         profileRetry.hidden = true;
         workspace.hidden = false;
-        const draft = restoreWarehouseDraft(initialProfile.Subject, continuation);
-        continuation = undefined;
-        if (draft && !warehouseAccess.hidden) {
-          showForm(draft);
-          status(warehouseStatus, 'WarehouseDraftRestored', 'Your warehouse draft was restored.');
-        }
         if (!warehouseAccess.hidden) await loadList();
       } catch (error) {
         if (ended) return;

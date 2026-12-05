@@ -1,4 +1,4 @@
-import type { WarehouseRow, WarehouseUpdateInput } from '../../typescript-sdk/src/generated.js';
+import type { WarehouseCreateInput, WarehouseRow, WarehouseUpdateInput } from '../../typescript-sdk/src/generated.js';
 
 export type WarehouseRecord = WarehouseRow & { WarehouseId: string };
 
@@ -13,6 +13,7 @@ export interface WarehouseFields {
 
 export interface WarehouseDraft {
   original?: WarehouseRecord;
+  pendingCreate?: WarehouseCreateSnapshot;
   fields: WarehouseFields;
   needsReview: boolean;
 }
@@ -22,8 +23,38 @@ export interface WarehouseContinuation {
   draft: WarehouseDraft;
 }
 
+export interface WarehouseCreateSnapshot {
+  readonly subject: string;
+  readonly payload: Readonly<{ Entity: Readonly<WarehouseCreateInput['Entity'] & { Code: string }> }>;
+}
+
+function freezeCreateSnapshot(snapshot: WarehouseCreateSnapshot) {
+  Object.freeze(snapshot.payload.Entity);
+  Object.freeze(snapshot.payload);
+  return Object.freeze(snapshot);
+}
+
+export function captureWarehouseCreate(subject: string, fields: WarehouseFields): WarehouseCreateSnapshot {
+  return freezeCreateSnapshot({
+    subject,
+    payload: { Entity: {
+      Code: fields.code.trim(),
+      Name: fields.name.trim(),
+      IsActive: fields.active,
+      ...(fields.clearNote ? { Note: null } : fields.writeNote ? { Note: fields.note } : {}),
+    } },
+  });
+}
+
 export function restoreWarehouseDraft(subject: string, continuation?: WarehouseContinuation) {
-  return continuation?.subject === subject ? continuation.draft : undefined;
+  if (continuation?.subject !== subject) return undefined;
+  const { draft } = continuation;
+  if (draft.pendingCreate) {
+    if (draft.pendingCreate.subject !== subject) return undefined;
+    // The sign-in transaction round-trips the snapshot through JSON.
+    freezeCreateSnapshot(draft.pendingCreate);
+  }
+  return draft;
 }
 
 export function warehouseUpdate(original: WarehouseRecord, fields: WarehouseFields): WarehouseUpdateInput | undefined {
