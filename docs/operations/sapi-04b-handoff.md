@@ -1,0 +1,62 @@
+﻿# Bàn giao baseline SAPI-04B
+
+Hồ sơ SAPI-04B đi cùng nguồn ứng dụng, bản publish và biên nhận kiểm chứng. Đối chiếu full SHA giữa hồ sơ, manifest và checkout trước khi chạy lại. Dùng commit baseline để kiểm tra bản đã bàn giao, và commit candidate trong hồ sơ để tái lập rehearsal. Các lệnh bên dưới dùng PowerShell từ root repository và dữ liệu synthetic. [Phạm vi SAPI-04B](../roadmap/increments.md#sapi-04b--nâng-cấp-và-closeout-baseline) · [Chính sách ghi evidence](../verification/evidence-policy.md)
+
+## Nhận bản publish và kiểm tra contract
+
+1. Lấy bản publish framework-dependent cùng `package-manifest.json` của source SHA được bàn giao. Đối chiếu checksum từng file, digest lock và toolchain theo [runbook một host](sapi-04a-recovery.md#publish-migration-và-start). Khi tự đóng gói từ đúng SHA và cây sạch, dùng `./scripts/Publish-SapiHost.ps1 -OutputDirectory artifacts/sapi-04b-replay` với thư mục đích mới. Giữ hai bản publish baseline/candidate ở hai thư mục riêng.
+2. Đối chiếu endpoint với [OpenAPI snapshot](../contracts/api-v1.openapi.json). Xuất snapshot OpenAPI bằng lệnh trong [bootstrap](bootstrap.md#xuất-và-kiểm-tra-contract-sapi-02b), so nội dung và SHA-256 với snapshot, rồi chạy `node scripts/api-contract.mjs check` và `node scripts/sdk-fixture.mjs check`. Nếu có diff, áp dụng quy trình versioning, regeneration và hỗ trợ client cũ theo [hướng dẫn tích hợp](../contracts/client-integration.md#9-sdk-version-và-quy-trình-phát-hành).
+3. Chạy suite SQL bằng cấu hình synthetic trong [bootstrap](bootstrap.md#kiểm-thử-với-sql-thật). Ghi riêng kết quả restore/build, test và smoke. Nếu kiểm tra trên source đã merge, đối chiếu Main run theo full SHA và giữ số ca fail, skip, explicit theo từng lượt. [Workflow](../../.github/workflows/bootstrap.yml)
+
+## Chạy Warehouse trên web và CLI .NET
+
+Chuẩn bị Windows, đúng SDK/Node theo manifest, SQL Server local với Integrated Security và `sqlcmd`, Chrome, chứng chỉ HTTPS Development đã được tin cậy, hai cổng loopback 4173 và 4174 còn trống. Chạy lại từ checkout của source cần thử.
+
+```powershell
+dotnet restore SerenityApi.slnx --locked-mode
+dotnet build SerenityApi.slnx --no-restore
+dotnet restore clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --locked-mode
+dotnet build clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --no-restore
+npm --prefix clients/web-probe ci --ignore-scripts
+npm --prefix clients/web-probe test
+node scripts/contract-client-proof.mjs --warehouse
+node scripts/contract-client-proof.mjs
+```
+
+Chỉ tiếp tục sau khi từng lệnh kết thúc thành công. Runner tự tạo database, tài khoản synthetic và host Kestrel. Warehouse proof trên Windows dùng vault DPAPI tạm. Lượt `--warehouse` chạy CRUD, sparse update, quyền writer/reader/denied, đối chiếu Create mất ACK, phiên và logout. Lượt thường chạy đường đọc tương thích trên hai client, callback sai state, refresh và restart. Ghi phiên bản môi trường và kết quả mỗi lượt. [Chi tiết proof](../evidence/SAPI-03B/closeout.md) · [Bootstrap](bootstrap.md#chạy-proof-sapi-03b)
+
+Để thao tác thủ công, dùng host Development theo bootstrap và database synthetic đã có tài khoản thử nghiệm. Đăng nhập bằng PKCE với tài khoản có quyền Warehouse, tạo một Warehouse từ web, đọc và cập nhật chính bản ghi đó qua CLI, tải lại từ web, rồi xóa bản ghi thử. Kiểm tra thêm một tài khoản thiếu quyền nhận `403 / AccessDenied`. Với timeout/mất ACK, đọc và đối chiếu trạng thái đã lưu trước khi cân nhắc gửi lệnh mới. [Web client](../../clients/web-probe/README.md) · [CLI .NET](../../clients/dotnet-probe/README.md)
+
+## Rehearsal với dữ liệu từ phiên bản trước
+
+1. Xác nhận exact version/tag, source SHA, package hash và diff lock của candidate. Xem release notes và các điểm mở rộng đang dùng trong serializer/binding, permission, async handlers/UoW, token validation, store, clock/leeway/cache và migration. So hai đường migration độc lập. Nếu EF dùng cùng schema, chạy `dotnet tool restore` rồi `dotnet ef migrations has-pending-model-changes --context AuthDbContext --project src/SerenityApi.Web --no-build` từ bản đã build. Ghi migration bắt buộc, tương thích hai chiều và điều kiện dừng trước cutover. [Chiến lược nâng cấp](deployment-and-upgrades.md#11-chiến-lược-nâng-cấp)
+2. Dùng binary cũ tạo schema, users/permissions, một Warehouse và hai family có trạng thái khác nhau. Giữ một phiên còn hạn và thực hiện revoke phiên còn lại trước cutover. Ghi metadata phiên, deadline, schema history `dbo.VersionInfo` và `auth.__EFMigrationsHistory`, issuer và fingerprint công khai của khóa. Sao lưu SQL bằng checksum ở watermark đã ghi và giữ độc lập các security events sau watermark. [Backup nhất quán](sapi-04a-recovery.md#backup-nhất-quán)
+3. Đóng ingress, dừng host cũ rồi chạy migration của candidate trên dữ liệu đã có, dùng identity migration riêng. Giữ nguyên issuer, signing/encryption credentials và DP key ring/application name. Đưa candidate lên bằng identity runtime, kiểm tra readiness và đối chiếu hai bảng migration history. Khi migration/readiness sai hoặc có thay đổi schema ngoài dự kiến, giữ ingress đóng để chẩn đoán.
+4. Qua candidate, kiểm tra access còn hạn, access đã revoke, rotation refresh/phiên revoke, thời hạn tuyệt đối, cookie còn hạn, CSRF, schema payload và Warehouse CRUD. Đọc lại Warehouse tạo trước cutover. Bằng chứng trước và sau cutover cần dùng cùng trạng thái được tạo bởi binary cũ. Chạy thêm SDK và client smoke trên candidate với database synthetic riêng theo mục trên. Lưu kết quả rollback, schema history, hash artifact và provenance theo [ma trận nghiệm thu](../verification/acceptance-matrix.md).
+
+Runner Kestrel synthetic cần thêm OpenSSL trên `PATH`. Trỏ hai DLL tới bản publish đã kiểm checksum, từ hai SHA ghi trong hồ sơ. Runner tự tạo SQL và credential quản lý thử nghiệm, dừng binary baseline, migrate bằng candidate, giữ nguyên SQL/issuer/keys qua cutover rồi áp dụng SQL Down offline trước khi khởi động lại package baseline. Trong terminal đang ở checkout candidate đã build, xuất SQL Down bằng cùng cấu hình Development proof và SQL synthetic như bootstrap.
+
+```powershell
+dotnet ef migrations script OpenIddict8Preview AccountSessionRevision --project src/SerenityApi.Web --context AuthDbContext -o artifacts/sapi-04b/candidate-down.sql
+node scripts/operations-process-proof.mjs `
+  artifacts/sapi-04b/baseline/publish/SerenityApi.Web.dll `
+  artifacts/sapi-04b/candidate-final/publish/SerenityApi.Web.dll `
+  artifacts/sapi-04b/candidate-down.sql
+```
+
+## Rollback package, schema và khóa
+
+- **Schema và dữ liệu tương thích với bản cũ.** Giữ ingress đóng và dừng candidate. Chạy lại bản publish baseline đã xác minh hash trên database hiện tại, với issuer và kho khóa tương thích. Kiểm tra readiness, hai migration histories, Warehouse, access/refresh còn hiệu lực và một phiên đã revoke trong thời gian candidate chạy trước khi mở traffic. Giữ các revocations và dữ liệu mới đã commit. Nếu binary cũ không đọc được state/token do candidate tạo, xử lý theo kế hoạch chuyển phiên đã kiểm chứng hoặc tiếp tục giữ ingress đóng.
+- **Schema hoặc dữ liệu không tương thích.** Dùng bước rollback migration đã diễn tập và xác nhận bảo toàn dữ liệu, hoặc khôi phục bản backup thành một database riêng. Trước khi mở SQL đích cho runtime, reconcile các thay đổi account, quyền, mật khẩu, client và nghiệp vụ sau watermark, rồi áp dụng offline invalidation. Xác nhận token/cookie/code cũ bị từ chối, đăng nhập mới chạy được, queue cleanup xử lý xong và dữ liệu đúng trước cutover. [Restore và invalidation](sapi-04a-recovery.md#restore-từ-snapshot-cũ)
+- **Credentials.** Duy trì signing/encryption overlap và certificate bọc DP ring theo cửa sổ hiệu lực đã kiểm chứng. Dùng lại khóa cũ chỉ khi chúng còn hợp lệ trong policy hiện tại. Khi mất/lộ khóa, áp dụng incident plan, invalidation và đăng nhập lại trước khi mở traffic. [Restart và thay khóa](sapi-04a-recovery.md#restart-và-thay-khóa-định-kỳ)
+
+## Backlog kỹ thuật
+
+| Hạng mục | Bằng chứng cần bổ sung | Thời điểm |
+| --- | --- | --- |
+| Native E2E lỗi chuyển tiếp | CLI nhận `503` security authority qua SQL/Kestrel. Mất ACK refresh của CLI qua SQL/Kestrel, có đối chiếu state và vault Windows. [Giới hạn SAPI-03](../evidence/SAPI-03/closeout.md#giới-hạn-và-ranh-giới) | Khi mở rộng coverage native |
+| Ingress và login quota | Tin forwarded headers theo proxy/hop thực tế. Kiểm tra hai nguồn có quota độc lập và traffic ngoài proxy không thể tự chọn IP dùng tính quota. [Hướng dẫn ingress](deployment-and-upgrades.md#5-https-proxy-và-ranh-giới-webapi) | Trước khi mở login qua ingress |
+| Khả năng phục hồi tại đích | Diễn tập backup/restore tại topology thật, đo RTO/RPO, xác minh retention, ACL kho khóa và log sink, telemetry và tải. Khi dùng nhiều instance, kiểm tra key ring dùng chung, khóa migration, invalidation và worker. [Giới hạn SAPI-04A](../evidence/SAPI-04A/closeout.md#giới-hạn-và-bàn-giao) | Khi đã chọn hạ tầng đích |
+| Mở rộng surface và mutation | Nếu mở file/export, kiểm tra quyền bản ghi, retention, cleanup và endpoint inventory. Nếu cần retry lệnh ghi, định nghĩa idempotency/outcome contract cùng proof SQL cho duplicate, mất ACK và race. [Hợp đồng API](../contracts/api-contract.md) | Theo increment chức năng được giao |
+
+Đọc trạng thái upgrade và `ACC-MUTATION-005` trực tiếp ở ma trận nghiệm thu khi xét baseline closeout. Phạm vi production gồm cấu hình đích và quyết định của chủ dự án theo [owner decisions](../decisions/owner-decisions.md).

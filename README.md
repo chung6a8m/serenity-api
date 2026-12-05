@@ -2,7 +2,7 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
-**[SAPI-03 đã CLOSED](docs/evidence/SAPI-03/closeout.md)** trong phạm vi Development proof: PR #10–#11 đã merge; Main CI trên `fe553ec1f3c416c10de802c73fc2b46aac81fca3` đạt SQL/TestServer 186/186, .NET SDK/native 19/19, TypeScript 20/20, web 3/3 và tooling 6/6, 0 fail/skip. Warehouse CRUD sử dụng Serenity handlers/UoW, OpenAPI 1.2.0 và hai client độc lập. Chín acceptance ID chức năng đạt PASS · LOCAL_VERIFIED; mutation `ACC-MUTATION-005` vẫn NOT_VERIFIED. [Hồ sơ milestone](docs/evidence/SAPI-03/closeout.md).
+**[SAPI-03 đã CLOSED](docs/evidence/SAPI-03/closeout.md)** trong phạm vi Development proof: PR #10–#11 đã merge; Main CI trên `fe553ec1f3c416c10de802c73fc2b46aac81fca3` đạt SQL/TestServer 186/186, .NET SDK/native 19/19, TypeScript 20/20, web 3/3 và tooling 6/6, 0 fail/skip. Warehouse CRUD sử dụng Serenity handlers/UoW, OpenAPI 1.2.0 và hai client độc lập. Chín acceptance ID chức năng đạt PASS · LOCAL_VERIFIED; mutation `ACC-MUTATION-005` có bằng chứng record scope tại [SAPI-04B](docs/evidence/SAPI-04B/closeout.md#acc-mutation-005--oracle-phạm-vi-bản-ghi). [Hồ sơ milestone](docs/evidence/SAPI-03/closeout.md).
 
 **[SAPI-02 đã CLOSED](docs/evidence/SAPI-02/closeout.md) trong phạm vi Development proof** sau khi PR #7–#9 merge và Main CI đạt lần lượt 125/125, 140/140, 170/170 SQL/TestServer tests. Host công bố OpenAPI 3.1 phiên bản 1.1.0 (bảy operation), SDK TypeScript/.NET độc lập và Lookup Warehouse có giới hạn, cùng phạm vi đọc với List/Retrieve. Xem [hồ sơ milestone](docs/evidence/SAPI-02/closeout.md), [kiểm kê endpoint](docs/evidence/SAPI-02C/endpoint-inventory.md) và [hướng dẫn bootstrap](docs/operations/bootstrap.md).
 
@@ -50,6 +50,8 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 **SAPI-03A và SAPI-03B đã CLOSED** theo [closeout tích hợp](docs/evidence/SAPI-03/closeout.md). [Warehouse CRUD](docs/evidence/SAPI-03A/closeout.md) sử dụng Serenity handlers, optimistic concurrency, audit và record scope. [Web client](clients/web-probe/README.md) và [CLI .NET](clients/dotnet-probe/README.md) dùng OpenAPI 1.2.0, xử lý refresh, phân quyền và bản nháp theo subject; chi tiết local E2E tại [SAPI-03B](docs/evidence/SAPI-03B/closeout.md).
 
 **SAPI-04A đã kiểm chứng trên môi trường synthetic** với bản publish một host, restart Kestrel, rollover khóa, backup/restore SQL và khôi phục cleanup. [Hồ sơ SAPI-04A](docs/evidence/SAPI-04A/closeout.md) · [Runbook](docs/operations/sapi-04a-recovery.md).
+
+**SAPI-04B đã kiểm chứng local** với rehearsal OpenIddict, rollback package/schema trên SQL thật và kiểm chứng lại Warehouse trên web và CLI .NET. [Hồ sơ SAPI-04B](docs/evidence/SAPI-04B/closeout.md) · [Runbook bàn giao](docs/operations/sapi-04b-handoff.md).
 
 ## Phạm vi repository
 

@@ -1,0 +1,110 @@
+{
+  "manifestVersion": 1,
+  "evidence": "LOCAL_VERIFIED",
+  "baseline": {
+    "source": "56dd089313f0ae54e5f3b3bfa26fd6ab4b0820b3",
+    "fullManifest": "artifacts/sapi-04b/baseline/package-manifest.json",
+    "fullManifestSha256": "e1fe048fdb57ec014e0985af75602787dbaee47abca73215c3931497f98843b2",
+    "workingTreeClean": true,
+    "sdk": "10.0.404",
+    "targetFramework": "net10.0",
+    "deployment": "framework-dependent",
+    "buildOS": "Microsoft Windows 10.0.26300",
+    "packagesLockSha256": "5bd4f08b6137c5f6f6f9698a0fbf50254261d5ba4208bf0aa6ff836083cd850d",
+    "packagesLockLineEndings": "LF",
+    "publishedPathsVerified": 140,
+    "entrypoint": {
+      "path": "SerenityApi.Web.dll",
+      "sha256": "79bfa0ff4585ea0e0ab52f9eb68bb4a1abafd88ff31e251f2bddaccfb1dfbf27"
+    },
+    "runtimePackages": 54,
+    "verifiedNuGetArchiveContentHashes": 133,
+    "nugetGraphCounts": {
+      "clients/dotnet-probe/packages.lock.json": 2,
+      "clients/dotnet-sdk/packages.lock.json": 0,
+      "src/SerenityApi.Web/packages.lock.json": 77,
+      "tests/SerenityApi.IntegrationTests/packages.lock.json": 113,
+      "tests/SerenityApi.SdkTests/packages.lock.json": 19
+    },
+    "nugetLicenseDeclarations": {
+      "expression:Apache-2.0": 28,
+      "expression:BSD-2-Clause": 1,
+      "expression:MIT": 98,
+      "file:LICENSE.txt": 2,
+      "file:OSMFEULA.txt": 3,
+      "http://www.apache.org/licenses/LICENSE-2.0": 1
+    },
+    "publishedAssembliesMatched": [
+      "OpenIddict.Abstractions.dll",
+      "OpenIddict.Core.dll",
+      "OpenIddict.EntityFrameworkCore.dll",
+      "OpenIddict.EntityFrameworkCore.Models.dll",
+      "OpenIddict.Server.AspNetCore.dll",
+      "OpenIddict.Server.dll",
+      "OpenIddict.Validation.AspNetCore.dll",
+      "OpenIddict.Validation.dll",
+      "OpenIddict.Validation.ServerIntegration.dll",
+      "Serenity.Extensions.dll",
+      "Serenity.Net.Core.dll",
+      "Serenity.Net.Services.dll",
+      "Serenity.Net.Web.dll"
+    ],
+    "serenityStaticAssets": {
+      "archiveAssetsMatched": 28,
+      "compressedOutputsMatched": 34
+    }
+  },
+  "candidate": {
+    "source": "4ea0a9e61c675b39f42d282bd39e6fb0cc6608e6",
+    "fullManifest": "artifacts/sapi-04b/candidate-final/package-manifest.json",
+    "fullManifestSha256": "22bad9cc2e91f511da58b3a629ce36641de91de94fa1a921425c6a8992500e6f",
+    "workingTreeClean": true,
+    "sdk": "10.0.404",
+    "targetFramework": "net10.0",
+    "deployment": "framework-dependent",
+    "buildOS": "Microsoft Windows 10.0.26300",
+    "packagesLockSha256": "89e018900cce105ab2ac51d6d6246854b259cfea34a9d60095861cce8f640e87",
+    "packagesLockLineEndings": "CRLF",
+    "publishedPathsVerified": 140,
+    "entrypoint": {
+      "path": "SerenityApi.Web.dll",
+      "sha256": "61538e756dd283b6ab1e784790fd9b1cb3380c228a27a9ed76e58b777af1bcc2"
+    },
+    "runtimePackages": 54,
+    "verifiedNuGetArchiveContentHashes": 133,
+    "nugetGraphCounts": {
+      "clients/dotnet-probe/packages.lock.json": 2,
+      "clients/dotnet-sdk/packages.lock.json": 0,
+      "src/SerenityApi.Web/packages.lock.json": 77,
+      "tests/SerenityApi.IntegrationTests/packages.lock.json": 113,
+      "tests/SerenityApi.SdkTests/packages.lock.json": 19
+    },
+    "nugetLicenseDeclarations": {
+      "expression:Apache-2.0": 28,
+      "expression:BSD-2-Clause": 1,
+      "expression:MIT": 98,
+      "file:license.txt": 2,
+      "file:OSMFEULA.txt": 3,
+      "http://www.apache.org/licenses/LICENSE-2.0": 1
+    },
+    "publishedAssembliesMatched": [
+      "OpenIddict.Abstractions.dll",
+      "OpenIddict.Core.dll",
+      "OpenIddict.EntityFrameworkCore.dll",
+      "OpenIddict.EntityFrameworkCore.Models.dll",
+      "OpenIddict.Server.AspNetCore.dll",
+      "OpenIddict.Server.dll",
+      "OpenIddict.Validation.AspNetCore.dll",
+      "OpenIddict.Validation.dll",
+      "OpenIddict.Validation.ServerIntegration.dll",
+      "Serenity.Extensions.dll",
+      "Serenity.Net.Core.dll",
+      "Serenity.Net.Services.dll",
+      "Serenity.Net.Web.dll"
+    ],
+    "serenityStaticAssets": {
+      "archiveAssetsMatched": 28,
+      "compressedOutputsMatched": 34
+    }
+  }
+}

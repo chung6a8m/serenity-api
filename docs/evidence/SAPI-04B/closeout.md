@@ -1,0 +1,73 @@
+﻿# SAPI-04B — Nâng cấp và bàn giao baseline
+
+[Phạm vi](../../roadmap/increments.md#sapi-04b--nâng-cấp-và-closeout-baseline) · [Bàn giao và tái lập](../../operations/sapi-04b-handoff.md) · [Kiểm kê, source và artifact manifests](inventory.md)
+
+**VERIFIED · LOCAL_VERIFIED** cho baseline synthetic và rehearsal. Trạng thái tích hợp được theo dõi qua PR của increment.
+
+## Source và môi trường
+
+| Vai trò | Source và artifact |
+| --- | --- |
+| Baseline triển khai | [56dd089313f0ae54e5f3b3bfa26fd6ab4b0820b3](https://github.com/chung6a8m/serenity-api/commit/56dd089313f0ae54e5f3b3bfa26fd6ab4b0820b3), bản publish baseline, Serenity 10.12.0 và OpenIddict 7.10.1. [Main CI SAPI-04A](https://github.com/chung6a8m/serenity-api/actions/runs/47458688140) |
+| Runner kiểm chứng bàn giao | `a93d526a50841ff38dd0e33ee70576555e0d2a21`. Diff ứng dụng, pin package, schema và client so với baseline triển khai rỗng. Runner có thể dùng riêng với bản baseline hoặc qua hai gói publish. |
+| Candidate diễn tập | [4ea0a9e61c675b39f42d282bd39e6fb0cc6608e6](https://github.com/chung6a8m/serenity-api/commit/4ea0a9e61c675b39f42d282bd39e6fb0cc6608e6), nhánh `codex/sapi-04b-rehearsal`. OpenIddict `8.0.0-preview.8.3250`. [Diff rehearsal](https://github.com/chung6a8m/serenity-api/compare/56dd089313f0ae54e5f3b3bfa26fd6ab4b0820b3...4ea0a9e61c675b39f42d282bd39e6fb0cc6608e6) |
+
+Lượt chạy local ngày 05/12/2026 (Asia/Bangkok) dùng Windows x64 10.0.26300, .NET SDK 10.0.404, ASP.NET Core 10.0.15, Node 26.13.1, Chrome 158.0.8127.108, SQL Server Developer 14.0.2150.2 và Integrated Security trên loopback. Mỗi runner tạo và dọn database synthetic riêng. TestServer và smoke hai client dùng Development proof profile. Process rehearsal dùng profile managed, một HTTPS issuer loopback và cùng SQL, signing/encryption keys, khóa bọc DP và cookie key ring trong cả hai lần đổi binary.
+
+## ACC-UPGRADE-001 — Package và source diff
+
+NuGet công bố Serenity 10.12.0 và OpenIddict 7.10.1 là bản ổn định mới nhất của các package đang dùng vào ngày kiểm tra. Lượt diễn tập chọn preview upstream đã phát hành ngày 03/12/2026. Bốn package trực tiếp khóa vào cùng version, cùng commit nguồn `298c8423d26ad80c34d5fdb56cb9d8d554bee391` và Apache-2.0. EF Core 10.0.15 và IdentityModel 8.23.0 giữ cùng version. Lock candidate resolve thêm dependency hosting cho pruning mặc định. [Release preview](https://github.com/openiddict/openiddict-core/releases/tag/8.0.0-preview.8) · [Diff upstream](https://github.com/openiddict/openiddict-core/compare/101aeb482264eed64c1b4b34bf8be11a50ff826b..298c8423d26ad80c34d5fdb56cb9d8d554bee391) · [NuGet](https://www.nuget.org/packages/OpenIddict.Server.AspNetCore/8.0.0-preview.8.3250)
+
+- Candidate thêm stores Resources và Sessions, FK token → session và thu hẹp ID/FK của store từ 450 xuống 100 UTF-16 code units. Migration kiểm tra độ dài trước khi đổi schema, dựng lại PK/FK, giữ các bảng business và auth family của ứng dụng. SQL Down phục hồi kích thước ID cũ và xóa các đối tượng riêng của preview.
+- Candidate thêm pruning nền cho authorization, session và token. Cấu hình candidate tắt ba pruning đó để giữ semantics vận hành hiện hành. Một số token handlers upstream chuyển sang singleton và lấy manager theo scope xử lý. Các anchor handler của ứng dụng giữ được. Clock skew bằng 0, refresh reuse leeway bằng null và entity caching tắt theo cấu hình ứng dụng. Default reuse upstream vẫn là 30 giây. Optional session-entry validation của thư viện dùng session ID upstream khi được bật. TokenFamily tiếp tục thực thi lifecycle của ứng dụng.
+- Serializer HTTP, Serenity async handlers và client SDK dùng cùng package/source. Hai host publish xuất OpenAPI 1.2.0 khớp từng byte với snapshot, SHA-256 `375d92e7da0bde65774326110dc4f8ac32535d449e2f74a94b879251cc2f8b9d`. Cả hai locked restore, build và publish đạt. Inventory xác minh 0 patch Serenity core và so các DLL upstream đã publish với archive đã khóa. [Kiểm kê](inventory.md)
+
+## ACC-UPGRADE-002 — Cutover và rollback trên dữ liệu cũ
+
+1. Host 7.10.1 migrate và seed Warehouse cùng tài khoản. Trước cutover, tạo một family còn hạn và một family đã bị thu hồi với việc cleanup đang chờ do SQL từ chối cập nhật.
+2. Dừng Kestrel, migrate offline bằng candidate rồi mở lại cùng HTTPS issuer. Cookie, bearer, refresh và thời hạn tuyệt đối của family còn hạn được giữ. Family đã thu hồi vẫn bị chặn. Worker candidate tiếp tục việc đã ghi bền vững và hoàn thành cleanup sau khi SQL khả dụng.
+3. Dừng candidate. Áp dụng EF Down vào cùng database và đối chiếu metadata cột, tên PK/FK/index và migration history với baseline. Bản baseline khởi động lại, đọc đúng Warehouse cũ, chấp nhận và xoay token do candidate cấp cùng family, giữ deadline và tiếp tục từ chối family đã revoke. Key rollover kiểm tra overlap và loại độc lập khóa ký/mã hóa trong bước sau rollback.
+4. Chạy cùng runner với hai package giống version bị từ chối. Lượt rehearsal đầu tiên dừng ở rollback khi sqlcmd nhận BOM do EF ghi. Bỏ BOM tại biên stdin và chạy lại toàn bộ trên database mới. Hai lượt hoàn chỉnh qua bảy tiến trình Kestrel, gồm một lượt do reviewer chạy độc lập. [Process receipt](receipts/upgrade-process.txt) · [Replay của reviewer](receipts/upgrade-process-independent.txt)
+
+Bản candidate chạy suite SQL/TestServer, gồm CSRF âm, refresh/revoke, expiry, contract, cache isolation và CRUD. Hai client chạy Warehouse smoke trên Chrome/DPAPI và SQL thật tại candidate `aaabf2ddf4f9f41d3c00b1fb5b6acf105acca053`. Các commit candidate sau lượt này sửa cách runner đọc BOM của EF Down và mở rộng danh sách bảng kỳ vọng để giữ kiểm tra inventory chính xác với schema preview. Diff ứng dụng, lock và client rỗng. Kiểm kê OpenAPI/SDK dùng cùng contract và mã client của baseline.
+
+## ACC-MUTATION-005 — Oracle phạm vi bản ghi
+
+Chạy `PrivateRecordsHaveTheSameScopeAcrossReadsAndWrites` trên SQL thật tại runner source đã ghi. Bản gốc đạt 1/1. Lượt tạm bỏ điều kiện phạm vi ở Warehouse List làm ca thất bại tại `Assert.Empty()` vì kết quả có bản ghi của chủ khác. Khôi phục tệp byte-for-byte, build lại và ca đạt 1/1. Mutant chỉ tồn tại trong local checkout lúc chạy. Nhánh CSRF có ca regression âm trong suite thông thường. [Biên nhận ba lượt](receipts/mutation-summary.txt)
+
+## Lệnh và kết quả
+
+Chạy các lệnh tương ứng từ checkout đúng commit. Lệnh publish, EF Down, export OpenAPI, client và process proof đầy đủ ở [runbook](../../operations/sapi-04b-handoff.md).
+
+```powershell
+dotnet restore SerenityApi.slnx --locked-mode
+dotnet build SerenityApi.slnx --no-restore
+$env:SAPI_SQL_TEST_CONNECTION = 'Server=tcp:localhost,1433;Database=master;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
+dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build
+dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-method '*RestoredSnapshotRequiresOfflineInvalidationBeforeReopeningTraffic' --explicit only
+dotnet test --project tests/SerenityApi.IntegrationTests/SerenityApi.IntegrationTests.csproj --no-restore --no-build -- --filter-method '*PrivateRecordsHaveTheSameScopeAcrossReadsAndWrites'
+dotnet test --project tests/SerenityApi.SdkTests/SerenityApi.SdkTests.csproj --no-restore --no-build
+npm --prefix clients/typescript-sdk test
+npm --prefix clients/web-probe test
+node --test scripts/api-contract.test.mjs
+node scripts/api-contract.mjs check
+node scripts/sdk-fixture.mjs check
+node scripts/contract-client-proof.mjs --warehouse
+```
+
+| Kiểm chứng | Baseline | Candidate |
+| --- | --- | --- |
+| Locked restore, build, publish | PASS, 0 lỗi, 0 warning build | PASS, 0 lỗi, 0 warning build |
+| Suite SQL/TestServer | 197 PASS, 0 fail, 1 explicit tách riêng | 197 PASS, 0 fail, 1 explicit tách riêng |
+| Restore SQL explicit | 1/1 PASS trên source triển khai | 1/1 PASS |
+| Warehouse web và CLI .NET | PASS, gồm SQL đối chiếu write/rotation | PASS, gồm SQL đối chiếu write/rotation |
+| SDK và công cụ dùng chung | .NET 19/19, TypeScript 20/20, web 3/3, contract tooling 6/6 | Cùng source, lock và wire contract |
+| OpenAPI xuất từ package | Khớp snapshot 1.2.0 | Khớp snapshot 1.2.0 |
+
+Candidate chạy thêm `-c Release` cho build và hai lượt SQL cuối. Hồ sơ local đầy đủ ở `artifacts/sapi-04b/`. SQL Down có SHA-256 `33213f77f6dbfa245ad0c4641cb0f5d5ffff04722b92a423dc7ccc75278bd95e`. Receipt gốc qua hai lượt process có SHA-256 lần lượt `c7424c996f5acba94557025f0281fb77f5af5d209e2315a82dc3120a0a9a761a` và `941f0303545d82feb7d11e0776b6d5228cf09949a85fde16448794a8056ef1d7`. [Artifact manifest](artifact-manifest.json)
+
+## ACC-UPGRADE-003 — Review và giới hạn
+
+Reviewer kiểm tra source, manifest và chạy lại process proof với chính hai gói publish. Hồ sơ bàn giao cung cấp lệnh tái lập độc lập cho Warehouse web/.NET, kiểm checksum, các bước dừng ingress, rollback và reconciliation. Các hồ sơ 00–04A được dẫn qua [roadmap](../../roadmap/README.md).
+
+Candidate OpenIddict 8 chỉ dùng để diễn tập. Bản baseline bàn giao dùng pin 7.10.1. Rollback đã chạy trên dữ liệu synthetic và các family đang dùng trong ứng dụng. EF Down loại bỏ các đối tượng preview, vì vậy cần kế hoạch dữ liệu riêng nếu triển khai các tính năng mới dựa vào Resources/Sessions. Hai giới hạn native CLI với HTTP 503 SQL/Kestrel và mất ACK refresh SQL/Kestrel của SAPI-03 tiếp tục theo backlog. Nghiệm thu production cần bằng chứng theo topology, recovery, ingress và retention tại đích. [Backlog bàn giao](../../operations/sapi-04b-handoff.md#backlog-kỹ-thuật)
