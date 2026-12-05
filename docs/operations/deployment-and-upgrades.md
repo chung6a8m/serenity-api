@@ -18,7 +18,7 @@ Tài liệu này mô tả baseline đã triển khai và các yêu cầu còn ph
 | OpenIddict | `7.10.1`, official EF Core stores; source `101aeb482264eed64c1b4b34bf8be11a50ff826b` | [Pins/lock](../../Directory.Packages.props), [inventory 04B](../evidence/SAPI-04B/inventory.md). OpenIddict 8 preview chỉ là candidate rehearsal, không thay pin bàn giao |
 | Data/migration | EF Core SQL Server `10.0.15`, FluentMigrator SQL Server `8.0.1`, SqlClient `7.1.2` | [Package pins](../../Directory.Packages.props), [`AuthDbContext`](../../src/SerenityApi.Web/Authentication/AuthDbContext.cs), [DefaultDB migrations](../../src/SerenityApi.Web/Migrations/DefaultDB) |
 | Tooling | `sergen 10.12.0`, `dotnet-ef 10.0.15`; CI dùng Node `26.13.1` | [.NET tool manifest](../../.config/dotnet-tools.json), [workflow](../../.github/workflows/bootstrap.yml) |
-| Database | Một SQL Server database cho `dbo` và `auth`; local proof SQL Server 2017 Developer, CI SQL Server 2022 Developer CU28 pin OCI image config digest (`linux/amd64`) | [04A environment](../evidence/SAPI-04A/closeout.md), [workflow](../../.github/workflows/bootstrap.yml). Edition, license và topology production còn chọn tại đích |
+| Database | Một SQL Server database cho `dbo` và `auth`; local proof SQL Server 2017 Developer, CI synthetic SQL Server 2022 Developer CU27-GDR1 pin registry digest (`linux/amd64`), candidate thay thế CU28 | [04A environment](../evidence/SAPI-04A/closeout.md), [workflow](../../.github/workflows/bootstrap.yml). Edition, license và topology production còn chọn tại đích |
 | Client/contract | Web và .NET clients build độc lập; OpenAPI 3.1/contract 1.2.0 | [Contract](../contracts/api-v1.openapi.json), [client integration](../contracts/client-integration.md), [03B proof](../evidence/SAPI-03B/closeout.md); managed registration có phạm vi riêng ở mục 4 |
 
 Pin hiện hành nằm trong source; kết quả restore/build/runtime thuộc từng SHA trong [hồ sơ baseline](../evidence/SAPI-00-04/closeout.md). Mỗi bản publish có manifest ghi source, SDK, trạng thái cây làm việc, lock hash và hash từng file. Khi nhận artifact hoặc nâng phiên bản, đối chiếu manifest của chính bản đó theo [hướng dẫn bàn giao](sapi-04b-handoff.md#nhận-bản-publish-và-kiểm-tra-contract). [Serenity source baseline][serenity-source], [OpenIddict baseline][openiddict-source].
@@ -186,7 +186,7 @@ Một package patch vẫn có thể ảnh hưởng serializer, generated client,
 
 ## 12. Kiểm chứng và CI hiện có
 
-[Workflow `Bootstrap and authentication proofs`](../../.github/workflows/bootstrap.yml) đã tồn tại và chạy cho pull request cùng push vào `main`. Workflow dùng Ubuntu 24.04, SDK/Node đã pin và SQL Server 2022 CU28: pull tag cố định, xác nhận OCI config digest và platform, chạy bằng image ID đã kiểm với `--pull=never`; artifact giữ repository/manifest digest thực tế. Xem [SQL thật và image provenance](bootstrap.md#kiểm-thử-với-sql-thật). Các bước hiện hành gồm:
+[Workflow `Bootstrap and authentication proofs`](../../.github/workflows/bootstrap.yml) đã tồn tại và chạy cho pull request cùng push vào `main`. Workflow dùng Ubuntu 24.04, SDK/Node đã pin và SQL Server 2022 CU27-GDR1: pull theo registry digest cố định, xác nhận repository digest và platform, chạy reference đã kiểm với `--pull=never`; artifact giữ digest và version thực tế. Xem [SQL thật và image provenance](bootstrap.md#kiểm-thử-với-sql-thật). Các bước hiện hành gồm:
 
 | Phạm vi | Bước trong workflow | Giới hạn của bằng chứng |
 | --- | --- | --- |
