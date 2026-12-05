@@ -193,7 +193,7 @@ Mỗi increment xuất SDK và tests liên quan ngay. 07E kiểm thêm `npm pack
 | **SAPI-07A** | Bootstrap root, admin scopes/policy, Version schema; User/Role/association reads và catalog + SDK | 05A, 06A | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-07A/closeout.md) |
 | **SAPI-07B** | User Create/Update/IsActive/Delete/SetPassword, Version, revocation, root safeguards và SDK | 07A | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-07B/closeout.md) |
 | **SAPI-07C** | Role CRUD và UserRole replacement, version/target/grant guards, SDK | 07B | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-07C/closeout.md) |
-| **SAPI-07D** | User override/RolePermission replacement, effective query, full permission oracle, SDK | 07C | NOT_STARTED |
+| **SAPI-07D** | User override/RolePermission replacement, effective query, full permission oracle, SDK | 07C | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-07D/closeout.md) |
 | **SAPI-07E** | Hai consumer SDK dùng quản trị xuyên suốt trên managed host; upgrade/packaging/closeout | 05B, 07D | NOT_STARTED |
 
 Ưu tiên triển khai **05A, sau đó 06A**. Có thể nghiên cứu/spec/test trước song song; implementation 06A dùng registry đã có ở 05A để tránh hai bộ client policy. 05B có thể chạy song song 06A và chuỗi 07 sau 05A. 07A→07B→07C→07D giữ thứ tự để grant/version/root safeguards tồn tại trước khi mở mutation phụ thuộc. 07E chỉ kiểm sự kết hợp; không dời kiểm chứng bảo mật bắt buộc của 05A–07D tới cuối.
