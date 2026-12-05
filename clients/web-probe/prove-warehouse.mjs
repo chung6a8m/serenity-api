@@ -181,13 +181,12 @@ async function checkLostWriteAndUnavailable(context, page, traffic) {
   assert.equal(accepted, true);
   assert.equal(traffic.creates, before + 2);
   assert.equal(await page.locator('#warehouse-name').inputValue(), 'Reconcile this write');
-  await page.locator('#warehouse-reload-detail').click({ timeout });
-  await status(page, 'warehouse', 'WarehouseFound');
+  await page.locator('#warehouse-code').fill('SAPI-WEB-LOST-EDIT');
+  await checkCreateComparison(page, traffic, before + 2, 'SAPI-WEB-LOST');
 }
 
-async function checkLostRefresh(context, page, traffic) {
-  await page.locator('#warehouse-cancel').click({ timeout });
-  await startDraft(page, 'SAPI-REAUTH-DRAFT', 'Unsaved after refresh loss');
+async function checkLostRefresh(context, page, traffic, writerProfile) {
+  await page.locator('#warehouse-name').fill('Edited before reauthentication');
   let rotated = false;
   await context.route(new URL('/connect/token', authority).href, async route => {
     try {
@@ -204,20 +203,45 @@ async function checkLostRefresh(context, page, traffic) {
   await page.locator('#reauthenticate').waitFor({ timeout });
   assert.equal(rotated, true);
   assert.equal(traffic.refresh, refresh + 1);
-  await context.route(new URL('/api/v1/me', authority).href, route => route.fulfill({
+  const profileUrl = new URL('/api/v1/me', authority).href;
+  await page.route(profileUrl, route => route.fulfill({
+    json: { ...writerProfile, Permissions: [] },
+    headers: { 'access-control-allow-origin': webOrigin },
+  }), { times: 1 });
+  await page.route(profileUrl, route => route.fulfill({
     status: 503,
     json: { Error: { Code: 'SecurityAuthorityUnavailable' } },
     headers: { 'access-control-allow-origin': webOrigin },
   }), { times: 1 });
   await webSignIn(page, writer, { initial: false, retryProfile: true });
-  await page.waitForFunction(() => document.querySelector('#warehouse-code')?.value === 'SAPI-REAUTH-DRAFT',
-    undefined, { timeout });
+  assert.equal(await page.locator('#warehouse-access').isVisible(), false);
+  assert.equal(await page.locator('#warehouse-code').inputValue(), '');
   assert.equal(traffic.creates, creates);
   assert.equal(traffic.refresh, refresh + 1);
   assert.equal(traffic.exchanges, exchanges + 1);
 }
 
+async function checkCreateComparison(page, traffic, expectedCreates, submittedCode) {
+  const code = page.locator('#warehouse-code');
+  const save = page.locator('#warehouse-save');
+  const editedCode = submittedCode + '-EDIT';
+  await page.waitForFunction(() => !document.querySelector('#workspace-controls').disabled, undefined, { timeout });
+  assert.equal(await code.inputValue(), editedCode);
+  assert.equal(await save.isDisabled(), true);
+  const comparison = page.waitForRequest(request =>
+    new URL(request.url()).pathname === '/api/v1/Warehouse/List' && request.method() === 'POST', { timeout });
+  await page.locator('#warehouse-reload-detail').click({ timeout });
+  assert.deepEqual((await comparison).postDataJSON().EqualityFilter, { Code: submittedCode });
+  await status(page, 'warehouse', 'WarehouseFound');
+  await page.waitForFunction(() => !document.querySelector('#workspace-controls').disabled, undefined, { timeout });
+  assert.equal(await code.inputValue(), editedCode);
+  assert.equal(await save.isDisabled(), true);
+  await page.locator('#warehouse-form').evaluate(form => form.requestSubmit());
+  assert.equal(traffic.creates, expectedCreates);
+}
+
 async function checkWriteTimeoutResponse(context, page, traffic) {
+  page.once('dialog', dialog => dialog.accept());
   await page.locator('#warehouse-cancel').click({ timeout });
   await startDraft(page, 'SAPI-WEB-408', 'Reconcile the timeout');
   const before = traffic.creates;
@@ -245,8 +269,25 @@ async function checkWriteTimeoutResponse(context, page, traffic) {
   assert.equal(await page.locator('#warehouse-name').inputValue(), 'Reconcile the timeout');
   await page.locator('#warehouse-form').evaluate(form => form.requestSubmit());
   assert.equal(traffic.creates, before + 1);
+  await page.locator('#warehouse-code').fill('SAPI-WEB-408-EDIT');
+  await checkCreateComparison(page, traffic, before + 1, 'SAPI-WEB-408');
+
+  await context.route(new URL('/api/v1/Warehouse/List', authority).href, route => route.fulfill({
+    json: { Entities: [] }, headers: { 'access-control-allow-origin': webOrigin },
+  }), { times: 1 });
   await page.locator('#warehouse-reload-detail').click({ timeout });
-  await status(page, 'warehouse', 'WarehouseFound');
+  await status(page, 'warehouse', 'WarehouseMissing');
+  await page.waitForFunction(() => !document.querySelector('#workspace-controls').disabled, undefined, { timeout });
+  assert.equal(await save.isDisabled(), true);
+  assert.equal(await page.locator('#warehouse-code').inputValue(), 'SAPI-WEB-408-EDIT');
+  for (const button of ['#warehouse-cancel', '#restart']) {
+    const discardPrompt = page.waitForEvent('dialog', { timeout });
+    await Promise.all([
+      page.locator(button).click({ timeout }),
+      discardPrompt.then(dialog => dialog.dismiss()),
+    ]);
+  }
+  assert.equal(await save.isDisabled(), true);
   assert.equal(traffic.creates, before + 1);
 }
 
@@ -357,7 +398,9 @@ try {
   const context = await browser.newContext();
   const traffic = observeTraffic(context);
   const page = await context.newPage();
+  const profileResponse = response(page, '/api/v1/me', 200);
   await webSignIn(page, writer);
+  const writerProfile = await (await profileResponse).json();
   await checkWebCrud(page, traffic);
   console.log('Web: pagination, Create, Retrieve, sparse Update, explicit null, Delete and duplicate validation');
 
@@ -393,23 +436,29 @@ try {
 
   stage = 'web handles ambiguous mutations and a delivered 503';
   await checkLostWriteAndUnavailable(context, page, traffic);
-  console.log('Web: delivered 503 caused no refresh, and a dropped successful Create caused no automatic replay');
+  console.log('Web: delivered 503 caused no refresh; after a dropped Create response and a Code edit, Compare used the submitted Code without replay');
 
   stage = 'HTTP 408 after a committed Create';
   await checkWriteTimeoutResponse(context, page, traffic);
-  console.log('Web: HTTP 408 after commit preserved the draft and blocked another Create before reconciliation');
+  console.log('Web: after HTTP 408 and a Code edit, Compare queried the submitted Code and kept Save locked');
+  console.log('Web: a simulated empty List and a declined discard both kept Save locked');
 
   stage = 'lost refresh response, same-subject draft restoration';
-  await checkLostRefresh(context, page, traffic);
-  console.log('Web: dropped successful rotation forced sign-in; after a temporary profile failure, manual profile retry restored the draft without replay');
+  await checkLostRefresh(context, page, traffic, writerProfile);
+  console.log('Web: same-subject sign-in kept the draft hidden while the simulated profile lacked Warehouse:Read');
 
   stage = 'independent web tab families and refresh coordination';
   const second = await context.newPage();
   await webSignIn(second, writer, { useCookie: true });
   const baselineRefresh = traffic.refresh;
+  const createsBeforeRefresh = traffic.creates;
   await Promise.all([page, second].map(tab => tab.locator('#workspace-refresh').click({ timeout })));
   await Promise.all([page, second].map(tab => status(tab, 'session', 'SessionRefreshed')));
   assert.equal(traffic.refresh, baselineRefresh + 2);
+  await status(page, 'warehouse', 'WarehouseDraftRestored');
+  assert.equal(await page.locator('#warehouse-name').inputValue(), 'Edited before reauthentication');
+  await checkCreateComparison(page, traffic, createsBeforeRefresh, 'SAPI-WEB-408');
+  console.log('Web: the real profile restored the edits and the original Create comparison without replay');
   console.log('Web: two tabs using one browser cookie each refreshed their own family once');
 
   stage = 'reader authorization and cross-user isolation';
@@ -466,18 +515,24 @@ try {
   console.log('.NET: account switching discarded the draft; reader received 403 and could not see the writer-owned row');
 
   stage = 'revoke all, switch subject and discard prior drafts';
-  page.once('dialog', dialog => dialog.accept());
-  await page.locator('#session-revoke-all').click({ timeout });
-  await status(page, 'session', 'AllSessionsRevoked');
-  const stale = response(third, '/api/v1/sessions', 401);
-  await third.locator('#session-reload').click({ timeout });
+  third.once('dialog', dialog => dialog.accept());
+  await third.locator('#session-revoke-all').click({ timeout });
+  await status(third, 'session', 'AllSessionsRevoked');
+  const stale = response(page, '/api/v1/sessions', 401);
+  await page.locator('#session-reload').click({ timeout });
   await stale;
-  await third.locator('#reauthenticate').waitFor({ timeout });
-  await webSignIn(third, denied, { initial: false });
-  assert.equal(await warehouse(third, 'SAPI-WEB-LOST').count(), 0);
-  assert.equal(await third.locator('#warehouse-code').inputValue(), '');
-  assert.equal(await third.evaluate(() => JSON.stringify(sessionStorage).includes('SAPI-PRIVATE-DRAFT')), false);
-  console.log('Sessions: revoke-all invalidated the other tab, and changing subject discarded its previous draft');
+  await page.locator('#reauthenticate').waitFor({ timeout });
+  const beforeSwitch = traffic.creates;
+  await webSignIn(page, reader, { initial: false });
+  await warehouse(page, 'SAPI-DEMO').waitFor({ timeout });
+  assert.equal(await warehouse(page, 'SAPI-WEB-408').count(), 0);
+  assert.equal(await page.locator('#warehouse-form').isVisible(), false);
+  await page.locator('#warehouse-new').click({ timeout });
+  assert.equal(await page.locator('#warehouse-code').inputValue(), '');
+  assert.equal(await page.locator('#warehouse-reload-detail').isVisible(), false);
+  assert.equal(await page.locator('#warehouse-save').isEnabled(), true);
+  assert.equal(traffic.creates, beforeSwitch);
+  console.log('Sessions: sign-in as a different subject restored neither the prior draft nor its Create comparison');
 
   stage = 'web offline logout clears local state';
   await readerContext.setOffline(true);

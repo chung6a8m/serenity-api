@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { restoreWarehouseDraft, warehouseUpdate } from '../dist/web-probe/src/warehouse-draft.js';
+import { captureWarehouseCreate, restoreWarehouseDraft, warehouseUpdate } from '../dist/web-probe/src/warehouse-draft.js';
 
 const original = {
   WarehouseId: '00000000-0000-4000-8000-000000000001',
@@ -28,4 +28,26 @@ test('a reauthentication draft is available only for its original subject', () =
   const draft = { original, fields: { ...fields, name: 'Unsaved name' }, needsReview: false };
   assert.equal(restoreWarehouseDraft('42', { subject: '42', draft }), draft);
   assert.equal(restoreWarehouseDraft('43', { subject: '42', draft }), undefined);
+});
+
+test('the Create snapshot preserves the submitted payload separately from editable fields', () => {
+  const editable = { ...fields, code: ' A ', name: ' Submitted ', clearNote: true, active: false };
+  const pendingCreate = captureWarehouseCreate('42', editable);
+  editable.code = 'B';
+  editable.clearNote = false;
+  assert.deepEqual(pendingCreate, {
+    subject: '42', payload: { Entity: { Code: 'A', Name: 'Submitted', Note: null, IsActive: false } },
+  });
+  assert.equal(Object.hasOwn(captureWarehouseCreate('42', editable).payload.Entity, 'Note'), false);
+  assert.throws(() => { pendingCreate.payload.Entity.Code = 'B'; }, TypeError);
+
+  const continuation = JSON.parse(JSON.stringify({
+    subject: '42', draft: { fields: editable, pendingCreate, needsReview: true },
+  }));
+  const restored = restoreWarehouseDraft('42', continuation);
+  assert.deepEqual(restored.pendingCreate, pendingCreate);
+  assert.equal(restored.fields.code, 'B');
+  assert.throws(() => { restored.pendingCreate.payload.Entity.Code = 'B'; }, TypeError);
+  assert.equal(restoreWarehouseDraft('43', continuation), undefined);
+  assert.equal(restoreWarehouseDraft('43', { ...continuation, subject: '43' }), undefined);
 });
