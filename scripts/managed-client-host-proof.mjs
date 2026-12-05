@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 if (!process.argv[2]) throw new Error('Pass the directory of playwright-core 1.57.0.');
+const sdkProof = process.argv.includes('--sdk');
 const { chromium } = createRequire(import.meta.url)(resolve(process.argv[2]));
 const scratch = await mkdtemp(join(tmpdir(), 'sapi-managed-'));
 const hostDll = resolve('src/SerenityApi.Web/bin/Debug/net10.0/SerenityApi.Web.dll');
@@ -26,7 +27,7 @@ const env = {
   Authentication__Keys__DataProtection__AllowCreateKeyRing: 'true',
   ConnectionStrings__Default__ProviderName: 'Microsoft.Data.SqlClient',
   ConnectionStrings__Default__ConnectionString:
-    'Server=tcp:localhost,1433;Database=' + database + ';Integrated Security=True;Encrypt=True;TrustServerCertificate=True',
+    'Server=tcp:localhost,1433;Database=' + database + ';Integrated Security=True;Encrypt=True;TrustServerCertificate=True;Connect Timeout=3;ConnectRetryCount=0',
 };
 const servers = [];
 let stage = 'initialization';
@@ -55,7 +56,7 @@ async function certificate(name, usage, extensions = []) {
     '-days', '7', '-subj', '/CN=localhost', '-addext', 'keyUsage=critical,' + usage,
     ...extensions.flatMap(extension => ['-addext', extension])]);
   openssl(['pkcs12', '-export', '-inkey', key, '-in', cert, '-out', pfx, '-passout', 'env:SAPI_PROOF_PFX']);
-  return { cert: await readFile(cert), key: await readFile(key), pfx };
+  return { cert: await readFile(cert), key: await readFile(key), pfx, certPath: cert, keyPath: key };
 }
 
 async function listen(server, scheme) {
@@ -162,8 +163,10 @@ function checkTokens(result) {
 try {
   stage = 'certificates and managed manifest';
   const tls = await certificate('tls', 'digitalSignature,keyEncipherment', ['subjectAltName=IP:127.0.0.1']);
-  env.Kestrel__Certificates__Default__Path = tls.pfx;
-  env.Kestrel__Certificates__Default__Password = pfxPassword;
+  if (!sdkProof) {
+    env.Kestrel__Certificates__Default__Path = tls.pfx;
+    env.Kestrel__Certificates__Default__Password = pfxPassword;
+  }
   for (const [setting, usage] of [['Signing', 'digitalSignature'], ['Encryption', 'keyEncipherment'],
     ['DataProtection__Certificates', 'keyEncipherment']]) {
     const credential = await certificate(setting, usage);
@@ -195,6 +198,8 @@ try {
       InsertDate, InsertUserId, IsActive)
     VALUES ('${username}', '${username.toUpperCase()}', 'Managed proof reader', 'site', '${hash}', '${salt}', SYSUTCDATETIME(), 1, 1);
     INSERT dbo.UserPermissions (UserId, PermissionKey, Granted) VALUES (SCOPE_IDENTITY(), 'Warehouse:Read', 1);
+    INSERT dbo.Warehouses (WarehouseId, Code, Name, Note)
+    VALUES ('00000000-0000-4000-8000-000000000001', 'SAPI-DEMO', 'Synthetic Warehouse', 'Synthetic note');
   `);
 
   stage = 'Kestrel and Chrome';
@@ -290,6 +295,25 @@ try {
   assert.equal((await api.post(tokenUrl, { form: { client_id: 'web-client', grant_type: 'refresh_token',
     refresh_token: rotated.refresh_token } })).status(), 400);
   assert.equal((await api.get(meUrl, { headers: { Authorization: 'Bearer ' + nativeTokens.access_token } })).status(), 200);
+
+  if (sdkProof) {
+    stage = 'cross-client refresh and managed SDK probes';
+    const cross = await api.post(tokenUrl, { form: { client_id: 'other-client', grant_type: 'refresh_token',
+      refresh_token: nativeTokens.refresh_token } });
+    assert.equal(cross.status(), 400);
+    const valid = await api.post(tokenUrl, { form: { client_id: 'native-client', grant_type: 'refresh_token',
+      refresh_token: nativeTokens.refresh_token } });
+    assert.equal(valid.status(), 200);
+    await new Promise((done, reject) => servers[0].close(error => error ? reject(error) : done()));
+    const { verifyManagedProbes } = await import('../clients/web-probe/prove-managed.mjs');
+    await verifyManagedProbes({
+      browser, authority, web, tls, username, password,
+      readRefreshGeneration: () => Number(sql(database,
+        "SELECT COALESCE(SUM(RefreshGeneration), 0) FROM auth.TokenFamilies WHERE ClientId = N'web-client';")),
+      setAuthorityUnavailable: unavailable => sql('master', 'ALTER DATABASE [' + database + '] SET ' +
+        (unavailable ? 'OFFLINE WITH ROLLBACK IMMEDIATE;' : 'ONLINE;')),
+    });
+  }
 
   console.log(JSON.stringify({ Result: 'PASS', Browser: browser.version(),
     SqlVersion: sql(database, "SELECT CONVERT(nvarchar(30),SERVERPROPERTY('ProductVersion'));"),

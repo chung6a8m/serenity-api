@@ -6,7 +6,7 @@ using SerenityApi.Sdk;
 
 namespace SerenityApi.DotnetProbe;
 
-internal sealed class WarehouseConsole(Uri authority, HttpClient http, WindowsRefreshTokenStore? store)
+internal sealed class WarehouseConsole(ClientProfile clientProfile, HttpClient http, WindowsRefreshTokenStore? store)
 {
     private RefreshSession? session;
     private string? subject;
@@ -16,12 +16,12 @@ internal sealed class WarehouseConsole(Uri authority, HttpClient http, WindowsRe
     private WarehouseDraft? draft;
     private WarehouseRow? lastViewed;
 
-    internal static async Task<int> RunAsync(Uri authority)
+    internal static async Task<int> RunAsync(ClientProfile clientProfile)
     {
         WindowsRefreshTokenStore? tokenStore;
         try
         {
-            tokenStore = OpenStore(authority);
+            tokenStore = OpenStore(clientProfile);
         }
         catch (IOException)
         {
@@ -37,8 +37,8 @@ internal sealed class WarehouseConsole(Uri authority, HttpClient http, WindowsRe
         try
         {
             using var store = tokenStore;
-            using var http = NativeAuthorization.CreateClient(authority);
-            await new WarehouseConsole(authority, http, store).RunCommandsAsync();
+            using var http = NativeAuthorization.CreateClient(clientProfile.Authority);
+            await new WarehouseConsole(clientProfile, http, store).RunCommandsAsync();
             return 0;
         }
         catch (IOException)
@@ -58,7 +58,7 @@ internal sealed class WarehouseConsole(Uri authority, HttpClient http, WindowsRe
         }
     }
 
-    private static WindowsRefreshTokenStore? OpenStore(Uri authority)
+    private static WindowsRefreshTokenStore? OpenStore(ClientProfile clientProfile)
     {
         if (!OperatingSystem.IsWindows() || Environment.GetEnvironmentVariable("SAPI_PROBE_MEMORY_ONLY") == "1")
             return null;
@@ -69,12 +69,12 @@ internal sealed class WarehouseConsole(Uri authority, HttpClient http, WindowsRe
             Environment.GetEnvironmentVariable("SAPI_PROBE_TOKEN_DIRECTORY") is { } isolatedDirectory &&
             Path.IsPathFullyQualified(isolatedDirectory))
             directory = isolatedDirectory;
-        return WindowsRefreshTokenStore.Open(directory, authority);
+        return WindowsRefreshTokenStore.Open(directory, clientProfile);
     }
 
     private async Task RunCommandsAsync()
     {
-        using var transport = new ApiTransport(authority, cancellationToken =>
+        using var transport = new ApiTransport(clientProfile.Authority, cancellationToken =>
             (session ?? throw new ReauthenticationRequiredException()).GetAccessTokenAsync(cancellationToken),
             TimeSpan.FromSeconds(10));
         var api = new ApiClient(transport);
@@ -112,7 +112,7 @@ internal sealed class WarehouseConsole(Uri authority, HttpClient http, WindowsRe
             {
                 if (store?.Read() is { } refreshToken)
                 {
-                    tokens = await NativeAuthorization.RotateAsync(http, authority, refreshToken, store);
+                    tokens = await NativeAuthorization.RotateAsync(http, clientProfile, refreshToken, store);
                     pendingResume = true;
                 }
             }
@@ -125,14 +125,14 @@ internal sealed class WarehouseConsole(Uri authority, HttpClient http, WindowsRe
         if (tokens is null)
         {
             store?.Clear();
-            tokens = await NativeAuthorization.SignInAsync(http, authority, write: true);
+            tokens = await NativeAuthorization.SignInAsync(http, clientProfile);
             pendingRefreshToken = tokens.RefreshToken;
         }
 
         session = new RefreshSession(tokens, async previous =>
         {
             var persist = subject is not null || pendingResume;
-            var replacement = await NativeAuthorization.RotateAsync(http, authority, previous, persist ? store : null);
+            var replacement = await NativeAuthorization.RotateAsync(http, clientProfile, previous, persist ? store : null);
             if (!persist)
                 pendingRefreshToken = replacement.RefreshToken;
             return replacement;
@@ -143,10 +143,16 @@ internal sealed class WarehouseConsole(Uri authority, HttpClient http, WindowsRe
     private async Task VerifyProfileAsync(ApiClient api)
     {
         var profile = await api.GetMeAsync();
+        if (pendingResume && !string.Equals(store?.SelectedSubject, profile.Subject, StringComparison.Ordinal))
+        {
+            ClearAuthorization();
+            throw new ReauthenticationRequiredException();
+        }
+
         if (!string.Equals(draftOwner, profile.Subject, StringComparison.Ordinal))
             ResetDraft();
         if (pendingRefreshToken is { } refreshToken)
-            store?.Save(refreshToken);
+            store?.Save(refreshToken, profile.Subject);
         pendingRefreshToken = null;
         subject = profile.Subject;
         if (pendingResume)
@@ -374,6 +380,11 @@ internal sealed class WarehouseConsole(Uri authority, HttpClient http, WindowsRe
         catch (ApiError error)
         {
             PrintApiError(error, isMutation);
+        }
+        catch (OAuthAuthorityUnavailableException)
+        {
+            ClearAuthorization();
+            Console.WriteLine("The authorization authority is temporarily unavailable. Enter signin when it recovers.");
         }
         catch (ReauthenticationRequiredException)
         {
