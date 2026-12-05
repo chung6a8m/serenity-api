@@ -1,6 +1,8 @@
 ﻿# Closeout — Mất ACK refresh Native
 
-`LOCAL_VERIFIED` cho ca Native còn mở của ACC-MCLIENT-010. Hai lượt độc lập ngày 05/12/2026 ICT chạy source `e313f5f3536fbcffd3bdb58b376c64fb2837e397`. Windows x64 10.0.26300, .NET SDK 10.0.404 và runtime 10.0.15, Node 26.13.1, Chrome 158.0.8127.108, playwright-core 1.57.0 và SQL Server 14.0.2150.2 qua Windows Integrated Security. Managed Kestrel và proxy HTTPS bind loopback. Mỗi lượt dùng SQL database riêng và các thư mục vault DPAPI CurrentUser riêng cho từng ca. [Kế hoạch](../../superpowers/plans/2026-12-05-native-refresh-lost-ack.md)
+[PR #29](https://github.com/chung6a8m/serenity-api/pull/29) đã merge vào `main` tại [`749c930`](https://github.com/chung6a8m/serenity-api/commit/749c930041ed0a03b1a8a1208d9f29f02ec26e34). Cây Git của commit tích hợp khớp với cây của HEAD PR `256cb6f164845ada685d7d08ba978dff6649d6e2`.
+
+`LOCAL_VERIFIED` cho ca mất ACK refresh Native của ACC-MCLIENT-010. Hai lượt độc lập ngày 05/12/2026 ICT chạy source `e313f5f3536fbcffd3bdb58b376c64fb2837e397`. Windows x64 10.0.26300, .NET SDK 10.0.404 và runtime 10.0.15, Node 26.13.1, Chrome 158.0.8127.108, playwright-core 1.57.0 và SQL Server 14.0.2150.2 qua Windows Integrated Security. Managed Kestrel và proxy HTTPS bind loopback. Mỗi lượt dùng SQL database riêng và các thư mục vault DPAPI CurrentUser riêng cho từng ca. [Kế hoạch](../../superpowers/plans/2026-12-05-native-refresh-lost-ack.md)
 
 ## Kết quả trên laptop
 
