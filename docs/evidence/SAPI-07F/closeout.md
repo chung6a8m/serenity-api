@@ -10,7 +10,7 @@ Audit ghi delta theo key từ snapshot SQL đã khóa. Direct permissions lưu I
 
 Public IsActive giữ boolean của API 1.7.0. SQL/Serenity giữ representation nội bộ. [ADR](../../decisions/ADR-003-independent-api-contract.md#biểu-diễn-isactive-trong-administration)
 
-## Kết quả kiểm chứng
+## Kết quả kiểm chứng ban đầu
 
 `LOCAL_VERIFIED — READY_FOR_REVIEW` cho phạm vi trên laptop Windows với SQL Server thật và dữ liệu synthetic. Source đã kiểm chứng `b8411f88f29e75f92bd9faf2b13d230e32adffd4`. Các commit sau source proof chỉ cập nhật Markdown và manifest. [Draft PR #31](https://github.com/chung6a8m/serenity-api/pull/31)
 
@@ -54,3 +54,14 @@ Exact commands, start/end ICT, limits và raw artifacts được lưu trong mani
 - Binary trước tương thích với SQL INSERT cũ qua migration bổ sung. Rollback giữ cột và record đã commit. SDK 1.2 compatibility vẫn dùng bằng chứng gốc SAPI-06. Username/CSRF source mutants, topology production và downgrade hoàn chỉnh ở đích vẫn theo backlog. [Runbook](../../operations/sapi-04b-handoff.md#nâng-cấp-audit-quyền-quản-trị) · [SAPI-06](../SAPI-06/closeout.md)
 - Receipt gốc #29 và #30 khớp bốn hash đã công bố. Bundle lưu các console log SAPI-05–07 và OpenAPI 07E tìm được. Chưa tìm thấy TRX gốc hoặc archive SDK gốc của các lượt SAPI-05–07 trong thư mục artifacts. Archives và TRX 07F có provenance mới.
 - GitHub SQL CI `NOT_VERIFIED`. [Run trên source kiểm chứng](https://github.com/chung6a8m/serenity-api/actions/runs/47536294207) dừng ở bước kéo SQL image với `manifest unknown`, exit 125. Phạm vi nghiệm thu là local.
+
+## Kiểm chứng bổ sung sau review PR #31
+
+Hai finding P2 ở review của `59e19df` liên quan đến oracle của nhóm delegated authority. Lượt ban đầu dùng một lock probe rồi thực hiện thu hồi tuần tự. Snapshot ban đầu chỉ theo dõi thay đổi password hash so với trạng thái gốc và đếm association.
+
+- Ca mutation-first mới khởi chạy lệnh DELETE hoặc UPDATE thu hồi thật trên kết nối SQL riêng. Fixture xác nhận đúng session writer chờ khóa từ transaction đang giữ application lock của Administration. Sau khi giải phóng barrier, test chờ cả mutation và lệnh thu hồi, kiểm một dòng authority thay đổi cùng HTTP, SQL state và audit.
+- Trước request sau thu hồi, fixture chụp lại hash và salt trong bảng tạm SQL. So sánh theo byte và chiều dài trả về boolean. Oracle so sánh chính xác membership ID, permission key và trạng thái Granted theo thứ tự cố định, cùng Version, PermissionGeneration và audit. Request sau thu hồi dùng payload có thể thay đổi trạng thái. Ca mất đúng quyền cấp `Warehouse:Read` tiếp tục thử chính quyền đó.
+
+Source `96870a3bc0666c25b6053a243e75a6f0b6701e24` được kiểm lại trên cùng laptop SQL Server. Cả hai lượt đều đạt 22/22 ca authority và role ordering cùng 2/2 ca managed-client ordering. Full SQL đạt 281 PASS, 0 FAIL và ca restore explicit đạt 1/1 riêng. Locked build, contract/SDK, browser/native, Native lost ACK và ingress đều đạt. Các receipt bên dưới chỉ xuất trạng thái synthetic và boolean kết quả so sánh credential. `LOCAL_VERIFIED` ghi nhận kết quả local. Xác minh độc lập receipt đang chờ review. [GitHub SQL CI của source sửa](https://github.com/chung6a8m/serenity-api/actions/runs/47538126496) giữ `NOT_VERIFIED` vì pinned image trả `manifest unknown`.
+
+[Receipt lượt 1](review-correction/authority-1.jsonl) · [Receipt lượt 2](review-correction/authority-2.jsonl) · [Manifest lượt kiểm chứng bổ sung](review-correction/manifest.json)

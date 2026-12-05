@@ -96,7 +96,7 @@ Các kết quả bên dưới bổ sung các nhánh được chạy riêng trong
 
 | ID | Oracle SAPI-07F | Bằng chứng |
 | --- | --- | --- |
-| ACC-USER-007, ACC-MCLIENT-006 | Sau HTTP authorization, thu hồi Security/Credentials trực tiếp hoặc qua role, xóa membership, disable account/client hoặc revoke family. Cả hai thứ tự commit, kiểm lại request mới, Version, state và audit. | SQL authority ordering và managed reconcile với lock/barrier |
+| ACC-USER-007, ACC-MCLIENT-006 | Sau HTTP authorization, thu hồi Security/Credentials trực tiếp hoặc qua role, xóa membership, disable account/client hoặc revoke family. Cả hai thứ tự commit, quan sát lệnh thu hồi thật chờ khóa, rồi đối chiếu request mới với credential và association state chính xác, Version và audit. | [SQL authority receipts và managed reconcile](../evidence/SAPI-07F/closeout.md#kiểm-chứng-bổ-sung-sau-review-pr-31) |
 | ACC-ROLE-003, ACC-PERM-006 | Membership cạnh tranh với raw grants và rename có virtual source. Hai editor dùng cùng RoleVersion cạnh tranh giữa rename và grant. Kiểm riêng actor mất grant authority dù vẫn có Security. | SQL application-lock wait, 403/409, Version và generation/audit |
 | ACC-USER-001, ACC-USER-005 | Create/Create, Create/Rename và Rename/Rename trên key tương đương case/trim, subject ổn định và tên reserved bị chặn. Boolean true/false, omitted, null và numeric qua HTTP. | SQL uniqueness/trigger state và HTTP |
 | ACC-USER-006 | User có credential, quyền và bearer còn hiệu lực. FK synthetic trả 409 và giữ state. Sau khi gỡ FK, Delete ghi audit/cleanup intent và bearer cũ bị từ chối. | SQL before/after, rollback và HTTP |
