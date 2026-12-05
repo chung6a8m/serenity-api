@@ -117,6 +117,9 @@ internal static class ProofAuthentication
             .AddCore(options =>
             {
                 options.DisableEntityCaching();
+                options.DisableAutomaticAuthorizationPruning()
+                    .DisableAutomaticSessionPruning()
+                    .DisableAutomaticTokenPruning();
                 options.UseEntityFrameworkCore().UseDbContext<AuthDbContext>();
             })
             .AddServer(options =>

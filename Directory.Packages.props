@@ -13,9 +13,9 @@
     <PackageVersion Include="xunit.v3" Version="[4.0.3]" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="[10.0.15]" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="[10.0.15]" />
-    <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="[7.10.1]" />
-    <PackageVersion Include="OpenIddict.Server.AspNetCore" Version="[7.10.1]" />
-    <PackageVersion Include="OpenIddict.Validation.AspNetCore" Version="[7.10.1]" />
-    <PackageVersion Include="OpenIddict.Validation.ServerIntegration" Version="[7.10.1]" />
+    <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="[8.0.0-preview.8.3250]" />
+    <PackageVersion Include="OpenIddict.Server.AspNetCore" Version="[8.0.0-preview.8.3250]" />
+    <PackageVersion Include="OpenIddict.Validation.AspNetCore" Version="[8.0.0-preview.8.3250]" />
+    <PackageVersion Include="OpenIddict.Validation.ServerIntegration" Version="[8.0.0-preview.8.3250]" />
   </ItemGroup>
 </Project>
