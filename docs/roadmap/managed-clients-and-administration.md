@@ -38,7 +38,7 @@ Nguồn: [managed registration][head-registration], [MeController][head-me], [Ad
 | --- | --- | --- |
 | User List/Retrieve | Phân trang/tìm kiếm/lọc; DTO không chứa credential hoặc trường nội bộ | 07A |
 | User Create/Update | Username, DisplayName, Email; tạo credential theo policy; cập nhật sparse | 07B |
-| User IsActive | `User/Update` nhận IsActive 0 hoặc 1; khóa/mở khóa có lifecycle rõ | 07B |
+| User IsActive | `User/Update` nhận JSON boolean; khóa/mở khóa có lifecycle rõ | 07B, 07F |
 | User Delete | Xóa vật lý có dọn associations do ứng dụng sở hữu; references nghiệp vụ cản xóa trả 409 | 07B |
 | Admin đặt mật khẩu | `User/SetPassword` riêng; cùng hasher/policy và durable revocation | 07B |
 | Role List/Retrieve/Create/Update/Delete | RoleId/RoleName/Version; delete có policy `RoleInUse` | 07A, 07C |
@@ -127,9 +127,9 @@ Giữ action routes fixed dưới `/api/v1/Administration/...`; tất cả dư�
 | `RolePermission/List`, `RolePermission/Update` | `AdminRolePermissionList`, `AdminRolePermissionUpdate` | 07A, 07D |
 | `Permission/List` | `AdminPermissionList` | 07A |
 
-Dùng DTO prefix `Admin`, không serialize trực tiếp UserRow hoặc đổi nghĩa Warehouse DTO. UserId/RoleId là `int32` dương; Subject vẫn string. Public User gồm UserId, Username, DisplayName, Email nullable, IsActive 0/1 và Version; Role gồm RoleId, RoleName, Version. Không lộ association ID int64.
+Dùng DTO prefix `Admin`, không serialize trực tiếp UserRow hoặc đổi nghĩa Warehouse DTO. UserId/RoleId là `int32` dương; Subject vẫn string. Public User gồm UserId, Username, DisplayName, Email nullable, IsActive dạng JSON boolean và Version; Role gồm RoleId, RoleName, Version. Không lộ association ID int64.
 
-Create User nhận InitialPassword write-only, Username/DisplayName/Email và không nhận IsActive (server khởi tạo 1 theo Serene); Update nhận `{UserId, Version, Entity}` với fields Username/DisplayName/Email/IsActive được allowlist. Omitted nghĩa giữ nguyên; `Email: null` là xóa email; null cho required fields, unknown/case-wrong fields trả 400. Password/Roles/Permissions/Source/audit/normalized/revision/image fields không được ghi qua Entity. Credential change đi riêng qua `SetPassword`.
+Create User nhận InitialPassword write-only và Username/DisplayName/Email. Server khởi tạo tài khoản active theo Serene. Update nhận `{UserId, Version, Entity}` với fields Username/DisplayName/Email/IsActive được allowlist. Omitted giữ nguyên giá trị. `Email: null` xóa email. Null cho required fields, số ở IsActive và unknown/case-wrong fields trả 400. Password/Roles/Permissions/Source/audit/normalized/revision/image fields không được ghi qua Entity. Credential change đi riêng qua `SetPassword`.
 
 User/Role List và Permission catalog: default Take 50, max 200, trả Take/More và TotalCount theo policy đã công bố. Search/sort/filter allowlist typed; User search Username/DisplayName/Email, filter IsActive/RoleId; Role search RoleName; sort có ID/key tie-breaker. Không nhận arbitrary Criteria/IncludeColumns để đọc hoặc lọc credential fields. Body admin default cap 64 KiB; riêng full-set association commands cap 1 MiB, max 1000 entries và permission key max 100 ký tự, để cả JSON Unicode-escaped từ SDK còn round-trip được. Search max 100 ký tự, tối đa 3 sort fields; string độ dài theo Row/policy. Limits phải hiện trong schema và HTTP tests. 07A chứng minh full-set read/SDK decode; 07C và 07D lần lượt chứng minh List → UserRole.Update và List → Permission.Update ở biên số lượng/byte của cả hai SDK, khi write routes thực sự mở.
 

@@ -51,7 +51,7 @@ Mỗi ID cần evidence link, source SHA, environment, command/test, expected/ac
 
 | ID | Oracle phải chứng minh | Bằng chứng tối thiểu |
 | --- | --- | --- |
-| ACC-USER-001 | Create/Update giữ chuẩn hóa/uniqueness username, required display name, email rules, password policy; Create state server = 1, Update IsActive chỉ 0/1. Subject không đổi sau rename; uniqueness race không tạo hai user tương đương. | SQL CRUD + collision/race tests, SDK × 2 |
+| ACC-USER-001 | Create/Update giữ chuẩn hóa/uniqueness username, required display name, email rules và password policy. Server tạo tài khoản active. Update dùng JSON boolean cho IsActive, giữ trạng thái khi omitted và trả 400 cho null hoặc số. Subject giữ nguyên sau rename. Uniqueness race không tạo hai user tương đương. | SQL CRUD + collision/race tests, SDK × 2 |
 | ACC-USER-002 | Sparse update giữ omitted, Email:null xóa; Entity không nhận Password/Roles/Permission/internal fields. Missing/malformed Version 400; hai writes cùng Version chỉ một commit, stale 409; version trả ra là giá trị sau trigger. | SQL partial-update/concurrency, SDK presence round-trip |
 | ACC-USER-003 | Create/SetPassword dùng modern hasher hiện có; SetPassword phải có Credentials và target checks, self-target bị từ chối. Password không lộ qua generated record ToString/PrintMembers, logs/errors/snapshots; schema writeOnly có test diagnostics thực. | Hasher/security regression + generator + SDK × 2 secret-output assertions |
 | ACC-USER-004 | Disable/delete/password command, Version, security revision, audit/cleanup intent commit nhất quán; cleanup lỗi vẫn chặn access/refresh/cookie. Failure trước commit rollback cả credential/state; không giả định hai UoW tự atomic. | SQL transaction injection + HTTP lifecycle |

@@ -91,6 +91,10 @@ Các client không có quyền tự gửi mọi sort/criteria/field expression c
 
 Tái sử dụng Row giúp tránh mapping không cần thiết, nhưng cũng làm một phần contract gần với model Serenity. Khi một surface cần decouple mạnh hơn, chuyển sang DTO với migration/versioning rõ ràng thay vì thay đổi shape âm thầm.
 
+## Biểu diễn IsActive trong Administration
+
+Quyết định SAPI-07F ngày 05/12/2026 giữ IsActive dạng JSON boolean trong contract 1.7.0 và hai SDK. Administration ánh xạ trạng thái số nội bộ của Serenity/SQL thành `true` hoặc `false`. Sparse User Update giữ trạng thái khi field vắng và trả 400 khi field là null hoặc số. [Hợp đồng Administration](../contracts/administration-api.md)
+
 ## Điều kiện xác nhận hoặc xem xét lại
 
 Proof tối thiểu gồm một CRUD native, một DTO endpoint, OpenAPI khớp JSON thật và SDK độc lập chạy được authentication/business request theo baseline. Kiểm tra positive/negative responses, cookie-only rejection, permission failure, nullability và field visibility. Các tiêu chí và bằng chứng nằm ở [acceptance matrix](../verification/acceptance-matrix.md).

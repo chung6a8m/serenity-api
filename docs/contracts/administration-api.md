@@ -38,7 +38,7 @@ Lệnh ghi cần thêm scope `administration.write`. Create, SetPassword và tha
 | `User/SetPassword` | UserId, Version, NewPassword | UserId, Version |
 | `User/Delete` | UserId, Version | Object rỗng |
 
-Field vắng trong Update giữ giá trị cũ. `Email: null` xóa email. Version cũ trả `409 AdministrationVersionConflict`. Tên reserved và self-disable/delete/SetPassword được bảo vệ. Delete vật lý dọn membership và direct permissions trong cùng giao dịch. Tham chiếu nghiệp vụ trả `409 UserInUse`. Credential mutation, deactivate hoặc delete thu hồi session qua account revision và cleanup queue hiện có.
+Field vắng trong Update giữ giá trị cũ. `Email: null` xóa email. IsActive ở public JSON dùng `true` hoặc `false`, kể cả trong User/List và UserPermission/Effective. Update trả 400 khi IsActive là `null`, `0` hoặc `1`. Version cũ trả `409 AdministrationVersionConflict`. Tên reserved và self-disable/delete/SetPassword được bảo vệ. Delete vật lý dọn membership và direct permissions trong cùng giao dịch. Tham chiếu nghiệp vụ trả `409 UserInUse`. Credential mutation, deactivate hoặc delete thu hồi session qua account revision và cleanup queue hiện có.
 
 Mọi lệnh ghi có `x-safe-to-replay=false`. Timeout hoặc mất ACK để outcome ở trạng thái chưa biết. Client có thể đọc lại dữ liệu để đối soát trước khi gửi lệnh mới. Credential fields chỉ dùng cho request và bị loại khỏi định dạng chẩn đoán mặc định của DTO .NET.
 
