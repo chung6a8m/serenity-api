@@ -24,15 +24,15 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 | SAPI-03A | Warehouse CRUD hoàn chỉnh qua Serenity handlers | 02C | [CLOSED](../evidence/SAPI-03/closeout.md) · [local proof](../evidence/SAPI-03A/closeout.md) |
 | SAPI-03B | Web và .NET client dùng cùng API xuyên suốt | 03A | [CLOSED](../evidence/SAPI-03/closeout.md) · [local proof](../evidence/SAPI-03B/closeout.md) |
 | SAPI-04A | Restart, khóa, migration và lỗi hạ tầng có recovery | 03B | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-04A/closeout.md) |
-| SAPI-04B | Kiểm chứng nâng cấp và bàn giao baseline | 04A | NOT_STARTED |
+| SAPI-04B | Kiểm chứng nâng cấp và bàn giao baseline | 04A | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-04B/closeout.md) |
 
 SAPI-00 đóng với 11 acceptance IDs đã có PASS theo ma trận (giữ provenance gốc), Main CI của các PR #1–#3 lần lượt đạt 8/8, 22/22, 42/42. Browser proofs là LOCAL_VERIFIED; các ca lifecycle, SDK, Warehouse write và production còn theo roadmap. Xem [hồ sơ milestone](../evidence/SAPI-00/closeout.md).
 
 SAPI-01 đóng với 27 ID chức năng PASS theo ma trận, bốn dòng mutation thuộc riêng 01A–01C đã ghi PASS và nhánh cache quyền của ACC-MUTATION-004 có bằng chứng local (nhánh mutant username chưa kiểm chứng). PR #4–#6 đã merge; Main CI lần lượt đạt 60/60, 84/84, 110/110. Giữ nguyên provenance của browser/process/mutation proofs và các giới hạn chưa kiểm chứng. Xem [hồ sơ milestone SAPI-01](../evidence/SAPI-01/closeout.md).
 
-SAPI-02 đóng với PR #7–#9 đã merge, Main CI trên ba commit tích hợp đạt lần lượt 125/125, 140/140, 170/170 SQL/TestServer tests. Kết quả cuối còn .NET SDK 17/17, TypeScript SDK 19/19 và contract tooling 6/6. Theo [closeout SAPI-02](../evidence/SAPI-02/closeout.md), 14 acceptance ID PASS (LOCAL_VERIFIED), ACC-FILES-002 NOT_APPLICABLE do file capability đóng; ACC-MUTATION-005 còn NOT_VERIFIED và các acceptance Warehouse writes thuộc SAPI-03A. Không suy diễn local browser proof thành CI hay production proof.
+SAPI-02 đóng với PR #7–#9 đã merge, Main CI trên ba commit tích hợp đạt lần lượt 125/125, 140/140, 170/170 SQL/TestServer tests. Kết quả cuối còn .NET SDK 17/17, TypeScript SDK 19/19 và contract tooling 6/6. Theo [closeout SAPI-02](../evidence/SAPI-02/closeout.md), 14 acceptance ID PASS (LOCAL_VERIFIED), ACC-FILES-002 NOT_APPLICABLE do file capability đóng; ACC-MUTATION-005 được hoàn tất ở [SAPI-04B](../evidence/SAPI-04B/closeout.md#acc-mutation-005--oracle-phạm-vi-bản-ghi), và các acceptance Warehouse writes thuộc SAPI-03A. Không suy diễn local browser proof thành CI hay production proof.
 
-SAPI-03 đã đóng sau PR #10–#11 và Main CI tại `fe553ec1f3c416c10de802c73fc2b46aac81fca3`: SQL/TestServer **186/186**, .NET SDK/native **19/19**, TypeScript **20/20**, web **3/3** và tooling **6/6** PASS, không fail/skip. Chín acceptance ID chức năng ở 03A/03B có proof `LOCAL_VERIFIED`, không suy diễn thành browser E2E trên CI. `ACC-MUTATION-005` còn `NOT_VERIFIED` và phải giữ theo dõi trước baseline closeout 04B. Xem [hồ sơ milestone SAPI-03](../evidence/SAPI-03/closeout.md).
+SAPI-03 đã đóng sau PR #10–#11 và Main CI tại `fe553ec1f3c416c10de802c73fc2b46aac81fca3`: SQL/TestServer **186/186**, .NET SDK/native **19/19**, TypeScript **20/20**, web **3/3** và tooling **6/6** PASS, không fail/skip. Chín acceptance ID chức năng ở 03A/03B có proof `LOCAL_VERIFIED`, không suy diễn thành browser E2E trên CI. `ACC-MUTATION-005` đã có bằng chứng mutation phạm vi bản ghi ở [SAPI-04B](../evidence/SAPI-04B/closeout.md#acc-mutation-005--oracle-phạm-vi-bản-ghi). Xem [hồ sơ milestone SAPI-03](../evidence/SAPI-03/closeout.md).
 
 ## Trình tự và cách chia PR
 
@@ -58,7 +58,7 @@ Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào t�
 
 ## Công việc tiếp theo có thể giao ngay
 
-**SAPI-04B — Nâng cấp và closeout baseline** tiếp nối SAPI-04A sau khi PR 04A được tích hợp và kiểm chứng trên Main. Giữ lại giới hạn E2E native và `ACC-MUTATION-005` từ [hồ sơ SAPI-03](../evidence/SAPI-03/closeout.md). SAPI-04B vẫn cần rehearsal với candidate upstream thật.
+**SAPI-04B** đã diễn tập nâng cấp và rollback OpenIddict với dữ liệu SQL có sẵn. Baseline bàn giao tiếp tục dùng các pin ổn định. Theo dõi kiểm chứng sau tích hợp và các hạng mục mở trong [runbook bàn giao](../operations/sapi-04b-handoff.md).
 
 ## Ngoài baseline hiện tại
 
