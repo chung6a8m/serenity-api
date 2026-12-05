@@ -1,6 +1,6 @@
 ﻿# Increment cards
 
-Trạng thái hiện tại gồm **[SAPI-00 CLOSED](../evidence/SAPI-00/closeout.md)**, **[SAPI-01 CLOSED](../evidence/SAPI-01/closeout.md)** và **[SAPI-02 CLOSED](../evidence/SAPI-02/closeout.md)** (gồm **[02A](../evidence/SAPI-02A/closeout.md)**, **[02B](../evidence/SAPI-02B/closeout.md)**, **[02C](../evidence/SAPI-02C/closeout.md)**). **[SAPI-03 CLOSED](../evidence/SAPI-03/closeout.md)** (bao gồm [03A](../evidence/SAPI-03A/closeout.md) và [03B](../evidence/SAPI-03B/closeout.md)). **[SAPI-04A VERIFIED](../evidence/SAPI-04A/closeout.md)** trong phạm vi synthetic local. **[SAPI-04B VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-04B/closeout.md)** với rehearsal upstream, rollback và mutation phạm vi bản ghi. Các mã nghiệm thu và scenario chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
+**[Baseline SAPI-00–04 đã CLOSED](../evidence/SAPI-00-04/closeout.md)** ngày 05/12/2026 cho Development/synthetic proof; các milestone [00](../evidence/SAPI-00/closeout.md), [01](../evidence/SAPI-01/closeout.md), [02](../evidence/SAPI-02/closeout.md), [03](../evidence/SAPI-03/closeout.md) và [04](../evidence/SAPI-04/closeout.md) đã đóng. **[SAPI-04A CLOSED](../evidence/SAPI-04A/closeout.md)** sau PR #13/Main CI và **[SAPI-04B CLOSED](../evidence/SAPI-04B/closeout.md)** sau PR #14/Main CI. Local SQL/Windows process proofs vẫn là LOCAL_VERIFIED; không có production acceptance. Các ID chi tiết nằm trong [acceptance matrix](../verification/acceptance-matrix.md).
 
 Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi chung: source/fixtures synthetic, một host, không deployment production. Người triển khai đọc [owner decisions](../decisions/owner-decisions.md) và tài liệu kỹ thuật liên quan; không suy diễn card thành một framework mới.
 
@@ -225,7 +225,7 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 
 ## SAPI-04A — Recovery và vận hành một host
 
-**Trạng thái:** [VERIFIED trong phạm vi synthetic local](../evidence/SAPI-04A/closeout.md). Phần tích hợp Main theo PR riêng.
+**Trạng thái:** [CLOSED](../evidence/SAPI-04A/closeout.md) sau [PR #13](https://github.com/chung6a8m/serenity-api/pull/13) merge; [Main CI #47458688140](https://github.com/chung6a8m/serenity-api/actions/runs/47458688140) success (SQL 196 PASS, 1 explicit skipped). Local process/restore proof giữ LOCAL_VERIFIED.
 
 **Mục tiêu:** baseline tiếp tục đúng sau restart, lỗi hạ tầng và thay khóa.
 
@@ -243,6 +243,8 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 **Hoàn thành khi:** restart không sinh khóa mới làm mất phiên ngoài chính sách; rotation không nhận token sai/chấp nhận khóa đã hết phạm vi; account-state outage fail closed; backup/restore/revocation recovery có kết quả dữ liệu được đối chiếu. Không suy ra production acceptance từ synthetic run.
 
 ## SAPI-04B — Nâng cấp và closeout baseline
+
+**Trạng thái:** [CLOSED](../evidence/SAPI-04B/closeout.md) sau [PR #14](https://github.com/chung6a8m/serenity-api/pull/14) merge; [Main CI #47477817573](https://github.com/chung6a8m/serenity-api/actions/runs/47477817573) success (SQL 197 PASS, 1 explicit skipped; SDK/web/tooling PASS). Local rehearsal/rollback có [release evidence](https://github.com/chung6a8m/serenity-api/releases/tag/sapi-04b-evidence-v1), không suy thành production.
 
 **Mục tiêu:** bàn giao một baseline có khả năng duy trì khi upstream thay đổi.
 

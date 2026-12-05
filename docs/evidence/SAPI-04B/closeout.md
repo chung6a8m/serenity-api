@@ -2,7 +2,13 @@
 
 [Phạm vi](../../roadmap/increments.md#sapi-04b--nâng-cấp-và-closeout-baseline) · [Bàn giao và tái lập](../../operations/sapi-04b-handoff.md) · [Kiểm kê, source và artifact manifests](inventory.md)
 
-**VERIFIED · LOCAL_VERIFIED** cho baseline synthetic và rehearsal. Trạng thái tích hợp được theo dõi qua PR của increment.
+**CLOSED — 05/12/2026 (Asia/Bangkok)** sau [PR #14](https://github.com/chung6a8m/serenity-api/pull/14) merge vào Main `72c6fe602227439c97ca7d156823b28f1a5d0d17`. Rehearsal/rollback/mutation Windows giữ **PASS · LOCAL_VERIFIED**; suite Main sau merge là **CI_VERIFIED** (không protected). [Milestone SAPI-04](../SAPI-04/closeout.md) · [Toàn baseline SAPI-00–04](../SAPI-00-04/closeout.md).
+
+## Main CI sau merge và review disposition
+
+- [Push workflow #47477817573](https://github.com/chung6a8m/serenity-api/actions/runs/47477817573) tại đúng Main HEAD `72c6fe602227439c97ca7d156823b28f1a5d0d17`, job `145541350176`: **success**. Đã đọc raw job log; SQL/TestServer **197 PASS, 0 fail, 1 explicit skipped** (restore explicit được chạy **1/1 PASS local**), .NET SDK **19/19**, TypeScript **20/20**, web **3/3**, contract tooling **6/6**; build **0 warning, 0 error**, OpenAPI 1.2.0 khớp snapshot từng byte.
+- [`sapi-bootstrap`](https://github.com/chung6a8m/serenity-api/actions/runs/47477817573/artifacts/15914916795): GitHub artifact ID `15914916795`, SHA-256 metadata `bc2f8993555c977faf164410a6a48e4b2dde7ac7a734c76c0deee621955cc290`, hết hạn `2026-12-19T04:20:30Z`. [`sapi-host`](https://github.com/chung6a8m/serenity-api/actions/runs/47477817573/artifacts/15914566774): ID `15914566774`, SHA-256 metadata `70362e9a13f85be4179a62d9bd1074a25bd576d36540f41a4e4e25beb118e3bb`, hết hạn `2026-12-19T04:20:32Z`. Những digest này do GitHub công bố; chưa tải và hash lại archive trong lượt closeout.
+- Review vòng hai của PR #14 xác nhận P1 (asset accessibility) và P2 (schema/state rollback oracle) đã được sửa trên HEAD PR `74090fcc4c1eec7162720dc13c71796e40444de5`. Cả hai review threads đã được resolved. Kiểm tra release cho thấy **9 assets** với size/SHA metadata phù hợp [manifest](artifact-manifest.json). Review không đồng nghĩa tái chạy local Kestrel/SQL ở người thực hiện closeout này.
 
 ## Source và môi trường
 

@@ -1,6 +1,6 @@
 ﻿# Roadmap triển khai
 
-Ngày baseline **04/12/2026**. [SAPI-00 đã đóng](../evidence/SAPI-00/closeout.md), [SAPI-01 đã đóng](../evidence/SAPI-01/closeout.md), [SAPI-02 đã đóng](../evidence/SAPI-02/closeout.md) và [SAPI-03 đã đóng](../evidence/SAPI-03/closeout.md) trong phạm vi Development proof.
+Ngày lập baseline **04/12/2026**; **[closeout toàn bộ SAPI-00–04](../evidence/SAPI-00-04/closeout.md) ngày 05/12/2026** trong phạm vi Development/synthetic one-host. Cả năm milestone [00](../evidence/SAPI-00/closeout.md), [01](../evidence/SAPI-01/closeout.md), [02](../evidence/SAPI-02/closeout.md), [03](../evidence/SAPI-03/closeout.md), [04](../evidence/SAPI-04/closeout.md) đều **CLOSED**; không tương đương production readiness.
 
 Tài liệu này là mục lục và thứ tự thực hiện; [increment cards](increments.md) là nguồn chi tiết về phạm vi, đầu ra và điều kiện hoàn thành. Các yêu cầu kỹ thuật nằm trong [architecture](../architecture/overview.md), [authentication lifecycle](../security/authentication-lifecycle.md) và [API contract](../contracts/api-contract.md).
 
@@ -23,8 +23,8 @@ Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh toke
 | SAPI-02C | Lookup, giới hạn truy vấn và phạm vi endpoints phụ được kiểm soát | 02B | [CLOSED](../evidence/SAPI-02C/closeout.md) |
 | SAPI-03A | Warehouse CRUD hoàn chỉnh qua Serenity handlers | 02C | [CLOSED](../evidence/SAPI-03/closeout.md) · [local proof](../evidence/SAPI-03A/closeout.md) |
 | SAPI-03B | Web và .NET client dùng cùng API xuyên suốt | 03A | [CLOSED](../evidence/SAPI-03/closeout.md) · [local proof](../evidence/SAPI-03B/closeout.md) |
-| SAPI-04A | Restart, khóa, migration và lỗi hạ tầng có recovery | 03B | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-04A/closeout.md) |
-| SAPI-04B | Kiểm chứng nâng cấp và bàn giao baseline | 04A | [VERIFIED · LOCAL_VERIFIED](../evidence/SAPI-04B/closeout.md) |
+| SAPI-04A | Restart, khóa, migration và lỗi hạ tầng có recovery | 03B | [CLOSED](../evidence/SAPI-04A/closeout.md) · [Main CI](https://github.com/chung6a8m/serenity-api/actions/runs/47458688140) |
+| SAPI-04B | Kiểm chứng nâng cấp và bàn giao baseline | 04A | [CLOSED](../evidence/SAPI-04B/closeout.md) · [Main CI](https://github.com/chung6a8m/serenity-api/actions/runs/47477817573) |
 
 SAPI-00 đóng với 11 acceptance IDs đã có PASS theo ma trận (giữ provenance gốc), Main CI của các PR #1–#3 lần lượt đạt 8/8, 22/22, 42/42. Browser proofs là LOCAL_VERIFIED; các ca lifecycle, SDK, Warehouse write và production còn theo roadmap. Xem [hồ sơ milestone](../evidence/SAPI-00/closeout.md).
 
@@ -33,6 +33,8 @@ SAPI-01 đóng với 27 ID chức năng PASS theo ma trận, bốn dòng mutatio
 SAPI-02 đóng với PR #7–#9 đã merge, Main CI trên ba commit tích hợp đạt lần lượt 125/125, 140/140, 170/170 SQL/TestServer tests. Kết quả cuối còn .NET SDK 17/17, TypeScript SDK 19/19 và contract tooling 6/6. Theo [closeout SAPI-02](../evidence/SAPI-02/closeout.md), 14 acceptance ID PASS (LOCAL_VERIFIED), ACC-FILES-002 NOT_APPLICABLE do file capability đóng; ACC-MUTATION-005 được hoàn tất ở [SAPI-04B](../evidence/SAPI-04B/closeout.md#acc-mutation-005--oracle-phạm-vi-bản-ghi), và các acceptance Warehouse writes thuộc SAPI-03A. Không suy diễn local browser proof thành CI hay production proof.
 
 SAPI-03 đã đóng sau PR #10–#11 và Main CI tại `fe553ec1f3c416c10de802c73fc2b46aac81fca3`: SQL/TestServer **186/186**, .NET SDK/native **19/19**, TypeScript **20/20**, web **3/3** và tooling **6/6** PASS, không fail/skip. Chín acceptance ID chức năng ở 03A/03B có proof `LOCAL_VERIFIED`, không suy diễn thành browser E2E trên CI. `ACC-MUTATION-005` đã có bằng chứng mutation phạm vi bản ghi ở [SAPI-04B](../evidence/SAPI-04B/closeout.md#acc-mutation-005--oracle-phạm-vi-bản-ghi). Xem [hồ sơ milestone SAPI-03](../evidence/SAPI-03/closeout.md).
+
+SAPI-04 đã [CLOSED](../evidence/SAPI-04/closeout.md) sau PR #13–#14 merge và Main CI trên `72c6fe602227439c97ca7d156823b28f1a5d0d17` SUCCESS: SQL **197 PASS, 0 fail, 1 explicit skipped**; SDK .NET **19/19**, TypeScript **20/20**, web **3/3**, tooling **6/6**. Năm ID `ACC-OPS-001..005` và ba ID `ACC-UPGRADE-001..003` có proof local; mutation record scope `ACC-MUTATION-005` đã được kiểm chứng. Ca restore explicit chạy riêng 1/1 PASS local; rehearsal/upstream/DPAPI không phải CI E2E. [Hồ sơ toàn baseline](../evidence/SAPI-00-04/closeout.md).
 
 ## Trình tự và cách chia PR
 
@@ -56,9 +58,9 @@ Mỗi increment ưu tiên một PR từ nhánh mặc định mới nhất. Khi m
 
 Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào tài liệu. Sử dụng [acceptance matrix](../verification/acceptance-matrix.md), [evidence policy](../verification/evidence-policy.md) và [closeout template](../templates/increment-closeout.md).
 
-## Công việc tiếp theo có thể giao ngay
+## Sau closeout baseline
 
-**SAPI-04B** đã diễn tập nâng cấp và rollback OpenIddict với dữ liệu SQL có sẵn. Baseline bàn giao tiếp tục dùng các pin ổn định. Theo dõi kiểm chứng sau tích hợp và các hạng mục mở trong [runbook bàn giao](../operations/sapi-04b-handoff.md).
+Các increment SAPI-00A–04B đều **CLOSED** ở phạm vi đã duyệt. Việc tiếp theo là mở increment mới khi có nhu cầu, dựa trên [backlog bàn giao](../operations/sapi-04b-handoff.md#backlog-kỹ-thuật): native `503`/lost refresh ACK qua SQL/Kestrel, kiểm chứng ingress/forwarded headers, RTO/RPO/topology tại đích và các surface chưa bật. **Không hồi tố nâng LOCAL_VERIFIED lên CI_VERIFIED hoặc production acceptance.**
 
 ## Ngoài baseline hiện tại
 
