@@ -1,6 +1,6 @@
 ﻿# Administration API
 
-Contract 1.5.0 mở các POST JSON ở `/api/v1/Administration`. Caller cần bearer có `administration.read` và quyền Serenity `Administration:Security`. Administration scope cấp cùng API audience hiện tại. Warehouse tiếp tục yêu cầu scope Warehouse.
+Contract 1.6.0 mở các POST JSON ở `/api/v1/Administration`. Caller cần bearer có `administration.read` và quyền Serenity `Administration:Security`. Administration scope cấp cùng API audience hiện tại. Warehouse tiếp tục yêu cầu scope Warehouse.
 
 | Route | Operation ID | Payload |
 | --- | --- | --- |
@@ -41,3 +41,12 @@ Lệnh ghi cần thêm scope `administration.write`. Create, SetPassword và tha
 Field vắng trong Update giữ giá trị cũ. `Email: null` xóa email. Version cũ trả `409 AdministrationVersionConflict`. Tên reserved và self-disable/delete/SetPassword được bảo vệ. Delete vật lý dọn membership và direct permissions trong cùng giao dịch. Tham chiếu nghiệp vụ trả `409 UserInUse`. Credential mutation, deactivate hoặc delete thu hồi session qua account revision và cleanup queue hiện có.
 
 Mọi lệnh ghi có `x-safe-to-replay=false`. Timeout hoặc mất ACK để outcome ở trạng thái chưa biết. Client có thể đọc lại dữ liệu để đối soát trước khi gửi lệnh mới. Credential fields chỉ dùng cho request và bị loại khỏi định dạng chẩn đoán mặc định của DTO .NET.
+
+
+## Roles và membership
+
+`Role/Create` nhận RoleName. `Role/Update` nhận RoleId, Version và Entity.RoleName. Hai lệnh trả RoleId và Version. `Role/Delete` nhận RoleId và Version, trả object rỗng. RoleName được trim và duy nhất theo collation đã công bố. Delete trả `409 RoleInUse` khi còn membership.
+
+`UserRole/Update` nhận UserId, Version và RoleIds là toàn bộ tập mong muốn. Mảng rỗng xóa toàn bộ membership. ID trùng, không dương hoặc không tồn tại trả 400. Giới hạn 1.000 ID và 1 MiB. Thay đổi dùng UserVersion và trả UserId, Version mới.
+
+Role mutations và membership thay đổi kiểm raw grant sources cùng virtual role sources có implications. Validator xử lý implication một cấp theo Serenity. Các lệnh kiểm tại transaction, gồm cả role thêm và bỏ khỏi membership.
