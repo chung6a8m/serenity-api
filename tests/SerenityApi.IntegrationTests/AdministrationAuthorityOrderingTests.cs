@@ -157,6 +157,16 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
         var changesGeneration = operation is "UserRole/Update" or "UserPermission/Update" or "RolePermission/Update";
         Assert.Equal(initial.Generation + (tokenInvalid ? 0 : 1) + (mutationFirst && changesGeneration ? 1 : 0),
             after.Generation);
+        if (change == "grant authority")
+        {
+            using var current = await api.GetAsync("/api/v1/me", Cancellation);
+            Assert.Equal(HttpStatusCode.OK, current.StatusCode);
+            using var currentProfile = await ReadJson(current);
+            Assert.Contains(currentProfile.RootElement.GetProperty("Operations").EnumerateArray(),
+                capability => capability.GetString() == "AdminRolePermissionUpdate");
+            Assert.DoesNotContain(currentProfile.RootElement.GetProperty("Permissions").EnumerateArray(),
+                permission => permission.GetString() == "Warehouse:Read");
+        }
         using var subsequent = await Send(after.Version, subsequent: true);
         await AssertDenied(subsequent);
         Assert.Equal(after, await ReadSnapshot());
@@ -180,7 +190,8 @@ public sealed class AdministrationAuthorityOrderingTests(AdministrationOrderingF
                 "UserPermission/Update" => new { UserId = target.Id, Version = version, Permissions = new[] { new { PermissionKey = "Warehouse:Read", Granted = !subsequent } } },
                 "UserRole/Update" => new { UserId = target.Id, Version = version, RoleIds = new[] { targetRole } },
                 "RolePermission/Update" => new { RoleId = targetRole, Version = version,
-                    PermissionKeys = new[] { subsequent ? "Warehouse:Delete" : "Warehouse:Read" } },
+                    PermissionKeys = change == "grant authority" && mutationFirst && subsequent
+                        ? Array.Empty<string>() : new[] { "Warehouse:Read" } },
                 _ => throw new ArgumentOutOfRangeException(nameof(operation))
             };
             using var request = new HttpRequestMessage(HttpMethod.Post, path)
