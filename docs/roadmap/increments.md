@@ -267,7 +267,7 @@ Với mỗi increment, cập nhật [closeout](../templates/increment-closeout.m
 
 ## SAPI-05–07 — Mở rộng managed clients và Administration API/SDK
 
-**Ngày lập:** 05/12/2026; source base `d6777f6`. **Trạng thái:** Các increment từ SAPI-05A đến SAPI-07B có triển khai và bằng chứng local. Các increment sau tiếp tục theo kế hoạch. Đây là roadmap mở rộng, không mở lại các closeout 00–04.
+**Ngày lập:** 05/12/2026; source base `d6777f6`. **Trạng thái:** Các increment từ SAPI-05A đến SAPI-07C có triển khai và bằng chứng local. Các increment sau tiếp tục theo kế hoạch. Đây là roadmap mở rộng, không mở lại các closeout 00–04.
 
 Các cards mới nằm trong [implementation plan](../superpowers/plans/2026-12-05-managed-clients-and-administration.md); [spec/roadmap](managed-clients-and-administration.md) là nguồn phạm vi và contract decisions, [acceptance matrix mới](../verification/managed-clients-and-administration-acceptance.md) theo dõi 46 ID.
 
@@ -278,7 +278,7 @@ Các cards mới nằm trong [implementation plan](../superpowers/plans/2026-12-
 | 06A | `/me` current permissions/operations, OpenAPI và TS/.NET SDK. [Bằng chứng local](../evidence/SAPI-06A/closeout.md) | 05A |
 | 07A | Bootstrap root, admin scopes/policy, Version foundations, safe reads/catalog và SDK. [Bằng chứng local](../evidence/SAPI-07A/closeout.md) | 05A, 06A |
 | 07B | User CRUD/IsActive/SetPassword, credential/root/transaction safeguards. [Bằng chứng local](../evidence/SAPI-07B/closeout.md) | 07A |
-| 07C | Role CRUD và versioned whole-set user membership | 07B |
+| 07C | Role CRUD và versioned whole-set user membership. [Bằng chứng local](../evidence/SAPI-07C/closeout.md) | 07B |
 | 07D | Direct overrides, role grants, isolated target effective query | 07C |
 | 07E | SDK consumers độc lập, combined HTTP/SQL proof, upgrade/handoff | 05B, 07D |
 

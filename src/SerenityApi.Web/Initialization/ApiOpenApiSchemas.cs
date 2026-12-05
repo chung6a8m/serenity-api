@@ -85,6 +85,13 @@ internal static class ApiOpenApiSchemas
                 ("Skip", Int32(minimum: 0)),
                 ("Take", Int32(minimum: 1, maximum: 200)),
                 ("More", Boolean())), "Entities", "Skip", "Take", "More"),
+            ["AdminRoleCreateRequest"] = Require(Object(("RoleName", Text(maxLength: 100))), "RoleName"),
+            ["AdminRolePatch"] = Require(Object(("RoleName", Text(maxLength: 100))), "RoleName"),
+            ["AdminRoleUpdateRequest"] = Require(Object(("RoleId", Int32(1)), ("Version", Text("uuid")),
+                ("Entity", Ref("AdminRolePatch"))), "RoleId", "Version", "Entity"),
+            ["AdminRoleDeleteRequest"] = Require(Object(("RoleId", Int32(1)), ("Version", Text("uuid"))), "RoleId", "Version"),
+            ["AdminRoleVersionResponse"] = Require(Object(("RoleId", Int32(1)), ("Version", Text("uuid"))), "RoleId", "Version"),
+            ["AdminUserRoleUpdateRequest"] = AdminAssociation("UserId", "RoleIds", Unique(ArrayOf(Int32(1), maxItems: 1000))),
             ["AdminUserCreateRequest"] = Require(Object(("Username", Text(maxLength: 100)),
                 ("DisplayName", Text(maxLength: 100)), ("Email", Nullable(Text(maxLength: 100))),
                 ("InitialPassword", SensitivePassword())), "Username", "DisplayName", "InitialPassword"),
@@ -230,6 +237,12 @@ internal static class ApiOpenApiSchemas
     }
 
     private static JsonObject Contains(string value) => new() { ["contains"] = new JsonObject { ["const"] = value } };
+
+    private static JsonObject Unique(JsonObject array)
+    {
+        array["uniqueItems"] = true;
+        return array;
+    }
 
     private static JsonObject SensitivePassword()
     {

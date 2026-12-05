@@ -16,11 +16,24 @@ internal static class ApiOpenApiDocument
 {
     private sealed record Operation(string Id, string Response, bool SafeToReplay,
         string? Request = null, bool CanReturnNotFound = false, bool Warehouse = false, Type? BodyType = null,
-        string? Conflict = null, bool Administration = false);
+        string? Conflict = null, bool Administration = false, bool AssociationWrite = false);
 
     // The catalog specializes native request and response types at this HTTP boundary.
     private static readonly Dictionary<(Type Controller, string Action), Operation> Operations = new()
     {
+        [(typeof(AdministrationRoleWriteEndpoint), nameof(AdministrationRoleWriteEndpoint.CreateRole))] =
+            new("AdminRoleCreate", "AdminRoleVersionResponse", false, "AdminRoleCreateRequest", BodyType: typeof(AdminRoleCreateRequest),
+                Administration: true, Conflict: "DuplicateRoleName."),
+        [(typeof(AdministrationRoleWriteEndpoint), nameof(AdministrationRoleWriteEndpoint.UpdateRole))] =
+            new("AdminRoleUpdate", "AdminRoleVersionResponse", false, "AdminRoleUpdateRequest", BodyType: typeof(AdminRoleUpdateRequest),
+                Administration: true, Conflict: "AdministrationVersionConflict or DuplicateRoleName.", CanReturnNotFound: true),
+        [(typeof(AdministrationRoleWriteEndpoint), nameof(AdministrationRoleWriteEndpoint.DeleteRole))] =
+            new("AdminRoleDelete", "EmptyResponse", false, "AdminRoleDeleteRequest", BodyType: typeof(AdminRoleDeleteRequest),
+                Administration: true, Conflict: "AdministrationVersionConflict or RoleInUse.", CanReturnNotFound: true),
+        [(typeof(AdministrationRoleWriteEndpoint), nameof(AdministrationRoleWriteEndpoint.UpdateUserRoles))] =
+            new("AdminUserRoleUpdate", "AdminUserVersionResponse", false, "AdminUserRoleUpdateRequest",
+                BodyType: typeof(AdminUserRoleUpdateRequest), Administration: true, AssociationWrite: true,
+                Conflict: "AdministrationVersionConflict or AssociationSetTooLarge.", CanReturnNotFound: true),
         [(typeof(AdministrationUserWriteEndpoint), nameof(AdministrationUserWriteEndpoint.Create))] =
             new("AdminUserCreate", "AdminUserVersionResponse", false, "AdminUserCreateRequest", BodyType: typeof(AdminUserCreateRequest),
                 Administration: true, Conflict: "DuplicateUsername."),
@@ -151,7 +164,7 @@ internal static class ApiOpenApiDocument
             ["info"] = new JsonObject
             {
                 ["title"] = "Serenity API",
-                ["version"] = "1.5.0",
+                ["version"] = "1.6.0",
                 ["description"] = "Development v1 HTTP contract. Warehouse JSON requests have a configurable body size limit (16 KiB by default). " +
                     "A method unsupported by a published route receives 405 with Allow. OAuth/OIDC has its own protocol contract."
             },
@@ -198,7 +211,8 @@ internal static class ApiOpenApiDocument
                 required.Permissions.Length == 1
                 ? "The bearer lacks Warehouse scope or read permission."
                 : "The bearer lacks Warehouse scope, read permission, or permission for this operation.";
-            responses[413] = operation.Administration ? "The request body exceeds 64 KiB." :
+            responses[413] = operation.AssociationWrite ? "The request body exceeds 1 MiB." :
+                operation.Administration ? "The request body exceeds 64 KiB." :
                 "The request body exceeds the configured Warehouse JSON byte limit.";
         }
         if (operation.CanReturnNotFound)

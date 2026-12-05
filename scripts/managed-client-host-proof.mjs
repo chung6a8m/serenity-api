@@ -11,7 +11,8 @@ import { join, resolve } from 'node:path';
 
 if (!process.argv[2]) throw new Error('Pass the directory of playwright-core 1.57.0.');
 const sdkProof = process.argv.includes('--sdk');
-const adminRead = process.argv.includes('--admin-read');
+const adminRoles = process.argv.includes('--admin-roles');
+const adminRead = adminRoles || process.argv.includes('--admin-read');
 const { chromium } = createRequire(import.meta.url)(resolve(process.argv[2]));
 const scratch = await mkdtemp(join(tmpdir(), 'sapi-managed-'));
 const hostDll = resolve('src/SerenityApi.Web/bin/Debug/net10.0/SerenityApi.Web.dll');
@@ -184,6 +185,7 @@ try {
   if (adminRead) {
     register(3, 'admin-reader', 'Native', 'http://127.0.0.1/callback');
     env.Authentication__Clients__3__AllowedScopes__0 = 'administration.read';
+    if (adminRoles) env.Authentication__Clients__3__AllowedScopes__1 = 'administration.write';
     env.PermissionService__SuperAdmins = 'admin';
   }
 
@@ -313,7 +315,8 @@ try {
     stage = 'admin-only authorization, refresh and generated TypeScript reads';
     const adminContext = await browser.newContext({ ignoreHTTPSErrors: true });
     try {
-      const adminRequest = authorization(authority, 'admin-reader', native + '/callback', 'S256', 'administration.read offline_access');
+      const scopes = adminRoles ? 'administration.read administration.write offline_access' : 'administration.read offline_access';
+      const adminRequest = authorization(authority, 'admin-reader', native + '/callback', 'S256', scopes);
       const adminGrant = await grant(adminContext, adminRequest, 'admin', rootPassword);
       const exchanged = await adminContext.request.post(tokenUrl, { form: adminGrant.form });
       const credentials = checkTokens({ status: exchanged.status(), json: await exchanged.json() });
@@ -337,6 +340,30 @@ try {
       assert.equal(users.Entities.some(user => user.Username === 'admin' && user.IsActive), true);
       assert.equal(users.Entities.some(user => Object.hasOwn(user, 'PasswordHash')), false);
       await assert.rejects(caller.warehouseList({}), error => error instanceof ApiError && error.status === 403);
+      if (adminRoles) {
+        stage = 'TypeScript membership List to Update with one thousand roles';
+        sql(database, `
+          ;WITH rows AS (
+            SELECT TOP (1000) ROW_NUMBER() OVER (ORDER BY a.object_id, b.object_id) n
+            FROM sys.all_objects a CROSS JOIN sys.all_objects b
+          )
+          INSERT dbo.Roles (RoleName) SELECT CONCAT('Typed membership fixture ', n) FROM rows;
+          INSERT dbo.UserRoles (UserId, RoleId)
+          SELECT owner.UserId, role.RoleId FROM dbo.Users owner CROSS JOIN dbo.Roles role
+          WHERE owner.Username = 'admin' AND role.RoleName LIKE 'Typed membership fixture %';
+        `);
+        const root = users.Entities.find(user => user.Username === 'admin');
+        const source = await caller.adminUserRoleList({ UserId: root.UserId });
+        assert.equal(source.RoleIds.length, 1000);
+        const reader = (await caller.adminUserList({ Search: 'sapi-managed-reader' })).Entities[0];
+        const initial = await caller.adminUserRoleList({ UserId: reader.UserId });
+        const updated = await caller.adminUserRoleUpdate({ UserId: reader.UserId,
+          Version: initial.Version, RoleIds: source.RoleIds });
+        const after = await caller.adminUserRoleList({ UserId: reader.UserId });
+        assert.equal(after.Version === updated.Version && after.Version !== initial.Version, true);
+        assert.deepEqual(after.RoleIds, source.RoleIds);
+        console.log('TypeScript SDK List to Update verified the complete 1000-role set.');
+      }
       console.log('Managed admin-only TypeScript SDK proved bootstrap, refresh, /me, user list and Warehouse denial.');
     } finally {
       await adminContext.close();
