@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 
 if (!process.argv[2]) throw new Error('Pass the directory of playwright-core 1.57.0.');
 const sdkProof = process.argv.includes('--sdk');
+const ingressProof = process.argv.includes('--ingress-proof');
 const nativeRefreshLostAck = process.argv.includes('--native-refresh-lost-ack');
 const packedConsumers = process.argv.includes('--packed-consumers');
 const adminPermissions = packedConsumers || process.argv.includes('--admin-permissions');
@@ -98,9 +99,17 @@ function command(args, override = {}, input, executable = hostDll) {
   return result.stdout;
 }
 
-async function startHost() {
-  host = spawn('dotnet', [hostDll, '--urls', 'https://127.0.0.1:0'], {
-    env, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
+async function stopHost() {
+  if (host && host.exitCode === null && host.signalCode === null) {
+    const exited = once(host, 'exit');
+    host.kill();
+    await exited;
+  }
+}
+
+async function startHost(scheme = 'https', override = {}) {
+  host = spawn('dotnet', [hostDll, '--urls', scheme + '://127.0.0.1:0'], {
+    env: { ...env, ...override }, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
   });
   return new Promise((resolveAuthority, reject) => {
     let output = '';
@@ -109,7 +118,7 @@ async function startHost() {
     host.once('exit', () => { clearTimeout(timeout); reject(new Error('host exited before listening')); });
     host.stdout.setEncoding('utf8').on('data', chunk => {
       output = (output + chunk).slice(-4096);
-      const match = /Now listening on: (https:\/\/127\.0\.0\.1:\d+)/.exec(output);
+      const match = /Now listening on: (https?:\/\/127\.0\.0\.1:\d+)/.exec(output);
       if (match) {
         clearTimeout(timeout);
         resolveAuthority(match[1]);
@@ -171,7 +180,7 @@ function checkTokens(result) {
 async function runProof() {
   stage = 'certificates and managed manifest';
   const tls = await certificate('tls', 'digitalSignature,keyEncipherment', ['subjectAltName=IP:127.0.0.1']);
-  if (!sdkProof && !packedConsumers && !nativeRefreshLostAck) {
+  if (!sdkProof && !packedConsumers && !nativeRefreshLostAck && !ingressProof) {
     env.Kestrel__Certificates__Default__Path = tls.pfx;
     env.Kestrel__Certificates__Default__Password = pfxPassword;
   }
@@ -274,6 +283,48 @@ async function runProof() {
   `);
 
   stage = 'Kestrel and Chrome';
+  if (ingressProof) {
+    stage = 'one-hop ingress proof';
+    browser = await chromium.launch({ channel: 'chrome', headless: true });
+    const { verifyIngress } = await import('./ingress-login-quota-proof.mjs');
+    const expectedSubject = Number(sql(database, "SELECT UserId FROM dbo.Users WHERE Username = 'sapi-managed-reader';"));
+    assert.equal(Number.isSafeInteger(expectedSubject) && expectedSubject > 0, true);
+    await verifyIngress({ scratch, browser, startHost, stopHost, username, password, expectedSubject,
+      nativeCallback: native + '/callback',
+      async authorise(context, origin, redirect, user, credential) {
+        return (await grant(context, authorization(origin, 'native-client', redirect), user, credential)).form;
+      },
+      swap: process.argv.includes('--swap-sources'),
+      browserLogins: () => Number(sql(database, 'SELECT COUNT(*) FROM auth.BrowserLoginSessions;')),
+      validateInvalidSettings(configuration) {
+        for (const [setting, value] of [['Ingress__TrustedProxy', ''], ['Ingress__PublicOrigin', 'http://localhost'],
+          ['ASPNETCORE_FORWARDEDHEADERS_ENABLED', 'true']]) {
+          const result = spawnSync('dotnet', [hostDll, '--urls', 'http://127.0.0.1:0'], {
+            env: { ...env, ...configuration, [setting]: value }, timeout: 10_000, encoding: 'utf8', windowsHide: true,
+          });
+          assert.equal(Number.isInteger(result.status) && result.status !== 0 &&
+            /InvalidOperationException: (?:Ingress requires|Explicit ingress requires)/.test(result.stderr ?? ''), true);
+        }
+      },
+      seedUsers() {
+        return ['source-a', 'source-b', 'shared-account'].map(role => {
+          const user = 'sapi-ingress-' + role;
+          const credential = randomBytes(32).toString('base64url');
+          const salt = randomBytes(5).toString('hex');
+          const hash = createHash('sha512').update(credential + salt).digest('base64').replace(/=+$/, '');
+          sql(database, `
+            INSERT dbo.Users (Username, NormalizedUsername, DisplayName, Source, PasswordHash, PasswordSalt,
+              InsertDate, InsertUserId, IsActive)
+            VALUES ('${user}', '${user.toUpperCase()}', 'Ingress proof', 'site', '${hash}', '${salt}', SYSUTCDATETIME(), 1, 1);
+          `);
+          return { username: user, password: credential };
+        });
+      },
+    });
+    console.log(JSON.stringify({ Result: 'PASS', Browser: browser.version(),
+      SqlVersion: sql(database, "SELECT CONVERT(nvarchar(30),SERVERPROPERTY('ProductVersion'));") }));
+    return;
+  }
   const authority = await startHost();
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   if (nativeRefreshLostAck) {
@@ -581,11 +632,7 @@ try {
   process.exitCode = 1;
 } finally {
   await browser?.close();
-  if (host && host.exitCode === null && host.signalCode === null) {
-    const exited = once(host, 'exit');
-    host.kill();
-    await exited;
-  }
+  await stopHost();
   await Promise.all(servers.map(server => new Promise(done => server.close(done))));
   if (created) sql('master', 'ALTER DATABASE [' + database + '] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [' + database + '];');
   await rm(scratch, { recursive: true, force: true });

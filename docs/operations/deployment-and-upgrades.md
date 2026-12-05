@@ -33,7 +33,7 @@ Các thành phần baseline và phần phụ thuộc triển khai tại đích �
 
 | Thành phần | Trách nhiệm | Tính bền vững |
 | --- | --- | --- |
-| Reverse proxy/TLS ingress tại đích | Chưa triển khai/kiểm chứng topology proxy; managed proof dùng Kestrel HTTPS loopback | Cần cấu hình proxy tin cậy, host allowlist, request limits và gia hạn TLS trước khi mở traffic qua ingress |
+| Reverse proxy/TLS ingress tại đích | Một hop từ proxy HTTPS tới Kestrel đã có bằng chứng local. Topology đích cần kiểm riêng. [Closeout ingress](../evidence/ingress-login-quota/closeout.md) | Cần cấu hình proxy tin cậy, host allowlist, request limits và gia hạn TLS trước khi mở traffic qua ingress |
 | ASP.NET Core host | OpenIddict server/validation, native Serenity API, login UI | Binary/image bất biến theo release; không coi filesystem tạm là kho dữ liệu |
 | Schema `dbo` của ứng dụng/Serene | Users/roles/permissions, Warehouse, account security revision và queue thu hồi | FluentMigrator quản lý; nằm trong cùng SQL backup với `auth` |
 | Schema `auth` qua `AuthDbContext` | OpenIddict application/scope/authorization/token, `TokenFamilies`, `BrowserLoginSessions` và `ManagedClients` | EF Core quản lý; dữ liệu giữ qua restart và cùng điểm backup với `dbo` |
@@ -65,7 +65,9 @@ Runtime cần kiểm tra cấu hình bắt buộc khi khởi động và dừng 
 
 Chỉ tin forwarded headers từ proxy/network đã cấu hình. Scheme/host gốc phải được khôi phục trước các thành phần phụ thuộc vào URL công khai, để authorization redirect và kiểm tra transport security nhận đúng HTTPS. Không tắt yêu cầu HTTPS của OpenIddict production để che lỗi proxy. Nguồn: [OpenIddict ASP.NET Core integration][oidc-aspnet], [ASP.NET Core trên Linux][linux-hosting].
 
-**Điều kiện mở login qua ingress.** Profile proof SAPI-01A tính quota theo `HttpContext.Connection.RemoteIpAddress` trong từng tiến trình. Nếu host chỉ thấy IP proxy, mọi login qua proxy đó sẽ dùng cùng quota. Trước khi mở login ra internet qua ingress, cấu hình Forwarded Headers Middleware trước kiểm tra HTTPS, xác thực và giới hạn đăng nhập. Chỉ nhận forwarded headers từ proxy hoặc dải mạng tin cậy với số hop đúng theo topology. Kiểm chứng trên ingress thật rằng hai nguồn client có quota độc lập và header tự khai từ nguồn không tin cậy không đổi địa chỉ dùng để tính quota. Trạng thái ingress cho login hiện là `NOT_VERIFIED`. [Hướng dẫn ASP.NET Core 10 về proxy và load balancer](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0)
+**Điều kiện mở login qua ingress.** Profile proof SAPI-01A tính quota theo `HttpContext.Connection.RemoteIpAddress` trong từng tiến trình. Nếu host chỉ thấy IP proxy, mọi login qua proxy đó sẽ dùng cùng quota. Trước khi mở login ra internet qua ingress, cấu hình Forwarded Headers Middleware trước kiểm tra HTTPS, xác thực và giới hạn đăng nhập. Chỉ nhận forwarded headers từ proxy hoặc dải mạng tin cậy với số hop đúng theo topology. Kiểm chứng trên ingress thật rằng hai nguồn client có quota độc lập và header tự khai từ nguồn không tin cậy không đổi địa chỉ dùng để tính quota. Một proxy và một host trên laptop đã đạt `LOCAL_VERIFIED`. Topology ingress tại đích giữ `NOT_VERIFIED`. [Closeout ingress](../evidence/ingress-login-quota/closeout.md) · [Hướng dẫn ASP.NET Core 10 về proxy và load balancer](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0)
+
+Managed host bật cấu hình một hop bằng `Ingress__Enabled=true`, `Ingress__TrustedProxy=<IP của socket upstream proxy>` và `Ingress__PublicOrigin=<HTTPS origin gồm cổng nếu cần>`. Proxy lọc forwarded metadata do client gửi và tạo giá trị từ socket/TLS cùng authority đã kiểm. Kestrel từ chối request từ peer khác, metadata thiếu hoặc hơn một hop, và effective scheme/authority không khớp. Chạy backend trên interface riêng dành cho proxy. Forwarded Headers Middleware dùng cấu hình này riêng. Khi opt-in giữ mặc định tắt, managed direct HTTPS tiếp tục dùng đường hiện có. [Cấu hình ingress](../../src/SerenityApi.Web/Initialization/IngressForwarding.cs)
 
 Biên HTTP hiện có trong [`Program`](../../src/SerenityApi.Web/Initialization/Program.cs) và [`ApiHttpBoundary`](../../src/SerenityApi.Web/Initialization/ApiHttpBoundary.cs): kiểm HTTPS, CORS, authentication/authorization và API error mapping. API chọn bearer scheme tường minh; giao diện đăng nhập dùng cookie. [Proof 02A](../evidence/SAPI-02A/closeout.md) giữ provenance của các kiểm chứng cookie/bearer/CSRF; khi thêm middleware proxy phải kiểm lại thứ tự và hành vi trên topology mới.
 
@@ -207,7 +209,7 @@ Các lựa chọn sau **đã được chốt cho baseline**, không còn là câ
 Các quyết định/kiểm chứng còn lại phụ thuộc nhu cầu sản phẩm và môi trường đích:
 
 - Nhà cung cấp, OS/distro, database version/edition/license, TLS/domain và topology một hay nhiều instance; một host vẫn là baseline đã thử.
-- Ingress/forwarded headers theo proxy/hop thực tế, host allowlist và login quota theo nguồn; kiểm trước khi mở login qua ingress.
+- Xác nhận trust, host allowlist và login quota trên proxy/hop thực tế trước khi mở login qua ingress. [Proof một hop trên laptop](../evidence/ingress-login-quota/closeout.md)
 - Identity/ACL thực cho migration, runtime, PFX, DP ring, backup và log sink; bootstrap tài khoản/quyền và cách cấp bí mật ở môi trường đích.
 - RPO/RTO, lịch/retention backup, key/token tombstones và audit; diễn tập recovery tại đích, người sở hữu cảnh báo và quy trình xử lý sự cố.
 - Giới hạn tải, rate limit, timeout và nhu cầu load/soak; multi-host cần proof riêng cho shared keys, migration, invalidation và worker.
