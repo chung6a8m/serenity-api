@@ -13,8 +13,16 @@ internal static class ApiOperationCapabilities
     private static readonly Requirements WarehouseRead = new([ProofAuthentication.WarehouseScope], [WarehousePermissionKeys.Read]);
     private static readonly Requirements AdministrationRead = new([ProofAuthentication.AdministrationReadScope],
         [PermissionKeys.Security]);
+    private static readonly Requirements AdministrationWrite = new(
+        [ProofAuthentication.AdministrationReadScope, ProofAuthentication.AdministrationWriteScope], [PermissionKeys.Security]);
+    private static readonly Requirements AdministrationCredentials = new(AdministrationWrite.Scopes,
+        [PermissionKeys.Security, PermissionKeys.Credentials]);
     private static readonly IReadOnlyDictionary<string, Requirements> Operations = new Dictionary<string, Requirements>(StringComparer.Ordinal)
     {
+        ["AdminUserCreate"] = AdministrationCredentials,
+        ["AdminUserUpdate"] = AdministrationWrite,
+        ["AdminUserDelete"] = AdministrationWrite,
+        ["AdminUserSetPassword"] = AdministrationCredentials,
         ["AdminUserList"] = AdministrationRead,
         ["AdminUserRetrieve"] = AdministrationRead,
         ["AdminRoleList"] = AdministrationRead,

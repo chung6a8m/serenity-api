@@ -1,9 +1,12 @@
 ﻿using SerenityApi.Authentication;
+using Serenity.Extensions;
+using OpenIddict.Abstractions;
 using System.Security.Claims;
 
 namespace SerenityApi.Administration;
 
-internal sealed class AdministrationWriteGuard(TargetPermissionEvaluator evaluator, TimeProvider clock)
+internal sealed class AdministrationWriteGuard(TargetPermissionEvaluator evaluator, TimeProvider clock,
+    IOptions<PermissionGrantOptions> grantOptions, ITextLocalizer localizer, IUserGrantedPermissionsProvider granted)
 {
     internal static void LockAdministration(IUnitOfWork unitOfWork)
     {
@@ -19,21 +22,37 @@ internal sealed class AdministrationWriteGuard(TargetPermissionEvaluator evaluat
             """);
     }
 
-    internal async Task EnsureAsync(IUnitOfWork unitOfWork, ClaimsPrincipal caller, bool credentials,
+    internal sealed record Actor(int Id, IPermissionService Permissions, IPermissionGrantValidator Grants)
+    {
+        internal void RequireCredentials()
+        {
+            if (!Permissions.HasPermission(PermissionKeys.Credentials))
+                throw AccessDenied();
+        }
+    }
+
+    internal async Task<Actor> EnsureAsync(IUnitOfWork unitOfWork, ClaimsPrincipal caller, bool credentials,
         CancellationToken cancellationToken)
     {
+        if (!caller.HasScope(ProofAuthentication.AdministrationReadScope) ||
+            !caller.HasScope(ProofAuthentication.AdministrationWriteScope))
+            throw AccessDenied();
         LockAdministration(unitOfWork);
         await WarehouseWriteGuard.EnsureAsync(unitOfWork, caller, clock, cancellationToken);
         await SecurityAuthorityUnavailableException.ReadAsync(async () =>
         {
-            await SqlMapper.QueryAsync<long>(unitOfWork.Connection,
+            return (await SqlMapper.QueryAsync<long>(unitOfWork.Connection,
                 "SELECT Generation FROM dbo.PermissionGeneration WITH (HOLDLOCK) WHERE Id = 1",
-                cancellationToken: cancellationToken);
-            return true;
+                cancellationToken: cancellationToken)).Single();
         });
         var permissions = evaluator.ForPrincipal(caller);
         if (!permissions.HasPermission(PermissionKeys.Security) ||
             (credentials && !permissions.HasPermission(PermissionKeys.Credentials)))
-            throw new ValidationError("AccessDenied", null, "The requested administration operation is forbidden.");
+            throw AccessDenied();
+        var actorId = int.Parse(caller.FindFirstValue(ClaimTypes.NameIdentifier)!, System.Globalization.CultureInfo.InvariantCulture);
+        return new(actorId, permissions, evaluator.GrantPolicy(caller, permissions, grantOptions, localizer, granted));
     }
+
+    private static ValidationError AccessDenied() =>
+        new("AccessDenied", null, "The requested administration operation is forbidden.");
 }

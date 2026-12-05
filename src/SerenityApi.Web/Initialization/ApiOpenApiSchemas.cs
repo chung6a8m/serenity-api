@@ -85,6 +85,17 @@ internal static class ApiOpenApiSchemas
                 ("Skip", Int32(minimum: 0)),
                 ("Take", Int32(minimum: 1, maximum: 200)),
                 ("More", Boolean())), "Entities", "Skip", "Take", "More"),
+            ["AdminUserCreateRequest"] = Require(Object(("Username", Text(maxLength: 100)),
+                ("DisplayName", Text(maxLength: 100)), ("Email", Nullable(Text(maxLength: 100))),
+                ("InitialPassword", SensitivePassword())), "Username", "DisplayName", "InitialPassword"),
+            ["AdminUserSetPasswordRequest"] = Require(Object(("UserId", Int32(1)), ("Version", Text("uuid")),
+                ("NewPassword", SensitivePassword())), "UserId", "Version", "NewPassword"),
+            ["AdminUserUpdateRequest"] = Require(Object(("UserId", Int32(1)), ("Version", Text("uuid")),
+                ("Entity", Ref("AdminUserPatch"))), "UserId", "Version", "Entity"),
+            ["AdminUserPatch"] = Object(("Username", Text(maxLength: 100)), ("DisplayName", Text(maxLength: 100)),
+                ("Email", Nullable(Text(maxLength: 100))), ("IsActive", Boolean())),
+            ["AdminUserDeleteRequest"] = Require(Object(("UserId", Int32(1)), ("Version", Text("uuid"))), "UserId", "Version"),
+            ["AdminUserVersionResponse"] = Require(Object(("UserId", Int32(1)), ("Version", Text("uuid"))), "UserId", "Version"),
             ["AdminUserListRequest"] = Object(("Skip", Nullable(Int32(0, int.MaxValue - 201))), ("Take", Nullable(Int32(1, 200))),
                 ("Search", Nullable(Text(maxLength: 100))), ("Sort", Nullable(ArrayOf(Text(maxLength: 24), maxItems: 3))),
                 ("IsActive", Nullable(Boolean())), ("RoleId", Nullable(Int32(1)))),
@@ -219,6 +230,14 @@ internal static class ApiOpenApiSchemas
     }
 
     private static JsonObject Contains(string value) => new() { ["contains"] = new JsonObject { ["const"] = value } };
+
+    private static JsonObject SensitivePassword()
+    {
+        var schema = Text(maxLength: 1024);
+        schema["writeOnly"] = true;
+        schema["x-sensitive"] = true;
+        return schema;
+    }
 
     private static JsonObject AdminPage(string entity) => Require(Object(("Entities", ArrayOf(Ref(entity), maxItems: 200)),
         ("Skip", Int32(0)), ("Take", Int32(1, 200)), ("More", Boolean()), ("TotalCount", Int32(0))),

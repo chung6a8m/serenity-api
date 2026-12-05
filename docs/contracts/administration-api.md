@@ -1,6 +1,6 @@
 ﻿# Administration API
 
-Contract 1.4.0 mở các POST JSON ở `/api/v1/Administration`. Caller cần bearer có `administration.read` và quyền Serenity `Administration:Security`. Administration scope cấp cùng API audience hiện tại. Warehouse tiếp tục yêu cầu scope Warehouse.
+Contract 1.5.0 mở các POST JSON ở `/api/v1/Administration`. Caller cần bearer có `administration.read` và quyền Serenity `Administration:Security`. Administration scope cấp cùng API audience hiện tại. Warehouse tiếp tục yêu cầu scope Warehouse.
 
 | Route | Operation ID | Payload |
 | --- | --- | --- |
@@ -25,3 +25,19 @@ Body giới hạn 64 KiB. Input JSON strict từ chối field ngoài contract v�
 Đặt `PermissionService:SuperAdmins` rõ ràng trước khi chạy managed host với client có scope administration. Nếu cấu hình nhiều tên, đặt `Administration:BootstrapUsername` bằng một tên trong tập đó. Chạy migrations rồi dùng `dotnet $sapiHost --bootstrap-admin` để provision qua prompt ẩn hoặc stdin từ kênh secret. Lệnh dùng modern password hashing hiện có và có thể khởi tạo system user chưa có mật khẩu. Chạy lại báo trạng thái đã khởi tạo và giữ credential hiện tại. Khi root chưa sẵn, readiness và protocol/admin traffic của managed deployment trả 503.
 
 `Version` được backfill bởi migration và được cập nhật bởi SQL triggers cho profile, credential, role membership và quyền gán. Constraint RoleName so sánh không phân biệt hoa thường theo `Latin1_General_100_CI_AS` sau trim. Sửa tên trùng có chủ đích trước khi migrate. [Runbook managed clients](../operations/managed-clients.md)
+
+
+## Vòng đời user
+
+Lệnh ghi cần thêm scope `administration.write`. Create, SetPassword và thay đổi Username/Email cần `Administration:Credentials`.
+
+| Lệnh | Request | Response |
+| --- | --- | --- |
+| `User/Create` | Username, DisplayName, Email tùy chọn, InitialPassword | UserId, Version |
+| `User/Update` | UserId, Version, Entity với Username, DisplayName, Email, IsActive tùy chọn | UserId, Version |
+| `User/SetPassword` | UserId, Version, NewPassword | UserId, Version |
+| `User/Delete` | UserId, Version | Object rỗng |
+
+Field vắng trong Update giữ giá trị cũ. `Email: null` xóa email. Version cũ trả `409 AdministrationVersionConflict`. Tên reserved và self-disable/delete/SetPassword được bảo vệ. Delete vật lý dọn membership và direct permissions trong cùng giao dịch. Tham chiếu nghiệp vụ trả `409 UserInUse`. Credential mutation, deactivate hoặc delete thu hồi session qua account revision và cleanup queue hiện có.
+
+Mọi lệnh ghi có `x-safe-to-replay=false`. Timeout hoặc mất ACK để outcome ở trạng thái chưa biết. Client có thể đọc lại dữ liệu để đối soát trước khi gửi lệnh mới. Credential fields chỉ dùng cho request và bị loại khỏi định dạng chẩn đoán mặc định của DTO .NET.
