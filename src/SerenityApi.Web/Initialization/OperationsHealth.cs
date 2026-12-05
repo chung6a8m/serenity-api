@@ -17,7 +17,7 @@ internal sealed class OperationsHealth(IConfiguration configuration, ILogger<Ope
             statusCode: ready ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
     }
 
-    internal async Task<bool> DatabaseReadyAsync(CancellationToken cancellationToken)
+    internal async Task<bool> DatabaseReadyAsync(bool administrationReads, bool administrationWrites, CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(5));
@@ -38,7 +38,13 @@ internal sealed class OperationsHealth(IConfiguration configuration, ILogger<Ope
                     )
                     THROW 51044, 'Security database readiness preconditions failed.', 1;
                 SELECT TOP (0) SecurityRevision, IsActive, Version FROM dbo.Users;
-                SELECT TOP (0) RoleId, Version FROM dbo.Roles;
+                IF @administrationReads = 1
+                BEGIN
+                    SELECT TOP (0) RoleId, Version FROM dbo.Roles;
+                    SELECT TOP (0) UserId, RoleId FROM dbo.UserRoles;
+                    SELECT TOP (0) UserId, PermissionKey, Granted FROM dbo.UserPermissions;
+                    SELECT TOP (0) RoleId, PermissionKey FROM dbo.RolePermissions;
+                END;
                 SELECT TOP (0) ClientId, ApplicationId, Generation FROM auth.ManagedClients;
                 SELECT TOP (0) * FROM dbo.PermissionGeneration;
                 SELECT TOP (0) * FROM dbo.Warehouses;
@@ -69,7 +75,29 @@ internal sealed class OperationsHealth(IConfiguration configuration, ILogger<Ope
                     WHERE COALESCE(HAS_PERMS_BY_NAME(required.ObjectName, 'OBJECT', required.PermissionName), 0) <> 1
                 )
                     THROW 51045, 'Required security or business write permissions are unavailable.', 1;
+
+                IF @administrationWrites = 1 AND EXISTS (
+                    SELECT 1
+                    FROM (VALUES
+                        (N'dbo.Users', N'INSERT'),
+                        (N'dbo.Users', N'DELETE'),
+                        (N'dbo.Roles', N'INSERT'),
+                        (N'dbo.Roles', N'UPDATE'),
+                        (N'dbo.Roles', N'DELETE'),
+                        (N'dbo.UserRoles', N'INSERT'),
+                        (N'dbo.UserRoles', N'DELETE'),
+                        (N'dbo.UserPermissions', N'INSERT'),
+                        (N'dbo.UserPermissions', N'DELETE'),
+                        (N'dbo.RolePermissions', N'INSERT'),
+                        (N'dbo.RolePermissions', N'DELETE'),
+                        (N'dbo.AdministrationAudit', N'INSERT')
+                    ) AS required(ObjectName, PermissionName)
+                    WHERE COALESCE(HAS_PERMS_BY_NAME(required.ObjectName, 'OBJECT', required.PermissionName), 0) <> 1
+                )
+                    THROW 51045, 'Required administration write permissions are unavailable.', 1;
                 """;
+            command.Parameters.Add("@administrationReads", SqlDbType.Bit).Value = administrationReads;
+            command.Parameters.Add("@administrationWrites", SqlDbType.Bit).Value = administrationWrites;
             await command.ExecuteNonQueryAsync(deadline.Token);
             if (Interlocked.Exchange(ref databaseUnavailable, 0) != 0)
                 logger.LogInformation("Security database readiness recovered.");

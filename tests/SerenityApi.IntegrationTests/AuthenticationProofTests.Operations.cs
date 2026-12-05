@@ -90,7 +90,12 @@ public sealed partial class AuthenticationProofTests
                 })));
             using var client = host.CreateClient();
             await AssertProbe(client, "/health/ready", HttpStatusCode.OK, "ok");
-            foreach (var (permission, table) in new[] { ("INSERT", "auth.OpenIddictTokens"), ("UPDATE", "auth.TokenFamilies") })
+            foreach (var (permission, table) in new[]
+            {
+                ("INSERT", "auth.OpenIddictTokens"), ("UPDATE", "auth.TokenFamilies"),
+                ("INSERT", "dbo.AdministrationAudit"), ("DELETE", "dbo.UserRoles"),
+                ("SELECT", "dbo.RolePermissions")
+            })
             {
                 await ExecuteAsync($"DENY {permission} ON OBJECT::{table} TO [{login}];");
                 await AssertProbe(client, "/health/live", HttpStatusCode.OK, "ok");
