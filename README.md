@@ -2,6 +2,8 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
+**Roadmap tiếp theo: [SAPI-05–07 — Managed clients và Administration API/SDK](docs/roadmap/managed-clients-and-administration.md)**, lập 05/12/2026 trên HEAD `d6777f6`: đăng ký web/native client cho managed host, `/me` operation capabilities và quản trị User/Role/Permission. Tám increment **NOT_STARTED**, 46 acceptance IDs **NOT_VERIFIED**; đây là kế hoạch, chưa phải chức năng đã triển khai. [Plan giao Codex](docs/superpowers/plans/2026-12-05-managed-clients-and-administration.md).
+
 **[Baseline SAPI-00–04 đã CLOSED](docs/evidence/SAPI-00-04/closeout.md)** — 05/12/2026, trong phạm vi Development/synthetic một host (không phải production). [SAPI-04 milestone](docs/evidence/SAPI-04/closeout.md) đóng sau PR [#13](https://github.com/chung6a8m/serenity-api/pull/13) và [#14](https://github.com/chung6a8m/serenity-api/pull/14) merge. Source tại closeout baseline `72c6fe602227439c97ca7d156823b28f1a5d0d17`; [Main CI #47477817573](https://github.com/chung6a8m/serenity-api/actions/runs/47477817573) SUCCESS: SQL/TestServer **197 PASS**, **1 explicit skipped** (restore riêng **1/1 local**), .NET SDK **19/19**, TypeScript **20/20**, web **3/3**, tooling **6/6**. Vẫn giữ mục tiêu **0 patch Serenity core**; evidence Windows/Chrome/SQL rehearsal là `LOCAL_VERIFIED`, Main CI là `CI_VERIFIED` không protected.
 
 **[SAPI-03 đã CLOSED](docs/evidence/SAPI-03/closeout.md)** trong phạm vi Development proof: PR #10–#11 đã merge; Main CI trên `fe553ec1f3c416c10de802c73fc2b46aac81fca3` đạt SQL/TestServer 186/186, .NET SDK/native 19/19, TypeScript 20/20, web 3/3 và tooling 6/6, 0 fail/skip. Warehouse CRUD sử dụng Serenity handlers/UoW, OpenAPI 1.2.0 và hai client độc lập. Chín acceptance ID chức năng đạt PASS · LOCAL_VERIFIED; mutation `ACC-MUTATION-005` có bằng chứng record scope tại [SAPI-04B](docs/evidence/SAPI-04B/closeout.md#acc-mutation-005--oracle-phạm-vi-bản-ghi). [Hồ sơ milestone](docs/evidence/SAPI-03/closeout.md).
@@ -26,6 +28,7 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 | [Kiến trúc](docs/architecture/overview.md) | Ranh giới module, dependencies và chiến lược tái sử dụng |
 | [Roadmap](docs/roadmap/README.md) | Thứ tự triển khai và trạng thái hiện tại |
 | [Các increment](docs/roadmap/increments.md) | Mục tiêu, phạm vi, đầu ra và điều kiện hoàn thành từng bước |
+| [Managed clients và Administration](docs/roadmap/managed-clients-and-administration.md) | Phạm vi/parity, thiết kế API/SDK và dependency SAPI-05–07 |
 | [Xác thực và vòng đời phiên](docs/security/authentication-lifecycle.md) | JWT, refresh, thu hồi, password hashing và account state |
 | [API contract](docs/contracts/api-contract.md) | Routes, serialization, errors, quyền và giới hạn |
 | [Client integration](docs/contracts/client-integration.md) | SPA, desktop, SDK và xử lý lỗi/refresh |

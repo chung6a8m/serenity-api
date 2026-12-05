@@ -264,3 +264,22 @@ Mỗi card xác định một đầu ra có thể review độc lập. Phạm vi
 ## Chứng cứ và điều kiện chung
 
 Với mỗi increment, cập nhật [closeout](../templates/increment-closeout.md) bằng commit, môi trường, lệnh chạy, raw artifact location và kết quả quan sát. Không commit token, mật khẩu, dump thật hoặc production data. Các tài liệu tham chiếu nguồn là SOURCE_REVIEWED; tất cả kết luận runtime ban đầu vẫn NOT_VERIFIED.
+
+## SAPI-05–07 — Mở rộng managed clients và Administration API/SDK
+
+**Ngày lập:** 05/12/2026; source base `d6777f6`. **Trạng thái:** tất cả NOT_STARTED. Đây là roadmap mở rộng, không mở lại các closeout 00–04.
+
+Các cards mới nằm trong [implementation plan](../superpowers/plans/2026-12-05-managed-clients-and-administration.md); [spec/roadmap](managed-clients-and-administration.md) là nguồn phạm vi và contract decisions, [acceptance matrix mới](../verification/managed-clients-and-administration-acceptance.md) là nguồn 46 ID NOT_VERIFIED.
+
+| Increment | Đầu ra | Phụ thuộc |
+| --- | --- | --- |
+| 05A | Secure managed Web/Native registry, reconciliation, callback/CORS và token lifecycle | Baseline 00–04 |
+| 05B | Managed SDK/probe profiles, native system-browser/loopback và HTTP proof | 05A |
+| 06A | `/me` current permissions/operations, OpenAPI và TS/.NET SDK | 05A |
+| 07A | Bootstrap root, admin scopes/policy, Version foundations, safe reads/catalog và SDK | 05A, 06A |
+| 07B | User CRUD/IsActive/SetPassword, credential/root/transaction safeguards | 07A |
+| 07C | Role CRUD và versioned whole-set user membership | 07B |
+| 07D | Direct overrides, role grants, isolated target effective query | 07C |
+| 07E | SDK consumers độc lập, combined HTTP/SQL proof, upgrade/handoff | 05B, 07D |
+
+Chỉ triển khai Web API/SDK cùng provisioning/proof cần thiết. Không có admin frontend, StartSharp/Pro parity tổng quát hoặc production deployment trong các cards này. Mỗi card phải cập nhật generated SDK và evidence của mình; 07E không bù những guard chưa có ở card trước.

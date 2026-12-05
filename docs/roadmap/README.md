@@ -8,6 +8,18 @@ Tài liệu này là mục lục và thứ tự thực hiện; [increment cards]
 
 Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh token qua OpenIddict, sử dụng được từ ít nhất hai client không phụ thuộc runtime frontend Serenity. Kết quả 0 patch core trong phạm vi baseline được ghi ở [inventory SAPI-04B](../evidence/SAPI-04B/inventory.md). Warehouse là vertical slice đã dùng để kiểm chứng các ranh giới này.
 
+## Chương trình tiếp theo: SAPI-05–07
+
+Theo yêu cầu ngày 05/12/2026, [roadmap Web API/Client SDK](managed-clients-and-administration.md) đã được lập trên HEAD `d6777f6`; implementation vẫn **NOT_STARTED**. Các quyết định kỹ thuật mới nằm trong roadmap, không thay trạng thái baseline hoặc tự mở admin frontend/production scope.
+
+| Milestone | Kết quả dự kiến | Increment | Trạng thái |
+| --- | --- | --- | --- |
+| SAPI-05 | Managed public Web/Native registration, lifecycle và cấu hình SDK | 05A, 05B | NOT_STARTED |
+| SAPI-06 | `/me` công bố quyền và Operations theo scopes/client/current permissions | 06A | NOT_STARTED |
+| SAPI-07 | User/Role/Permission APIs, SDK và integrated qualification | 07A, 07B, 07C, 07D, 07E | NOT_STARTED |
+
+Bắt đầu 05A; sau đó 05B và 06A có thể phát triển song song. Chuỗi 07A→07B→07C→07D cần 06A/managed registry; 07E tích hợp cả 05B và 07D. [Implementation plan](../superpowers/plans/2026-12-05-managed-clients-and-administration.md) có file targets/interfaces/tasks; [46 acceptance IDs mới](../verification/managed-clients-and-administration-acceptance.md) đều NOT_VERIFIED. Phạm vi parity là public Serene 10.12.0 User/Role/Permission, có hardening được ghi riêng.
+
 ## Các increment
 
 | Increment | Mục tiêu độc lập | Phụ thuộc | Trạng thái ứng dụng |
@@ -60,7 +72,7 @@ Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào t�
 
 ## Sau closeout baseline
 
-Các increment SAPI-00A–04B đều **CLOSED** ở phạm vi đã duyệt. Việc tiếp theo là mở increment mới khi có nhu cầu, dựa trên [backlog bàn giao](../operations/sapi-04b-handoff.md#backlog-kỹ-thuật): native `503`/lost refresh ACK qua SQL/Kestrel, kiểm chứng ingress/forwarded headers, RTO/RPO/topology tại đích và các surface chưa bật. **Không hồi tố nâng LOCAL_VERIFIED lên CI_VERIFIED hoặc production acceptance.**
+Các increment SAPI-00A–04B đều **CLOSED** ở phạm vi đã duyệt. Yêu cầu Web API/SDK mới được lập thành [SAPI-05–07](managed-clients-and-administration.md). Những nhu cầu khác tiếp tục dựa trên [backlog bàn giao](../operations/sapi-04b-handoff.md#backlog-kỹ-thuật): native `503`/lost refresh ACK qua SQL/Kestrel, kiểm chứng ingress/forwarded headers, RTO/RPO/topology tại đích và các surface chưa bật. **Không hồi tố nâng LOCAL_VERIFIED lên CI_VERIFIED hoặc production acceptance.**
 
 ## Ngoài baseline hiện tại
 
