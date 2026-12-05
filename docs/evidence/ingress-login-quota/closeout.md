@@ -1,5 +1,7 @@
 ﻿# Closeout — Ingress, forwarded headers và login quota
 
+[PR #30](https://github.com/chung6a8m/serenity-api/pull/30) đã merge vào `main` tại [`721e8e1`](https://github.com/chung6a8m/serenity-api/commit/721e8e1edfca400aaeb0d68a1a826a1d21bb4a91). Cây Git của commit tích hợp khớp với cây của HEAD PR `8b862e5dc8ddeb478751071a534bf396d023b185`.
+
 `LOCAL_VERIFIED` cho hai lượt ngày 05/12/2026 ICT trên source `21a14b9e5c8591a02cf7784f495c8697ceab20df`. Môi trường là Windows x64 10.0.26300, .NET SDK 10.0.404/runtime 10.0.15, Node 26.13.1, Chrome 158.0.8127.108, playwright-core 1.57.0 và SQL Server 14.0.2150.2 qua Windows Integrated Security. [Kế hoạch](../../superpowers/plans/2026-12-05-ingress-forwarded-headers-login-quota.md)
 
 Một tiến trình Node kết thúc TLS và chuyển tiếp HTTP sang managed Kestrel, cả hai chỉ bind loopback. Proxy dùng socket upstream có nguồn riêng. Hai client bind hai địa chỉ IPv4 TCP khác nhau, qua cùng listener proxy. Lượt thứ hai đổi vai A/B. Mỗi lượt tạo SQL fixture mới, khởi động lại host giữa các ca quota để có bucket riêng và dọn database cùng thư mục tạm sau khi chạy.
