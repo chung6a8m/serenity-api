@@ -12,7 +12,9 @@ jobs:
   bootstrap:
     runs-on: ubuntu-24.04
     env:
-      SQL_IMAGE: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04@sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f
+      SQL_IMAGE_TAG: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
+      # MCR lists this as an OCI image config digest, not a pullable manifest digest.
+      SQL_IMAGE_CONFIG_DIGEST: sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -84,14 +86,27 @@ jobs:
         run: |
           dotnet restore clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --locked-mode | tee artifacts/bootstrap/dotnet-probe-restore.txt
           dotnet build clients/dotnet-probe/SerenityApi.DotnetProbe.csproj --no-restore | tee artifacts/bootstrap/dotnet-probe-build.txt
+      - name: Resolve and verify SQL Server image
+        shell: bash
+        run: |
+          # Pull the exact CU tag, then fail closed if its image config has changed.
+          docker pull --platform linux/amd64 "$SQL_IMAGE_TAG" 2>&1 | tee artifacts/bootstrap/sql-image-pull.txt
+          docker image inspect --format 'Image ID: {{.Id}}; platform: {{.Os}}/{{.Architecture}}; repository digests: {{json .RepoDigests}}' \
+            "$SQL_IMAGE_TAG" | tee artifacts/bootstrap/sql-image.txt
+          actual_config="$(docker image inspect --format '{{.Id}}' "$SQL_IMAGE_TAG")"
+          actual_platform="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$SQL_IMAGE_TAG")"
+          if [[ "$actual_config" != "$SQL_IMAGE_CONFIG_DIGEST" || "$actual_platform" != linux/amd64 ]]; then
+            echo "::error::SQL Server image config digest or platform mismatch; review the registry image before updating the pin."
+            exit 1
+          fi
       - name: Run suite with SQL Server
         shell: bash
         run: |
           export MSSQL_SA_PASSWORD="Aa1!$(openssl rand -hex 20)"
           echo "::add-mask::$MSSQL_SA_PASSWORD"
           export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"
-          docker run --detach --name sapi-bootstrap-db --publish 127.0.0.1:1433:1433 \
-            --env ACCEPT_EULA=Y --env MSSQL_PID=Developer --env MSSQL_SA_PASSWORD "$SQL_IMAGE"
+          docker run --pull=never --platform linux/amd64 --detach --name sapi-bootstrap-db --publish 127.0.0.1:1433:1433 \
+            --env ACCEPT_EULA=Y --env MSSQL_PID=Developer --env MSSQL_SA_PASSWORD "$SQL_IMAGE_CONFIG_DIGEST"
           trap 'docker rm --force sapi-bootstrap-db >/dev/null' EXIT
           for attempt in {1..30}; do
             if docker exec --env SQLCMDPASSWORD sapi-bootstrap-db /opt/mssql-tools18/bin/sqlcmd \
