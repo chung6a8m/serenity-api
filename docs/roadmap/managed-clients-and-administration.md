@@ -1,6 +1,8 @@
 ﻿# Roadmap SAPI-05–07 — Managed clients và Administration API/SDK
 
-Ngày lập: **05/12/2026** (Asia/Bangkok). Source đối chiếu: [`d6777f65fff3ae0509e074bcf70928e5affda572`](https://github.com/chung6a8m/serenity-api/tree/d6777f65fff3ae0509e074bcf70928e5affda572), HEAD `main` sau PR #19. **Trạng thái: PLANNED; mọi increment bên dưới là NOT_STARTED.** Đây là thiết kế và kế hoạch triển khai, chưa phải contract đang phục vụ hoặc bằng chứng runtime.
+Ngày lập: **05/12/2026** (Asia/Bangkok). Source đối chiếu: [`d6777f65fff3ae0509e074bcf70928e5affda572`](https://github.com/chung6a8m/serenity-api/tree/d6777f65fff3ae0509e074bcf70928e5affda572), HEAD `main` sau PR #19.
+
+PR #21–#28 đã merge tuần tự vào `main`, kết thúc tại [`5ad38d3`](https://github.com/chung6a8m/serenity-api/commit/5ad38d3239f0c0c0a2824b79e56c874d84c8fc95) ngày 05/12/2026 ICT. Tám increment giữ mức `LOCAL_VERIFIED`. GitHub CI giữ `NOT_VERIFIED`. [Closeout SAPI-05–07](../evidence/SAPI-05-07/closeout.md)
 
 Yêu cầu của chủ dự án: đăng ký web/native client cho managed host; bổ sung quyền thao tác vào `/me`; quản trị tài khoản/vai trò/quyền đầy đủ trong phạm vi **Web API và Client SDK**. Roadmap tiếp nối [baseline SAPI-00–04 đã CLOSED](../evidence/SAPI-00-04/closeout.md), giữ nguyên mức xác nhận Development/synthetic của baseline.
 

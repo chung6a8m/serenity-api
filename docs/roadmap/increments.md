@@ -267,7 +267,7 @@ Với mỗi increment, cập nhật [closeout](../templates/increment-closeout.m
 
 ## SAPI-05–07 — Mở rộng managed clients và Administration API/SDK
 
-**Ngày lập:** 05/12/2026; source base `d6777f6`. **Trạng thái:** Các increment từ SAPI-05A đến SAPI-07D có triển khai và bằng chứng local. Các increment sau tiếp tục theo kế hoạch. Đây là roadmap mở rộng, không mở lại các closeout 00–04.
+Ngày lập 05/12/2026, source base `d6777f6`. Tám increment SAPI-05A–07E đã merge tuần tự qua PR #21–#28 vào `main`, kết thúc tại [`5ad38d3`](https://github.com/chung6a8m/serenity-api/commit/5ad38d3239f0c0c0a2824b79e56c874d84c8fc95). Bằng chứng giữ mức `LOCAL_VERIFIED`. GitHub CI giữ `NOT_VERIFIED`. [Closeout SAPI-05–07](../evidence/SAPI-05-07/closeout.md)
 
 Các cards mới nằm trong [implementation plan](../superpowers/plans/2026-12-05-managed-clients-and-administration.md); [spec/roadmap](managed-clients-and-administration.md) là nguồn phạm vi và contract decisions, [acceptance matrix mới](../verification/managed-clients-and-administration-acceptance.md) theo dõi 46 ID.
 
@@ -280,6 +280,6 @@ Các cards mới nằm trong [implementation plan](../superpowers/plans/2026-12-
 | 07B | User CRUD/IsActive/SetPassword, credential/root/transaction safeguards. [Bằng chứng local](../evidence/SAPI-07B/closeout.md) | 07A |
 | 07C | Role CRUD và versioned whole-set user membership. [Bằng chứng local](../evidence/SAPI-07C/closeout.md) | 07B |
 | 07D | Direct overrides, role grants, isolated target effective query. [Bằng chứng local](../evidence/SAPI-07D/closeout.md) | 07C |
-| 07E | SDK consumers độc lập, combined HTTP/SQL proof, upgrade/handoff | 05B, 07D |
+| 07E | SDK consumers độc lập, combined HTTP/SQL proof, upgrade/handoff. [Bằng chứng local](../evidence/SAPI-07/closeout.md#sdk-đóng-gói-và-vận-hành) | 05B, 07D |
 
 Chỉ triển khai Web API/SDK cùng provisioning/proof cần thiết. Không có admin frontend, StartSharp/Pro parity tổng quát hoặc production deployment trong các cards này. Mỗi card phải cập nhật generated SDK và evidence của mình; 07E không bù những guard chưa có ở card trước.

@@ -8,17 +8,17 @@ Tài liệu này là mục lục và thứ tự thực hiện; [increment cards]
 
 Một API .NET 10 tái sử dụng Serenity, xác thực bằng JWT/refresh token qua OpenIddict, sử dụng được từ ít nhất hai client không phụ thuộc runtime frontend Serenity. Kết quả 0 patch core trong phạm vi baseline được ghi ở [inventory SAPI-04B](../evidence/SAPI-04B/inventory.md). Warehouse là vertical slice đã dùng để kiểm chứng các ranh giới này.
 
-## Chương trình tiếp theo: SAPI-05–07
+## Managed clients và Administration API/SDK — SAPI-05–07
 
-Theo yêu cầu ngày 05/12/2026, [roadmap Web API/Client SDK](managed-clients-and-administration.md) đã được lập trên HEAD `d6777f6`; implementation vẫn **NOT_STARTED**. Các quyết định kỹ thuật mới nằm trong roadmap, không thay trạng thái baseline hoặc tự mở admin frontend/production scope.
+PR #21–#28 đã merge tuần tự vào `main`, kết thúc tại [`5ad38d3`](https://github.com/chung6a8m/serenity-api/commit/5ad38d3239f0c0c0a2824b79e56c874d84c8fc95) ngày 05/12/2026 ICT. Bằng chứng giữ mức `LOCAL_VERIFIED` trên laptop. GitHub CI giữ `NOT_VERIFIED`. [Roadmap Web API/Client SDK](managed-clients-and-administration.md) · [Closeout SAPI-05–07](../evidence/SAPI-05-07/closeout.md)
 
-| Milestone | Kết quả dự kiến | Increment | Trạng thái |
+| Milestone | Kết quả | Increment | Bằng chứng |
 | --- | --- | --- | --- |
-| SAPI-05 | Managed public Web/Native registration, lifecycle và cấu hình SDK | 05A, 05B | NOT_STARTED |
-| SAPI-06 | `/me` công bố quyền và Operations theo scopes/client/current permissions | 06A | NOT_STARTED |
-| SAPI-07 | User/Role/Permission APIs, SDK và integrated qualification | 07A, 07B, 07C, 07D, 07E | NOT_STARTED |
+| SAPI-05 | Managed public Web/Native registration, lifecycle và cấu hình SDK | 05A, 05B | [LOCAL_VERIFIED](../evidence/SAPI-05/closeout.md) |
+| SAPI-06 | `/me` công bố quyền và Operations theo scopes/client/current permissions | 06A | [LOCAL_VERIFIED](../evidence/SAPI-06/closeout.md) |
+| SAPI-07 | User/Role/Permission APIs, SDK và integrated qualification | 07A, 07B, 07C, 07D, 07E | [LOCAL_VERIFIED](../evidence/SAPI-07/closeout.md) |
 
-Bắt đầu 05A; sau đó 05B và 06A có thể phát triển song song. Chuỗi 07A→07B→07C→07D cần 06A/managed registry; 07E tích hợp cả 05B và 07D. [Implementation plan](../superpowers/plans/2026-12-05-managed-clients-and-administration.md) có file targets/interfaces/tasks; [46 acceptance IDs mới](../verification/managed-clients-and-administration-acceptance.md) đều NOT_VERIFIED. Phạm vi parity là public Serene 10.12.0 User/Role/Permission, có hardening được ghi riêng.
+Thứ tự tích hợp là 05A → 05B → 06A → 07A → 07B → 07C → 07D → 07E. Phạm vi parity là public Serene 10.12.0 User/Role/Permission, có hardening được ghi riêng. [Implementation plan](../superpowers/plans/2026-12-05-managed-clients-and-administration.md) · [Ma trận 46 acceptance ID](../verification/managed-clients-and-administration-acceptance.md)
 
 ## Các increment
 
@@ -72,7 +72,7 @@ Không đổi `NOT_VERIFIED` thành PASS bằng việc thêm một dòng vào t�
 
 ## Sau closeout baseline
 
-Các increment SAPI-00A–04B đều **CLOSED** ở phạm vi đã duyệt. Yêu cầu Web API/SDK mới được lập thành [SAPI-05–07](managed-clients-and-administration.md). Những nhu cầu khác tiếp tục dựa trên [backlog bàn giao](../operations/sapi-04b-handoff.md#backlog-kỹ-thuật): native `503`/lost refresh ACK qua SQL/Kestrel, kiểm chứng ingress/forwarded headers, RTO/RPO/topology tại đích và các surface chưa bật. **Không hồi tố nâng LOCAL_VERIFIED lên CI_VERIFIED hoặc production acceptance.**
+Các increment SAPI-00A–04B đều **CLOSED** ở phạm vi đã duyệt. Các increment Web API/SDK [SAPI-05–07](managed-clients-and-administration.md) đã tích hợp vào `main`. Những nhu cầu khác tiếp tục dựa trên [backlog bàn giao](../operations/sapi-04b-handoff.md#backlog-kỹ-thuật): mất refresh ACK Native qua SQL/Kestrel và vault, kiểm chứng ingress/forwarded headers, RTO/RPO/topology tại đích và các surface chưa bật. **Không hồi tố nâng LOCAL_VERIFIED lên CI_VERIFIED hoặc production acceptance.**
 
 ## Ngoài baseline hiện tại
 
