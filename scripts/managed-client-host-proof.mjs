@@ -11,7 +11,8 @@ import { join, resolve } from 'node:path';
 
 if (!process.argv[2]) throw new Error('Pass the directory of playwright-core 1.57.0.');
 const sdkProof = process.argv.includes('--sdk');
-const adminPermissions = process.argv.includes('--admin-permissions');
+const packedConsumers = process.argv.includes('--packed-consumers');
+const adminPermissions = packedConsumers || process.argv.includes('--admin-permissions');
 const adminRoles = adminPermissions || process.argv.includes('--admin-roles');
 const adminRead = adminRoles || process.argv.includes('--admin-read');
 const { chromium } = createRequire(import.meta.url)(resolve(process.argv[2]));
@@ -42,7 +43,10 @@ function sql(db, statement) {
   const result = spawnSync('sqlcmd.exe', ['-S', 'tcp:localhost,1433', '-d', db, '-E', '-C', '-I', '-b', '-l', '5', '-X1', '-h', '-1', '-W'], {
     input: 'SET NOCOUNT ON;\n' + statement + '\nGO\n', encoding: 'utf8', windowsHide: true,
   });
-  if (result.status !== 0) throw new Error('sqlcmd exit ' + result.status);
+  if (result.status !== 0) {
+    const number = /\bMsg (\d+)\b/.exec((result.stderr ?? '') + (result.stdout ?? ''))?.[1];
+    throw new Error('sqlcmd exit ' + result.status + (number ? ', SQL error ' + number : ''));
+  }
   return result.stdout.trim();
 }
 
@@ -84,8 +88,8 @@ function register(index, id, kind, redirect, origin) {
   if (origin) env[prefix + 'BrowserOrigins__0'] = origin;
 }
 
-function command(args, override = {}, input) {
-  const result = spawnSync('dotnet', [hostDll, ...args], { env: { ...env, ...override }, input, encoding: 'utf8', windowsHide: true });
+function command(args, override = {}, input, executable = hostDll) {
+  const result = spawnSync('dotnet', [executable, ...args], { env: { ...env, ...override }, input, encoding: 'utf8', windowsHide: true });
   if (result.status !== 0) {
     const type = /\b([A-Za-z]+Exception):/.exec(result.stderr ?? '')?.[1];
     throw new Error('host command exit ' + result.status + (type ? ', ' + type : ''));
@@ -166,7 +170,7 @@ function checkTokens(result) {
 try {
   stage = 'certificates and managed manifest';
   const tls = await certificate('tls', 'digitalSignature,keyEncipherment', ['subjectAltName=IP:127.0.0.1']);
-  if (!sdkProof) {
+  if (!sdkProof && !packedConsumers) {
     env.Kestrel__Certificates__Default__Path = tls.pfx;
     env.Kestrel__Certificates__Default__Password = pfxPassword;
   }
@@ -193,9 +197,62 @@ try {
   stage = 'SQL migration, plan and explicit apply';
   sql('master', 'CREATE DATABASE [' + database + '];');
   created = true;
+  let singular;
+  let oldApplicationId;
+  if (packedConsumers) {
+    stage = 'exact baseline binary and legacy managed state';
+    const baseHost = process.env.SAPI_PACKED_BASELINE_HOST;
+    assert.equal(typeof baseHost, 'string');
+    singular = Object.fromEntries(Object.keys(env).filter(key => key.startsWith('Authentication__Clients__'))
+      .map(key => [key, undefined]));
+    Object.assign(singular, {
+      Authentication__Client__Id: 'legacy-web',
+      Authentication__Client__RedirectUri: web + '/callback',
+      Authentication__Client__EnableBrowserCors: 'true',
+    });
+    command(['--migrate'], singular, undefined, baseHost);
+    stage = 'preserve baseline official application';
+    oldApplicationId = sql(database, "SELECT Id FROM auth.OpenIddictApplications WHERE ClientId='legacy-web';");
+    assert.equal(oldApplicationId.length > 0, true);
+    stage = 'seed baseline membership, grants and unbound token family';
+    sql(database, `
+      INSERT dbo.Roles (RoleName) VALUES ('Upgrade retained role');
+      DECLARE @roleId int = SCOPE_IDENTITY();
+      DECLARE @existingUserId int = (SELECT UserId FROM dbo.Users WHERE Username = 'sapi-bootstrap');
+      INSERT dbo.UserRoles (UserId, RoleId) VALUES (@existingUserId, @roleId);
+      INSERT dbo.RolePermissions (RoleId, PermissionKey) VALUES (@roleId, 'Warehouse:Read');
+      INSERT dbo.UserPermissions (UserId, PermissionKey, Granted) VALUES (@existingUserId, 'Warehouse:Read', 0);
+      INSERT auth.TokenFamilies (Id, Subject, ClientId, AuthorizationId, CreatedAt, AbsoluteExpiresAt,
+        IdleExpiresAt, RefreshGeneration, CleanupAttempts)
+      VALUES (NEWID(), @existingUserId, 'legacy-web', 'synthetic-baseline-family', SYSUTCDATETIME(),
+        DATEADD(day, 1, SYSUTCDATETIME()), DATEADD(day, 1, SYSUTCDATETIME()), 0, 0);
+    `);
+  }
+
+  stage = 'SQL migration, plan and explicit apply';
   command(['--migrate']);
+  if (packedConsumers) {
+    stage = 'upgrade retention and explicit singular adoption';
+    assert.equal(sql(database, 'SELECT COUNT(*) FROM auth.ManagedClients;'), '0');
+    assert.match(command(['--reconcile-clients', 'plan', '--adopt-legacy'], singular), /Adopt legacy-web generation 1/);
+    assert.match(command(['--reconcile-clients', 'apply', '--adopt-legacy'], singular), /Adopt legacy-web generation 1/);
+    assert.equal(sql(database, "SELECT ApplicationId FROM auth.ManagedClients WHERE ClientId='legacy-web';") ===
+      oldApplicationId, true);
+    assert.equal(sql(database, "SELECT COUNT(*) FROM auth.TokenFamilies WHERE ClientId='legacy-web' AND RevokedAt IS NOT NULL;"), '1');
+    assert.equal(sql(database, `
+      SELECT COUNT(*) FROM dbo.Users u INNER JOIN dbo.UserRoles ur ON u.UserId = ur.UserId
+      INNER JOIN dbo.Roles r ON ur.RoleId = r.RoleId
+      INNER JOIN dbo.RolePermissions rp ON rp.RoleId = r.RoleId
+      INNER JOIN dbo.UserPermissions up ON up.UserId = u.UserId AND up.PermissionKey = rp.PermissionKey
+      WHERE r.RoleName = 'Upgrade retained role' AND up.Granted = 0 AND u.Version IS NOT NULL AND r.Version IS NOT NULL;
+    `), '1');
+    register(4, 'legacy-web', 'Web', web + '/callback', web);
+    env.Authentication__Clients__4__AllowedScopes__1 = 'warehouse.write';
+    assert.match(command(['--reconcile-clients', 'plan']), /Unchanged legacy-web generation 1/);
+    console.log('Pinned baseline upgrade retained membership and grants, backfilled Versions and adopted the original application.');
+  }
   assert.match(command(['--reconcile-clients', 'plan']), /Create web-client generation 1/);
-  assert.equal(sql(database, 'SELECT COUNT(*) FROM auth.ManagedClients;'), '0');
+  assert.equal(sql(database, 'SELECT COUNT(*) FROM auth.ManagedClients;'), packedConsumers ? '1' : '0');
   assert.match(command(['--reconcile-clients', 'apply']), /Create web-client generation 1/);
   assert.match(command(['--reconcile-clients', 'apply']), /Unchanged web-client generation 1/);
 
@@ -407,6 +464,36 @@ try {
         assert.equal(trimmed.Version !== grants.Version, true);
         console.log('TypeScript SDK round-tripped both complete 1000-key Unicode permission sets.');
       }
+      if (packedConsumers) {
+        stage = 'independent packed consumers';
+        const root = process.env.SAPI_PACKED_CONSUMER_ROOT;
+        assert.equal(typeof root, 'string');
+        const { verifyPackedConsumers } = await import('../clients/administration-examples/proof.mjs');
+        await verifyPackedConsumers({
+          root, authority, token: rotated.access_token,
+          async authorizeSubject(username, password) {
+            const context = await browser.newContext({ ignoreHTTPSErrors: true });
+            try {
+              const request = authorization(authority, 'native-client', native + '/callback');
+              const code = await grant(context, request, username, password);
+              const response = await context.request.post(tokenUrl, { form: code.form });
+              return checkTokens({ status: response.status(), json: await response.json() }).access_token;
+            } finally {
+              await context.close();
+            }
+          },
+          committedCounts(userId) {
+            const counts = sql(database, `
+              SELECT CONCAT(
+                SUM(CASE WHEN Operation='UserUpdate' THEN 1 ELSE 0 END), '|',
+                SUM(CASE WHEN Operation='UserRoleUpdate' THEN 1 ELSE 0 END), '|',
+                SUM(CASE WHEN Operation='UserSetPassword' THEN 1 ELSE 0 END))
+              FROM dbo.AdministrationAudit WHERE TargetId = ${userId};
+            `).split('|').map(Number);
+            return { UserUpdate: counts[0], UserRoleUpdate: counts[1], UserSetPassword: counts[2] };
+          },
+        });
+      }
       console.log('Managed admin-only TypeScript SDK proved bootstrap, refresh, /me, user list and Warehouse denial.');
     } finally {
       await adminContext.close();
@@ -439,7 +526,8 @@ try {
   // Browser diagnostics and assertion values can include credential-bearing URLs.
   const detail = error.name === 'ApiError' && Number.isInteger(error.status) ?
     ', HTTP ' + error.status + (/^[A-Za-z][A-Za-z0-9]+$/.test(error.serviceError?.Code ?? '') ? ', ' + error.serviceError.Code : '') :
-    stage === 'certificates and managed manifest' ? ', ' + error.message : error.code === 'ERR_ASSERTION' && typeof error.actual === 'number' &&
+    stage === 'certificates and managed manifest' || /^(?:host command|sqlcmd) exit [0-9, A-Za-z]+$/.test(error.message) ?
+      ', ' + error.message : error.code === 'ERR_ASSERTION' && typeof error.actual === 'number' &&
     typeof error.expected === 'number' ? ', expected ' + error.expected + ', actual ' + error.actual : '';
   console.error('Managed client host proof failed at ' + stage + ' (' + error.name + detail + ').');
   process.exitCode = 1;

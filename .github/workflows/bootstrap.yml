@@ -66,6 +66,12 @@ jobs:
           npm --prefix clients/typescript-sdk test | tee artifacts/bootstrap/typescript-sdk-tests.txt
           dotnet test --project tests/SerenityApi.SdkTests/SerenityApi.SdkTests.csproj \
             --no-restore --no-build | tee artifacts/bootstrap/dotnet-sdk-tests.txt
+      - name: Pack standalone SDKs
+        shell: bash
+        run: |
+          mkdir -p artifacts/bootstrap/sdk-packs
+          npm pack ./clients/typescript-sdk --pack-destination artifacts/bootstrap/sdk-packs
+          dotnet pack clients/dotnet-sdk/SerenityApi.Sdk.csproj -c Debug --no-restore --no-build -o artifacts/bootstrap/sdk-packs
       - name: Build web probe
         shell: bash
         run: |

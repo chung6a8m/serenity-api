@@ -1,4 +1,4 @@
-﻿-- Run with sqlcmd -b against the isolated restored database, with all app processes stopped.
+-- Run with sqlcmd -b against the isolated restored database, with all app processes stopped.
 -- ExpectedDatabase must be a validated SQL identifier passed with sqlcmd -v.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
@@ -27,7 +27,7 @@ IF COL_LENGTH(N'dbo.Users', N'SecurityRevision') IS NULL
     THROW 51043, 'Restore security schema is incomplete. Keep ingress closed.', 1;
 
 DECLARE @recoveredAt datetimeoffset(7) = SYSUTCDATETIME();
-DECLARE @accounts int, @browserLogins int, @families int;
+DECLARE @accounts int, @browserLogins int, @families int, @clientGenerations int = 0;
 
 BEGIN TRY
     BEGIN TRANSACTION;
@@ -43,6 +43,13 @@ BEGIN TRY
     UPDATE auth.TokenFamilies SET RevokedAt = @recoveredAt WHERE RevokedAt IS NULL;
     SET @families = @@ROWCOUNT;
 
+    -- Keep restored registrations and tombstones, but never reuse the restored generation for issuance.
+    IF OBJECT_ID(N'auth.ManagedClients', N'U') IS NOT NULL
+        EXEC sys.sp_executesql N'
+            UPDATE auth.ManagedClients SET Generation = Generation + 1;
+            SET @affected = @@ROWCOUNT;',
+            N'@affected int OUTPUT', @affected = @clientGenerations OUTPUT;
+
     COMMIT TRANSACTION;
 END TRY
 BEGIN CATCH
@@ -51,4 +58,5 @@ BEGIN CATCH
 END CATCH;
 
 SELECT DB_NAME() AS RestoredDatabase, @recoveredAt AS CutoverUtc, @accounts AS AccountsAdvanced,
-    @browserLogins AS BrowserLoginsRevoked, @families AS TokenFamiliesRevoked;
+    @browserLogins AS BrowserLoginsRevoked, @families AS TokenFamiliesRevoked,
+    @clientGenerations AS ManagedClientGenerationsAdvanced;

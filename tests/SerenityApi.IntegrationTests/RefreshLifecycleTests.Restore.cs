@@ -60,6 +60,15 @@ public sealed partial class RefreshLifecycleTests
             var pendingCode = await ConsentForExistingLogin(browser, pendingRequest);
             var revision = await ReadAccountRevision(user);
 
+            await using (var registration = new SqlConnection(fixture.ConnectionString))
+            {
+                await registration.OpenAsync(Cancellation);
+                await Execute(registration, """
+                    INSERT auth.ManagedClients (ClientId, ApplicationId, Fingerprint, Generation, Enabled)
+                    VALUES ('restore-tombstone', NULL, REPLICATE('A', 64), 7, 0);
+                    """);
+            }
+
             var files = await ReadDatabaseFiles(master, fixture.DatabaseName);
             await Execute(master, $"BACKUP DATABASE [{fixture.DatabaseName}] TO DISK = {SqlLiteral(backupPath)} WITH COPY_ONLY, CHECKSUM");
             await Execute(master, $"RESTORE VERIFYONLY FROM DISK = {SqlLiteral(backupPath)} WITH CHECKSUM");
@@ -110,6 +119,10 @@ public sealed partial class RefreshLifecycleTests
             await restored.OpenAsync(Cancellation);
             await Execute(restored, gate);
             Assert.Equal(revision + 1, await Scalar<long>(restored, userLookup));
+            Assert.Equal(8L, await Scalar<long>(restored, """
+                SELECT Generation FROM auth.ManagedClients
+                    WHERE ClientId = 'restore-tombstone' AND Enabled = 0 AND ApplicationId IS NULL;
+                """));
             Assert.Equal(1, await Scalar<int>(restored,
                 $"SELECT COUNT(*) {familyLookup} AND RevokedAt IS NOT NULL AND CleanupCompletedAt IS NULL"));
             Assert.Equal(0, await Scalar<int>(restored, "SELECT COUNT(*) FROM auth.BrowserLoginSessions WHERE RevokedAt IS NULL"));
