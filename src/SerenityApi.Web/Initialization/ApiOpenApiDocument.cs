@@ -21,6 +21,17 @@ internal static class ApiOpenApiDocument
     // The catalog specializes native request and response types at this HTTP boundary.
     private static readonly Dictionary<(Type Controller, string Action), Operation> Operations = new()
     {
+        [(typeof(AdministrationPermissionWriteEndpoint), nameof(AdministrationPermissionWriteEndpoint.UpdateUserPermissions))] =
+            new("AdminUserPermissionUpdate", "AdminUserVersionResponse", false, "AdminUserPermissionUpdateRequest",
+                BodyType: typeof(AdminUserPermissionUpdateRequest), Administration: true, AssociationWrite: true,
+                Conflict: "AdministrationVersionConflict or AssociationSetTooLarge.", CanReturnNotFound: true),
+        [(typeof(AdministrationPermissionWriteEndpoint), nameof(AdministrationPermissionWriteEndpoint.UpdateRolePermissions))] =
+            new("AdminRolePermissionUpdate", "AdminRoleVersionResponse", false, "AdminRolePermissionUpdateRequest",
+                BodyType: typeof(AdminRolePermissionUpdateRequest), Administration: true, AssociationWrite: true,
+                Conflict: "AdministrationVersionConflict or AssociationSetTooLarge.", CanReturnNotFound: true),
+        [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.EffectivePermissions))] =
+            new("AdminUserPermissionEffective", "AdminUserEffectiveResponse", true, "AdminUserIdRequest",
+                BodyType: typeof(AdminUserIdRequest), Administration: true, CanReturnNotFound: true),
         [(typeof(AdministrationRoleWriteEndpoint), nameof(AdministrationRoleWriteEndpoint.CreateRole))] =
             new("AdminRoleCreate", "AdminRoleVersionResponse", false, "AdminRoleCreateRequest", BodyType: typeof(AdminRoleCreateRequest),
                 Administration: true, Conflict: "DuplicateRoleName."),
@@ -164,7 +175,7 @@ internal static class ApiOpenApiDocument
             ["info"] = new JsonObject
             {
                 ["title"] = "Serenity API",
-                ["version"] = "1.6.0",
+                ["version"] = "1.7.0",
                 ["description"] = "Development v1 HTTP contract. Warehouse JSON requests have a configurable body size limit (16 KiB by default). " +
                     "A method unsupported by a published route receives 405 with Allow. OAuth/OIDC has its own protocol contract."
             },

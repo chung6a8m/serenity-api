@@ -1,6 +1,6 @@
 ﻿# Administration API
 
-Contract 1.6.0 mở các POST JSON ở `/api/v1/Administration`. Caller cần bearer có `administration.read` và quyền Serenity `Administration:Security`. Administration scope cấp cùng API audience hiện tại. Warehouse tiếp tục yêu cầu scope Warehouse.
+Contract 1.7.0 mở các POST JSON ở `/api/v1/Administration`. Caller cần bearer có `administration.read` và quyền Serenity `Administration:Security`. Administration scope cấp cùng API audience hiện tại. Warehouse tiếp tục yêu cầu scope Warehouse.
 
 | Route | Operation ID | Payload |
 | --- | --- | --- |
@@ -50,3 +50,12 @@ Mọi lệnh ghi có `x-safe-to-replay=false`. Timeout hoặc mất ACK để ou
 `UserRole/Update` nhận UserId, Version và RoleIds là toàn bộ tập mong muốn. Mảng rỗng xóa toàn bộ membership. ID trùng, không dương hoặc không tồn tại trả 400. Giới hạn 1.000 ID và 1 MiB. Thay đổi dùng UserVersion và trả UserId, Version mới.
 
 Role mutations và membership thay đổi kiểm raw grant sources cùng virtual role sources có implications. Validator xử lý implication một cấp theo Serenity. Các lệnh kiểm tại transaction, gồm cả role thêm và bỏ khỏi membership.
+
+
+## Quyền trực tiếp, quyền role và Effective
+
+`UserPermission/Update` nhận UserId, Version và Permissions gồm PermissionKey và Granted dạng boolean bắt buộc. `false` ghi deny. Bỏ key khỏi toàn bộ tập quay về inherit. `RolePermission/Update` nhận RoleId, Version và PermissionKeys. Cả hai nhận tập rỗng để xóa, từ chối duplicate theo case-insensitive và giới hạn 1.000 keys, 100 ký tự mỗi key và 1 MiB. Chỉ key catalog được thêm hoặc thay grant. Key cũ không còn trong catalog vẫn đọc được và có thể bỏ nếu caller đủ quyền quản trị thay đổi đó.
+
+`UserPermission/Effective` nhận UserId, trả UserId, IsActive, Version và Permissions hiệu lực theo evaluator Serenity. Target inactive hoặc source không hỗ trợ trả mảng quyền rỗng. Dữ liệu role và direct permissions cần đọc lại khi authority thay đổi. Version vẫn là UserVersion của owner. Dùng endpoint này cho hiển thị và đối soát quyền target. Dùng `/me` để đọc khả năng thao tác của phiên hiện tại.
+
+Permission replacement kiểm Version, target authority và tier của key sau khi lấy khóa SQL. Toàn bộ replace set, Version, PermissionGeneration và audit commit cùng transaction. Các phiên còn hợp lệ thấy quyền mới qua request kế tiếp.

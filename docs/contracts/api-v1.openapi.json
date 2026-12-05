@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Serenity API",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "description": "Development v1 HTTP contract. Warehouse JSON requests have a configurable body size limit (16 KiB by default). A method unsupported by a published route receives 405 with Allow. OAuth/OIDC has its own protocol contract."
   },
   "paths": {
@@ -1541,6 +1541,243 @@
         ]
       }
     },
+    "/api/v1/Administration/RolePermission/Update": {
+      "post": {
+        "operationId": "AdminRolePermissionUpdate",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-safe-to-replay": false,
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRoleVersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body or arguments.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or stale bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              },
+              "WWW-Authenticate": {
+                "required": true,
+                "description": "Bearer challenge; parameters vary with the rejection reason.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The bearer lacks an administration scope or permission.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No matching resource is visible to the caller.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AdministrationVersionConflict or AssociationSetTooLarge.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body exceeds 1 MiB.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request media type.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Security authority temporarily unavailable.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminRolePermissionUpdateRequest"
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "administration.read",
+          "administration.write"
+        ],
+        "x-required-permissions": [
+          "Administration:Security"
+        ]
+      }
+    },
     "/api/v1/Administration/User/Create": {
       "post": {
         "operationId": "AdminUserCreate",
@@ -2883,6 +3120,222 @@
         ]
       }
     },
+    "/api/v1/Administration/UserPermission/Effective": {
+      "post": {
+        "operationId": "AdminUserPermissionEffective",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-safe-to-replay": true,
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserEffectiveResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body or arguments.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or stale bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              },
+              "WWW-Authenticate": {
+                "required": true,
+                "description": "Bearer challenge; parameters vary with the rejection reason.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The bearer lacks an administration scope or permission.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No matching resource is visible to the caller.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body exceeds 64 KiB.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request media type.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Security authority temporarily unavailable.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUserIdRequest"
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "administration.read"
+        ],
+        "x-required-permissions": [
+          "Administration:Security"
+        ]
+      }
+    },
     "/api/v1/Administration/UserPermission/List": {
       "post": {
         "operationId": "AdminUserPermissionList",
@@ -3349,6 +3802,243 @@
         },
         "x-required-scopes": [
           "administration.read"
+        ],
+        "x-required-permissions": [
+          "Administration:Security"
+        ]
+      }
+    },
+    "/api/v1/Administration/UserPermission/Update": {
+      "post": {
+        "operationId": "AdminUserPermissionUpdate",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-safe-to-replay": false,
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserVersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body or arguments.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or stale bearer token.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              },
+              "WWW-Authenticate": {
+                "required": true,
+                "description": "Bearer challenge; parameters vary with the rejection reason.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The bearer lacks an administration scope or permission.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No matching resource is visible to the caller.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AdministrationVersionConflict or AssociationSetTooLarge.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body exceeds 1 MiB.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request media type.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Security authority temporarily unavailable.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Contains the no-store directive.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "(^|,)\\s*[Nn][Oo]-[Ss][Tt][Oo][Rr][Ee]\\s*(,|$)"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailure"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUserPermissionUpdateRequest"
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "administration.read",
+          "administration.write"
         ],
         "x-required-permissions": [
           "Administration:Security"
@@ -6413,6 +7103,113 @@
           "Skip",
           "Take",
           "More"
+        ]
+      },
+      "AdminPermissionOverride": {
+        "type": "object",
+        "properties": {
+          "PermissionKey": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "Granted": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "PermissionKey",
+          "Granted"
+        ]
+      },
+      "AdminUserPermissionUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "UserId": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "Version": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "Permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminPermissionOverride"
+            },
+            "maxItems": 1000,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "UserId",
+          "Version",
+          "Permissions"
+        ]
+      },
+      "AdminRolePermissionUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "RoleId": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "Version": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "PermissionKeys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "maxItems": 1000,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "RoleId",
+          "Version",
+          "PermissionKeys"
+        ]
+      },
+      "AdminUserEffectiveResponse": {
+        "type": "object",
+        "properties": {
+          "UserId": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "Version": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "IsActive": {
+            "type": "boolean"
+          },
+          "Permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "UserId",
+          "Version",
+          "IsActive",
+          "Permissions"
         ]
       },
       "AdminRoleCreateRequest": {

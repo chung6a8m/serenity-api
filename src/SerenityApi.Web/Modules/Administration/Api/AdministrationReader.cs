@@ -1,11 +1,12 @@
 ﻿using Microsoft.Extensions.Caching.Memory;
 using Serenity.Extensions;
+using SerenityApi.AppServices;
 using System.Data;
 
 namespace SerenityApi.Administration;
 
 public sealed class AdministrationReader(IPermissionKeyLister permissionKeys, IPermissionGrantValidator grants,
-    IMemoryCache memoryCache, ITypeSource types, ITextLocalizer localizer)
+    IMemoryCache memoryCache, ITypeSource types, ITextLocalizer localizer, TargetPermissionEvaluator evaluator)
 {
     private const string UserProjection = "u.UserId, u.Username, u.DisplayName, u.Email, CAST(u.IsActive AS bit) IsActive, u.Version";
     private const string RoleProjection = "r.RoleId, r.RoleName, r.Version";
@@ -106,6 +107,20 @@ public sealed class AdministrationReader(IPermissionKeyLister permissionKeys, IP
             WHERE owner.RoleId = @id ORDER BY permission.PermissionKey COLLATE Latin1_General_100_BIN2;
             """, cancellationToken);
         return new(id, rows[0].Version, rows.Select(row => row.PermissionKey).OfType<string>().ToArray());
+    }
+
+    internal async Task<AdminUserEffectiveResponse> ReadEffectiveAsync(IDbConnection connection, int id,
+        CancellationToken cancellationToken)
+    {
+        AdminRequestLimits.RequirePositive(id);
+        var rows = await SqlMapper.QueryAsync<UserRow>(connection, """
+            SELECT UserId, Username, IsActive, Source, Version FROM dbo.Users WHERE UserId = @id;
+            """, new { id }, cancellationToken: cancellationToken);
+        var owner = rows.SingleOrDefault() ?? throw AdminRequestLimits.MissingEntity();
+        var active = owner.IsActive == 1;
+        var permissions = active && UserCredentials.IsLocalSource(owner.Source)
+            ? evaluator.Evaluate(owner, permissionKeys.ListPermissionKeys(includeRoles: false)) : [];
+        return new(id, active, permissions, owner.Version!.Value);
     }
 
     internal AdminPage<AdminPermissionInfo> ListPermissionKeys(AdminPermissionListRequest request)

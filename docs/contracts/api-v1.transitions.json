@@ -22,5 +22,9 @@
   {
     "baseline": "6f80ae744775a823891b761e75165b87368d1c755cc173c033c3c7e3568a0f6b",
     "candidate": "6ba0e7879af6d4e88e930b56e2d284b21e590376676baa6460ec5dc2e73701ff"
+  },
+  {
+    "baseline": "6ba0e7879af6d4e88e930b56e2d284b21e590376676baa6460ec5dc2e73701ff",
+    "candidate": "751378bbdd02d8f25782a43241ba5bc274cf92e8122b9f06bedabca1bcf98297"
   }
 ]
