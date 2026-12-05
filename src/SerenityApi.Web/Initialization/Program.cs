@@ -37,6 +37,7 @@ public partial class Program
         using var managedKeys = managedEnabled
             ? ManagedAuthenticationKeys.Load(builder.Configuration.GetSection("Authentication:Keys")) : null;
         var managedClients = managedEnabled ? ManagedClientRegistration.ReadManifest(builder.Configuration) : null;
+        var ingress = IngressForwarding.Read(builder.Configuration, managedEnabled);
         var administrationEnabled = managedClients?.Values.Any(client => client.Enabled &&
             client.AllowedScopes.Any(ProofAuthentication.IsAdministrationScope)) == true;
         var administrationWritesEnabled = managedClients?.Values.Any(client => client.Enabled &&
@@ -96,6 +97,11 @@ public partial class Program
         managedKeys?.ValidateKeyRing(app.Services);
         RowFieldsProvider.SetDefaultFrom(app.Services);
         app.InitializeLocalTexts();
+        if (ingress is not null)
+        {
+            ingress.Use(app);
+            app.UseRouting();
+        }
         if (authenticationEnabled)
         {
             var operationsHealth = app.Services.GetRequiredService<OperationsHealth>();
