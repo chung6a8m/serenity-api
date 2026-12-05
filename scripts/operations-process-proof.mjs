@@ -10,6 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 // Windows loopback proof. All credentials, HTTP payloads and raw host output are ephemeral.
 const dll = resolve(process.argv[2] ?? 'artifacts/sapi-04a/publish/SerenityApi.Web.dll');
 const candidateDll = process.argv[3] ? resolve(process.argv[3]) : undefined;
+const rollbackFile = process.argv[4] ? resolve(process.argv[4]) : undefined;
 const scratch = await mkdtemp(join(tmpdir(), 'sapi-04a-'));
 const database = 'SapiOperations_' + randomBytes(16).toString('hex');
 const cookieRing = join(scratch, 'cookie-ring');
@@ -129,7 +130,22 @@ function migrate(executable, env) {
     cwd: scratch, env, encoding: 'utf8', windowsHide: true,
   });
   logs.push(result.stdout ?? '', result.stderr ?? '');
-  requireThat(result.status === 0, 'migration exit ' + result.status);
+  const sqlError = /Error Number:\s*(\d+)/.exec(result.stderr ?? '')?.[1];
+  requireThat(result.status === 0, 'migration exit ' + result.status + (sqlError ? ', SQL error ' + sqlError : ''));
+}
+
+function authSchema() {
+  return sql(database, `
+    SELECT CONCAT(t.name, '.', c.name, ':', TYPE_NAME(c.user_type_id), ':', c.max_length, ':', c.is_nullable)
+    FROM sys.tables AS t JOIN sys.columns AS c ON c.object_id = t.object_id
+    WHERE SCHEMA_NAME(t.schema_id) = 'auth' ORDER BY t.name, c.name;
+    SELECT CONCAT(OBJECT_NAME(parent_object_id), '.', name)
+    FROM sys.objects WHERE schema_id = SCHEMA_ID('auth') AND type IN ('PK', 'F') ORDER BY name;
+    SELECT CONCAT(OBJECT_NAME(i.object_id), '.', i.name, ':', i.is_unique, ':', i.filter_definition)
+    FROM sys.indexes AS i JOIN sys.tables AS t ON t.object_id = i.object_id
+    WHERE t.schema_id = SCHEMA_ID('auth') AND i.index_id > 0 ORDER BY t.name, i.name;
+    SELECT MigrationId FROM auth.__EFMigrationsHistory ORDER BY MigrationId;
+  `);
 }
 
 async function openIddictVersion(executable) {
@@ -287,6 +303,7 @@ function cleanupState(id) {
 
 try {
   if (candidateDll) {
+    requireThat(rollbackFile, 'upgrade proof requires an EF downgrade SQL script');
     const baselineVersion = await openIddictVersion(dll);
     const candidateVersion = await openIddictVersion(candidateDll);
     requireThat(baselineVersion && candidateVersion && baselineVersion !== candidateVersion,
@@ -312,6 +329,7 @@ try {
   sql('master', 'CREATE DATABASE [' + database + '];');
   databaseCreated = true;
   migrate(dll, initial);
+  const originalSchema = candidateDll ? authSchema() : undefined;
   sql(database, `
     INSERT dbo.Users (Username, NormalizedUsername, DisplayName, Source, PasswordHash, PasswordSalt,
       InsertDate, InsertUserId, IsActive)
@@ -397,6 +415,7 @@ try {
   if (candidateDll) {
     stage = 'migrate the baseline SQL database offline with the candidate';
     migrate(candidateDll, persistent);
+    requireThat(authSchema() !== originalSchema, 'upgrade did not change the auth schema');
     stage = 'start the candidate with the persisted database, issuer and keys';
   }
   await start(persistent, tls, candidateDll);
@@ -438,8 +457,10 @@ try {
   console.log('Cleanup: SQL rejected protocol revocation after guard commit; replacement worker drained persisted work after recovery.');
 
   if (candidateDll) {
-    stage = 'roll back the host package on the candidate-used SQL database';
+    stage = 'roll back the auth schema and host package on the candidate-used SQL database';
     await stop();
+    sql(database, await readFile(rollbackFile, 'utf8'));
+    requireThat(authSchema() === originalSchema, 'downgrade did not restore auth schema metadata');
     await start(persistent, tls);
     expected(await http('/health/ready'), 200);
     const list = JSON.parse(expected(await warehouse(rotated), 200).data);
@@ -450,7 +471,7 @@ try {
     expected(await warehouse(descendant), 401);
     rejectedRefresh(await refresh(descendant));
     await issue(cookies, false);
-    console.log('Package rollback: original Warehouse row, candidate-issued tokens and browser authentication worked; revocation persisted.');
+    console.log('Schema and package rollback: schema metadata matched; original Warehouse row, candidate-issued tokens and browser authentication worked; revocation persisted.');
   }
 
   stage = 'activate new keys with old keys retained for overlap';
