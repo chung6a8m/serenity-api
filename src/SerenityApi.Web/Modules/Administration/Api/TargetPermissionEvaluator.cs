@@ -12,6 +12,11 @@ internal sealed class TargetPermissionEvaluator(ITwoLevelCache cache, ISqlConnec
     internal IPermissionService ForPrincipal(ClaimsPrincipal subject) =>
         new IsolatedPermissionService(cache, connections, typeSource, new FixedUserAccessor(subject), rolePermissions, options);
 
+    internal IPermissionGrantValidator GrantPolicy(ClaimsPrincipal subject, IPermissionService permissions,
+        IOptions<PermissionGrantOptions> grants, ITextLocalizer localizer, IUserGrantedPermissionsProvider provider) =>
+        new PermissionGrantValidator(permissions, new FixedUserAccessor(subject), grants, options,
+            cache.Memory, typeSource, localizer, provider, catalog);
+
     internal string[] RetainedPermissions(int userId)
     {
         using var connection = connections.NewFor<UserRow>();

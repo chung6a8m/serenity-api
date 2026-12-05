@@ -104,7 +104,8 @@ function csharpModel(name, schema) {
       '    public ' + (type.endsWith('?') ? type : type + '?') + member
     ];
   });
-  const declaration = 'public sealed record ' + assertIdentifier(name);
+  const hasSensitiveFields = Object.values(schema.properties ?? {}).some(property => property['x-sensitive'] === true);
+  const declaration = 'public sealed ' + (hasSensitiveFields ? 'class ' : 'record ') + assertIdentifier(name);
   return fields.length ? declaration + '\n{\n' + fields.join('\n') + '\n}' : declaration + ';';
 }
 

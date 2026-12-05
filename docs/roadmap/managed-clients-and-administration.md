@@ -191,7 +191,7 @@ Mỗi increment xuất SDK và tests liên quan ngay. 07E kiểm thêm `npm pack
 | **SAPI-05B** | Profile cấu hình và OAuth integration của hai SDK/probe; native ephemeral loopback; managed web/native HTTP proof | 05A | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-05B/closeout.md) |
 | **SAPI-06A** | `/me` Permissions/Operations Warehouse + session, contract 1.3 và cả hai SDK | 05A | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-06A/closeout.md) |
 | **SAPI-07A** | Bootstrap root, admin scopes/policy, Version schema; User/Role/association reads và catalog + SDK | 05A, 06A | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-07A/closeout.md) |
-| **SAPI-07B** | User Create/Update/IsActive/Delete/SetPassword, Version, revocation, root safeguards và SDK | 07A | NOT_STARTED |
+| **SAPI-07B** | User Create/Update/IsActive/Delete/SetPassword, Version, revocation, root safeguards và SDK | 07A | [Bằng chứng LOCAL_VERIFIED](../evidence/SAPI-07B/closeout.md) |
 | **SAPI-07C** | Role CRUD và UserRole replacement, version/target/grant guards, SDK | 07B | NOT_STARTED |
 | **SAPI-07D** | User override/RolePermission replacement, effective query, full permission oracle, SDK | 07C | NOT_STARTED |
 | **SAPI-07E** | Hai consumer SDK dùng quản trị xuyên suốt trên managed host; upgrade/packaging/closeout | 05B, 07D | NOT_STARTED |

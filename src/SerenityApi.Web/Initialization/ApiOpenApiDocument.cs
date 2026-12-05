@@ -21,6 +21,18 @@ internal static class ApiOpenApiDocument
     // The catalog specializes native request and response types at this HTTP boundary.
     private static readonly Dictionary<(Type Controller, string Action), Operation> Operations = new()
     {
+        [(typeof(AdministrationUserWriteEndpoint), nameof(AdministrationUserWriteEndpoint.Create))] =
+            new("AdminUserCreate", "AdminUserVersionResponse", false, "AdminUserCreateRequest", BodyType: typeof(AdminUserCreateRequest),
+                Administration: true, Conflict: "DuplicateUsername."),
+        [(typeof(AdministrationUserWriteEndpoint), nameof(AdministrationUserWriteEndpoint.Update))] =
+            new("AdminUserUpdate", "AdminUserVersionResponse", false, "AdminUserUpdateRequest", BodyType: typeof(AdminUserUpdateRequest),
+                Administration: true, Conflict: "AdministrationVersionConflict, DuplicateUsername or LastActiveSuperAdmin.", CanReturnNotFound: true),
+        [(typeof(AdministrationUserWriteEndpoint), nameof(AdministrationUserWriteEndpoint.SetPassword))] =
+            new("AdminUserSetPassword", "AdminUserVersionResponse", false, "AdminUserSetPasswordRequest",
+                BodyType: typeof(AdminUserSetPasswordRequest), Administration: true, Conflict: "AdministrationVersionConflict.", CanReturnNotFound: true),
+        [(typeof(AdministrationUserWriteEndpoint), nameof(AdministrationUserWriteEndpoint.Delete))] =
+            new("AdminUserDelete", "EmptyResponse", false, "AdminUserDeleteRequest", BodyType: typeof(AdminUserDeleteRequest),
+                Administration: true, Conflict: "AdministrationVersionConflict, UserInUse or LastActiveSuperAdmin.", CanReturnNotFound: true),
         [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.ListUsers))] =
             new("AdminUserList", "AdminUserPage", true, "AdminUserListRequest", BodyType: typeof(AdminUserListRequest), Administration: true),
         [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.RetrieveUser))] =
@@ -108,6 +120,7 @@ internal static class ApiOpenApiDocument
                     ProofAuthentication.WarehouseScope => WarehouseEndpoint.ReadPolicy,
                     ProofAuthentication.WarehouseWriteScope => WarehouseEndpoint.WritePolicy,
                     ProofAuthentication.AdministrationReadScope => "AdministrationRead",
+                    ProofAuthentication.AdministrationWriteScope => "AdministrationWrite",
                     _ => throw new InvalidOperationException("Unknown scope in capability catalog.")
                 });
                 var servicePermissions = endpoint.Metadata.GetOrderedMetadata<ServiceAuthorizeAttribute>()
@@ -138,7 +151,7 @@ internal static class ApiOpenApiDocument
             ["info"] = new JsonObject
             {
                 ["title"] = "Serenity API",
-                ["version"] = "1.4.0",
+                ["version"] = "1.5.0",
                 ["description"] = "Development v1 HTTP contract. Warehouse JSON requests have a configurable body size limit (16 KiB by default). " +
                     "A method unsupported by a published route receives 405 with Allow. OAuth/OIDC has its own protocol contract."
             },

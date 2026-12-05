@@ -21,7 +21,8 @@ internal sealed class ApiServiceErrorsAttribute : ExceptionFilterAttribute, IAsy
             {
                 "EntityNotFound" => StatusCodes.Status404NotFound,
                 "AccessDenied" or "PermissionGrantDenied" or "ProtectedAccount" or "SelfMutationDenied" => StatusCodes.Status403Forbidden,
-                "WarehouseVersionConflict" or "DuplicateWarehouseCode" or "AssociationSetTooLarge" => StatusCodes.Status409Conflict,
+                "WarehouseVersionConflict" or "DuplicateWarehouseCode" or "AssociationSetTooLarge"
+                    or "AdministrationVersionConflict" or "DuplicateUsername" or "UserInUse" or "LastActiveSuperAdmin" => StatusCodes.Status409Conflict,
                 _ => status
             };
             response = validation.ConvertToResponse<ServiceResponse>(context.HttpContext);
