@@ -53,6 +53,14 @@ Các biên nhận đã rà soát được lưu trong PR để đối chiếu tr�
 
 CI PR có bước publish và lưu package cùng manifest. [CI của commit triển khai](https://github.com/chung6a8m/serenity-api/actions/runs/47455066663)
 
+## Kiểm chứng sau review
+
+Source `de8260a556cfafa01ec8a2e6ea481d55e3a09966` bổ sung kiểm tra quyền ghi hiệu lực và tùy chọn browser CORS cho managed profile. Test SQL dùng một runtime login riêng. `DENY INSERT` trên token store và `DENY UPDATE` trên token family đều làm readiness trả 503 trong khi liveness vẫn 200. Cấp lại từng quyền phục hồi readiness.
+
+Bản publish ở commit này đã chạy lại qua sáu tiến trình Kestrel. Preflight và code exchange qua HTTPS thật cho phép đúng origin của callback khi bật tùy chọn. Origin khác và origin `null` không được cấp CORS. Profile mặc định giữ CORS tắt. Ca restore explicit chạy lại trên SQL Server thật đạt 1/1. Các biên nhận thuộc `LOCAL_VERIFIED`. [Process sau review](receipts/review-process-run.txt) · [Restore sau review](receipts/review-restore-run.txt) · [Manifest sau review](receipts/review-manifest.json)
+
+OpenAPI Development xuất từ host vẫn khớp snapshot 1.2.0. [CI của commit sửa review](https://github.com/chung6a8m/serenity-api/actions/runs/47457237996)
+
 ## Giới hạn và bàn giao
 
 Overlap được mở và đóng chủ đích trong rehearsal với token còn hạn. Lịch lưu và loại khóa dựa vào cửa sổ hiệu lực của môi trường. Restore SQL dùng TestServer, key ring đã bọc và Development OpenIddict credentials. Kestrel process proof kiểm riêng managed profile. Hướng dẫn restore yêu cầu giữ ingress đóng và đối chiếu độc lập các thay đổi account, password, quyền và client mất sau watermark.
