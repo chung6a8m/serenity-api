@@ -34,14 +34,60 @@ Chỉ tiếp tục sau khi từng lệnh kết thúc thành công. Runner tự t
 3. Đóng ingress, dừng host cũ rồi chạy migration của candidate trên dữ liệu đã có, dùng identity migration riêng. Giữ nguyên issuer, signing/encryption credentials và DP key ring/application name. Đưa candidate lên bằng identity runtime, kiểm tra readiness và đối chiếu hai bảng migration history. Khi migration/readiness sai hoặc có thay đổi schema ngoài dự kiến, giữ ingress đóng để chẩn đoán.
 4. Qua candidate, kiểm tra access còn hạn, access đã revoke, rotation refresh/phiên revoke, thời hạn tuyệt đối, cookie còn hạn, CSRF, schema payload và Warehouse CRUD. Đọc lại Warehouse tạo trước cutover. Bằng chứng trước và sau cutover cần dùng cùng trạng thái được tạo bởi binary cũ. Chạy thêm SDK và client smoke trên candidate với database synthetic riêng theo mục trên. Lưu kết quả rollback, schema history, hash artifact và provenance theo [ma trận nghiệm thu](../verification/acceptance-matrix.md).
 
-Runner Kestrel synthetic cần thêm OpenSSL trên `PATH`. Trỏ hai DLL tới bản publish đã kiểm checksum, từ hai SHA ghi trong hồ sơ. Runner tự tạo SQL và credential quản lý thử nghiệm, dừng binary baseline, migrate bằng candidate, giữ nguyên SQL/issuer/keys qua cutover rồi áp dụng SQL Down offline trước khi khởi động lại package baseline. Trong terminal đang ở checkout candidate đã build, xuất SQL Down bằng cùng cấu hình Development proof và SQL synthetic như bootstrap.
+### Tái lập từ đúng bản đã kiểm chứng
+
+Tải hai ZIP, EF Down và biên nhận từ bản phát hành evidence có version. Tệp manifest trong repo ghi URL, số byte và SHA-256 cho từng asset. Hai ZIP giữ nguyên `publish/` và `package-manifest.json` của lượt kiểm chứng, kèm giấy phép trong `licenses/`. Chạy từ checkout của PR SAPI-04B có hai truy vấn SQL snapshot. Lượt chạy cần Windows, SQL Server loopback, OpenSSL và các tiền điều kiện ở trên. [Artifact manifest](../evidence/SAPI-04B/artifact-manifest.json)
+
+```powershell
+$record = Get-Content docs/evidence/SAPI-04B/artifact-manifest.json -Raw | ConvertFrom-Json
+$replay = 'artifacts/sapi-04b/replay-v1'
+gh release download $record.publication.tag --repo chung6a8m/serenity-api --dir $replay
+if ($LASTEXITCODE) { throw 'Evidence download failed.' }
+
+foreach ($asset in $record.publication.assets) {
+    $file = Get-Item -LiteralPath (Join-Path $replay $asset.name)
+    if ($file.Length -ne $asset.bytes -or (Get-FileHash -LiteralPath $file.FullName).Hash -ne $asset.sha256) {
+        throw "Release asset checksum differs: $($asset.name)"
+    }
+}
+foreach ($role in 'baseline', 'candidate') {
+    $bundle = $record.$role
+    $destination = Join-Path $replay $role
+    Expand-Archive -LiteralPath (Join-Path $replay $bundle.archive) -DestinationPath $destination
+    $manifestFile = Join-Path $destination $bundle.fullManifest
+    if ((Get-FileHash -LiteralPath $manifestFile).Hash -ne $bundle.fullManifestSha256) {
+        throw "Package manifest checksum differs: $role"
+    }
+    $manifest = Get-Content -LiteralPath $manifestFile -Raw | ConvertFrom-Json
+    $publish = (Resolve-Path (Join-Path $destination 'publish')).Path
+    $paths = @(Get-ChildItem -LiteralPath $publish -Recurse -File | ForEach-Object {
+        [IO.Path]::GetRelativePath($publish, $_.FullName).Replace('\', '/')
+    })
+    if ($manifest.source -ne $bundle.source -or $manifest.files.Count -ne $bundle.publishedPathsVerified -or
+        (Compare-Object $manifest.files.path $paths -CaseSensitive)) {
+        throw "Source or publish path inventory differs: $role"
+    }
+    foreach ($entry in $manifest.files) {
+        if ((Get-FileHash -LiteralPath (Join-Path $publish $entry.path)).Hash -ne $entry.sha256) {
+            throw "Published file checksum differs: $($entry.path)"
+        }
+    }
+}
+
+node scripts/operations-process-proof.mjs `
+  "$replay/baseline/publish/SerenityApi.Web.dll" `
+  "$replay/candidate/publish/SerenityApi.Web.dll" `
+  "$replay/candidate-down.sql" `
+  "$replay/process-snapshots-replay.json"
+if ($LASTEXITCODE) { throw 'Upgrade rehearsal failed.' }
+```
+
+Lượt tái lập sinh database, khóa và ID synthetic mới. Đối chiếu SHA của input và các bất biến trong từng lượt. `baseline.schema` bằng `afterRollback.schema`, `beforeUpgrade.state` bằng `afterUpgrade.state`, và `beforeRollback.state` bằng `afterRollback.state`. Runner ghi các mã HTTP quan sát, kết quả cleanup và SHA-256 của hai DLL, SQL Down và mã snapshot. Các ID trong snapshot là digest và chỉ đối chiếu giữa các checkpoint của cùng lượt chạy.
+
+Khi muốn tự build để kiểm tra candidate khác, xuất SQL Down từ checkout candidate đã build bằng cấu hình Development proof và SQL synthetic như bootstrap.
 
 ```powershell
 dotnet ef migrations script OpenIddict8Preview AccountSessionRevision --project src/SerenityApi.Web --context AuthDbContext -o artifacts/sapi-04b/candidate-down.sql
-node scripts/operations-process-proof.mjs `
-  artifacts/sapi-04b/baseline/publish/SerenityApi.Web.dll `
-  artifacts/sapi-04b/candidate-final/publish/SerenityApi.Web.dll `
-  artifacts/sapi-04b/candidate-down.sql
 ```
 
 ## Rollback package, schema và khóa
