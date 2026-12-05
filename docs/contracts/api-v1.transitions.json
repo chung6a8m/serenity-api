@@ -6,5 +6,9 @@
   {
     "baseline": "c6e8621a20c1649c583becc914571b32c325b1f16d9ee24747bd5dd18d91fff1",
     "candidate": "375d92e7da0bde65774326110dc4f8ac32535d449e2f74a94b879251cc2f8b9d"
+  },
+  {
+    "baseline": "375d92e7da0bde65774326110dc4f8ac32535d449e2f74a94b879251cc2f8b9d",
+    "candidate": "34bb93d41c24342132332bd0f28bde59cc18164ecb61d3746a7ba033edea8d78"
   }
 ]

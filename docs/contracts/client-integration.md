@@ -202,3 +202,10 @@ Bằng chứng gồm phiên bản client/runtime, request/response đã che secr
 - [Web probe qua HTTPS](../../clients/web-probe/README.md)
 
 Từ root trên Windows có SQL local, Chrome, OpenSSL, HTTPS dev certificate được trust và `playwright-core@1.57.0`, build .NET và web probe rồi chạy `node scripts/managed-client-proof.mjs <playwright-core-directory>`. Runner tạo synthetic SQL database và managed host, đóng các tiến trình con và dọn database sau khi chạy. Driver đọc launch URI qua pipe riêng và chỉ in trạng thái kiểm chứng.
+
+
+## Nâng cấp profile lên contract 1.3
+
+Triển khai host `1.3.0` trước khi phát hành SDK mới. `GET /api/v1/me` trả `Operations` bắt buộc. SDK 1.2 có thể đọc ba trường cũ trên host mới. Consumer validate schema 1.2 đóng cần nâng schema. Hai SDK mới trả protocol error khi host cũ thiếu `Operations`.
+
+Đọc lại profile khi đổi phiên, identity, client hoặc authority. `Operations` mô tả khả năng thao tác hiện tại và có thể được đọc lại sau 403. Giữ kết quả của lần gửi trước đó và để caller quyết định lệnh tiếp theo.

@@ -123,6 +123,13 @@ public sealed class WarehouseWriteTests(WarehouseWriteFixture fixture) : IClassF
             Assert.Empty(body.RootElement.GetProperty("Entities").EnumerateArray());
         }
 
+        using (var profile = await second.GetAsync("/api/v1/me", Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+            using var me = JsonDocument.Parse(await profile.Content.ReadAsByteArrayAsync(Cancellation));
+            Assert.Contains(me.RootElement.GetProperty("Operations").EnumerateArray(),
+                operation => operation.GetString() == "WarehouseRetrieve");
+        }
         using (var retrieve = await Post(second, "Retrieve", new { EntityId = privateRow.Id }))
             await AssertError(retrieve, HttpStatusCode.NotFound, "EntityNotFound");
         using (var update = await Post(second, "Update", new { EntityId = privateRow.Id, Version = privateRow.Version, Entity = new { Name = "Denied" } }))

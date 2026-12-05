@@ -155,7 +155,12 @@ function operations(document) {
     for (const model of [response, body].filter(Boolean))
       if (!Object.hasOwn(document.components.schemas, model)) throw new Error('Unknown SDK model: ' + model);
     const encodings = collectResponseEncodings(response, document.components.schemas);
-    return { path, method: method.toUpperCase(), name, response, body, encodings };
+    const shape = document.components.schemas[response];
+    const stringArrays = (shape.required ?? []).filter(field => {
+      const member = shape.properties[field];
+      return member?.type === 'array' && member.items?.type === 'string';
+    });
+    return { path, method: method.toUpperCase(), name, response, body, encodings, stringArrays };
   }));
 }
 
@@ -173,25 +178,28 @@ export function generate(document, bytes = JSON.stringify(document), {
       (schema.type === 'object' ? typescriptObject(schema, true) : typescriptType(schema)) + ';',
     ''
   ]);
-  const transportTypes = typeModels.some(model => model.includes('DecimalNumber')) ?
-    'ApiTransport, type DecimalNumber' : 'ApiTransport';
+  const transportTypes = ['ApiTransport'];
+  if (typeModels.some(model => model.includes('DecimalNumber'))) transportTypes.push('type DecimalNumber');
+  if (methods.some(method => method.stringArrays.length)) transportTypes.push('requireStringArrayFields');
   const typescript = [
     banner,
-    'import { ' + transportTypes + ' } from ' + JSON.stringify(typescriptTransport) + ';',
+    'import { ' + transportTypes.join(', ') + ' } from ' + JSON.stringify(typescriptTransport) + ';',
     '',
     ...typeModels,
     'export class ApiClient {',
     '  constructor(private readonly transport: ApiTransport) {}',
-    ...methods.map(({ name, body, method, path, response, encodings }) => {
+    ...methods.map(({ name, body, method, path, response, encodings, stringArrays }) => {
       const member = name[0].toLowerCase() + name.slice(1);
       const parameter = body ? 'body: ' + body + ', ' : '';
       const argument = body ? 'body' : 'undefined';
       const numericOptions = Object.keys(encodings).length ? ', ' + JSON.stringify(encodings) : '';
+      const validation = stringArrays.length
+        ? '.then(value => requireStringArrayFields(value, ' + JSON.stringify(stringArrays) + '))' : '';
       return [
         '',
         '  ' + member + '(' + parameter + 'signal?: AbortSignal): Promise<' + response + '> {',
         '    return this.transport.send<' + response + '>(' + JSON.stringify(method) + ', ' + JSON.stringify(path) +
-          ', ' + argument + ', signal' + numericOptions + ');',
+          ', ' + argument + ', signal' + numericOptions + ')' + validation + ';',
         '  }'
       ].join('\n');
     }),

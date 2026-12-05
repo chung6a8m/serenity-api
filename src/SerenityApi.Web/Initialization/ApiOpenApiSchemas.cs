@@ -88,7 +88,9 @@ internal static class ApiOpenApiSchemas
             ["MeResponse"] = Require(Object(
                 ("Subject", Describe(Text(), "Stable account subject.")),
                 ("DisplayName", Text()),
-                ("Permissions", ArrayOf(Text()))), "Subject", "DisplayName", "Permissions"),
+                ("Permissions", ArrayOf(Text())),
+                ("Operations", Describe(ArrayOf(Text()), "Current authorized OpenAPI operation IDs, sorted in ordinal order."))),
+                "Subject", "DisplayName", "Permissions", "Operations"),
             ["SessionInfo"] = Require(Object(
                 ("SessionId", Describe(Text("uuid"), "Opaque session ID visible to its owner.")),
                 ("IsCurrent", Boolean()),

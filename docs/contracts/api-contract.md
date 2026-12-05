@@ -213,7 +213,9 @@ Các endpoint API khai báo bearer scheme tường minh. Nếu metadata chỉ c�
 
 ## 8. `/me` và quản lý phiên
 
-`GET /api/v1/me` dùng bearer tường minh và `Cache-Control: no-store`. DTO hiện có `Subject` (ID ổn định dạng chuỗi), `DisplayName` (tên hiển thị hiện tại) và `Permissions` (mảng quyền hiệu lực dùng cho UI). Trong lát cắt hiện tại, `Permissions` chỉ có thể chứa `Warehouse:Read` khi bearer có scope `warehouse.read` và quyền Serenity hiện tại cho phép. Tập field được khóa ở `02B`. Server tiếp tục kiểm tra quyền tại từng thao tác.
+`GET /api/v1/me` dùng bearer tường minh và `Cache-Control: no-store`. DTO gồm `Subject`, `DisplayName`, `Permissions` và `Operations`. `Operations` chứa OpenAPI operation IDs của các thao tác hiện có mà caller đáp ứng scope của token, chính sách client và quyền Serenity. `Permissions` chứa các permission key công khai tương ứng, gồm Warehouse Read/Create/Update/Delete khi đủ điều kiện. Cả hai mảng được sắp xếp ổn định.
+
+Các thao tác ghi Warehouse cần cả `warehouse.read`, `warehouse.write`, `Warehouse:Read` và quyền của thao tác. Các thao tác phiên sử dụng bearer hợp lệ và tiếp tục kiểm quyền trên phiên đích. Endpoint luôn kiểm record scope, input và điều kiện nghiệp vụ. Client có thể gọi lại `/me` khi quyền thay đổi hoặc sau 403, rồi cập nhật UI và quyết định thao tác kế tiếp.
 
 Không dùng nguyên trạng `UserDataScript` làm `/me`. Nguồn Serene cho phép gọi script này với permission `*`; semantics và cache của dynamic script không thay cho bearer endpoint cá nhân có HTTP `no-store`. Nguồn: [UserDataScript][src-user-data], [DynamicScriptMiddleware][src-dynamic-data].
 
@@ -241,7 +243,7 @@ Upload, download, export, DynamicData, DynJS và admin/demo hiện đóng. Hồ 
 
 ## 10. OpenAPI và tiêu chí phát hành contract
 
-Host xuất OpenAPI 3.1 từ route và bearer metadata, kiểm tra binding Warehouse qua MVC ApiExplorer và định nghĩa schema công khai trong mã ứng dụng. Phiên bản contract `1.2.0` có mười operation, gồm sáu operation Warehouse, `/me`, session list và hai lệnh thu hồi phiên. [Fixture serializer](serialization-fixture.json) ghi payload test cho Row và giá trị biên. Quy trình xuất, sinh SDK và so sánh baseline nằm trong [tích hợp client](client-integration.md#9-sdk-version-và-quy-trình-phát-hành).
+Host xuất OpenAPI 3.1 từ route và bearer metadata, kiểm tra binding Warehouse qua MVC ApiExplorer và định nghĩa schema công khai trong mã ứng dụng. Phiên bản contract `1.3.0` có mười operation, gồm sáu operation Warehouse, `/me`, session list và hai lệnh thu hồi phiên. [Fixture serializer](serialization-fixture.json) ghi payload test cho Row và giá trị biên. Quy trình xuất, sinh SDK và so sánh baseline nằm trong [tích hợp client](client-integration.md#9-sdk-version-và-quy-trình-phát-hành).
 
 Danh sách kiểm chứng bắt buộc:
 

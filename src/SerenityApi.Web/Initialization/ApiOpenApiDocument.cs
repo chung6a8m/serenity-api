@@ -15,7 +15,7 @@ internal static class ApiOpenApiDocument
 {
     private sealed record Operation(string Id, string Response, bool SafeToReplay,
         string? Request = null, bool CanReturnNotFound = false, bool Warehouse = false, Type? BodyType = null,
-        string? WritePermission = null, string? Conflict = null);
+        string? Conflict = null);
 
     // The catalog specializes native request and response types at this HTTP boundary.
     private static readonly Dictionary<(Type Controller, string Action), Operation> Operations = new()
@@ -30,15 +30,15 @@ internal static class ApiOpenApiDocument
                 Warehouse: true, BodyType: typeof(WarehouseRetrieveRequest)),
         [(typeof(WarehouseEndpoint), nameof(WarehouseEndpoint.Create))] =
             new("WarehouseCreate", "WarehouseSaveResponse", false, "WarehouseCreateInput", Warehouse: true,
-                BodyType: typeof(WarehouseCreateRequest), WritePermission: WarehousePermissionKeys.Create,
+                BodyType: typeof(WarehouseCreateRequest),
                 Conflict: "DuplicateWarehouseCode."),
         [(typeof(WarehouseEndpoint), nameof(WarehouseEndpoint.Update))] =
             new("WarehouseUpdate", "WarehouseSaveResponse", false, "WarehouseUpdateInput", CanReturnNotFound: true,
-                Warehouse: true, BodyType: typeof(WarehouseUpdateRequest), WritePermission: WarehousePermissionKeys.Update,
+                Warehouse: true, BodyType: typeof(WarehouseUpdateRequest),
                 Conflict: "WarehouseVersionConflict or DuplicateWarehouseCode."),
         [(typeof(WarehouseEndpoint), nameof(WarehouseEndpoint.Delete))] =
             new("WarehouseDelete", "EmptyResponse", false, "WarehouseDeleteInput", CanReturnNotFound: true,
-                Warehouse: true, BodyType: typeof(WarehouseDeleteRequest), WritePermission: WarehousePermissionKeys.Delete,
+                Warehouse: true, BodyType: typeof(WarehouseDeleteRequest),
                 Conflict: "WarehouseVersionConflict."),
         [(typeof(MeController), nameof(MeController.Get))] = new("GetMe", "MeResponse", true),
         [(typeof(SessionController), nameof(SessionController.List))] = new("ListSessions", "SessionList", true),
@@ -79,6 +79,23 @@ internal static class ApiOpenApiDocument
                 [OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme])
                 throw new InvalidOperationException($"The route '{route}' must use the published bearer scheme.");
 
+            if (operation.Warehouse)
+            {
+                var required = ApiOperationCapabilities.ForOperation(operation.Id);
+                var policiesForEndpoint = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()
+                    .Select(metadata => metadata.Policy).OfType<string>().ToHashSet(StringComparer.Ordinal);
+                var expectedPolicies = required.Scopes.Select(scope => scope switch
+                {
+                    ProofAuthentication.WarehouseScope => WarehouseEndpoint.ReadPolicy,
+                    ProofAuthentication.WarehouseWriteScope => WarehouseEndpoint.WritePolicy,
+                    _ => throw new InvalidOperationException("Unknown Warehouse scope in capability catalog.")
+                });
+                var servicePermissions = endpoint.Metadata.GetOrderedMetadata<ServiceAuthorizeAttribute>()
+                    .Select(attribute => attribute.Permission).OfType<string>().ToHashSet(StringComparer.Ordinal);
+                if (!policiesForEndpoint.SetEquals(expectedPolicies) || !servicePermissions.SetEquals(required.Permissions))
+                    throw new InvalidOperationException($"The operation prerequisites for '{route}' differ from its endpoint.");
+            }
+
             if (operation.BodyType is not null)
             {
                 var description = apiExplorer.ApiDescriptionGroups.Items.SelectMany(group => group.Items)
@@ -92,7 +109,7 @@ internal static class ApiOpenApiDocument
             paths.Add("/" + route, new JsonObject { [methods[0].ToLowerInvariant()] = Describe(operation) });
         }
 
-        if (found.Count != Operations.Count)
+        if (found.Count != Operations.Count || !found.SetEquals(ApiOperationCapabilities.PublishedIds))
             throw new InvalidOperationException("One or more documented public API operations are not mapped.");
 
         var document = new JsonObject
@@ -101,7 +118,7 @@ internal static class ApiOpenApiDocument
             ["info"] = new JsonObject
             {
                 ["title"] = "Serenity API",
-                ["version"] = "1.2.0",
+                ["version"] = "1.3.0",
                 ["description"] = "Development v1 HTTP contract. Warehouse JSON requests have a configurable body size limit (16 KiB by default). " +
                     "A method unsupported by a published route receives 405 with Allow. OAuth/OIDC has its own protocol contract."
             },
@@ -129,6 +146,7 @@ internal static class ApiOpenApiDocument
 
     private static JsonObject Describe(Operation operation)
     {
+        var required = ApiOperationCapabilities.ForOperation(operation.Id);
         var responses = new SortedDictionary<int, string>
         {
             [200] = "Successful response.",
@@ -143,7 +161,7 @@ internal static class ApiOpenApiDocument
         }
         if (operation.Warehouse)
         {
-            responses[403] = operation.WritePermission is null
+            responses[403] = required.Permissions.Length == 1
                 ? "The bearer lacks Warehouse scope or read permission."
                 : "The bearer lacks Warehouse scope, read permission, or permission for this operation.";
             responses[413] = "The request body exceeds the configured Warehouse JSON byte limit.";
@@ -193,18 +211,11 @@ internal static class ApiOpenApiDocument
         };
         if (operation.Request is not null)
             result["requestBody"] = new JsonObject { ["required"] = true, ["content"] = JsonContent(operation.Request) };
-        if (operation.Warehouse)
-        {
-            var scopes = new JsonArray(ProofAuthentication.WarehouseScope);
-            var permissions = new JsonArray(WarehousePermissionKeys.Read);
-            if (operation.WritePermission is not null)
-            {
-                scopes.Add(ProofAuthentication.WarehouseWriteScope);
-                permissions.Add(operation.WritePermission);
-            }
-            result["x-required-scopes"] = scopes;
-            result["x-required-permissions"] = permissions;
-        }
+        if (required.Scopes.Length > 0)
+            result["x-required-scopes"] = new JsonArray(required.Scopes.Select(scope => (JsonNode?)JsonValue.Create(scope)).ToArray());
+        if (required.Permissions.Length > 0)
+            result["x-required-permissions"] = new JsonArray(required.Permissions
+                .Select(permission => (JsonNode?)JsonValue.Create(permission)).ToArray());
         return result;
     }
 
