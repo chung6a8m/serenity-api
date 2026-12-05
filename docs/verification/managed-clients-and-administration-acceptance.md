@@ -1,6 +1,6 @@
 ﻿# Acceptance matrix SAPI-05–07 — Web API và Client SDK
 
-Đây là ma trận **được lên kế hoạch**, lập ngày 05/12/2026 theo [roadmap/spec](../roadmap/managed-clients-and-administration.md). Tất cả **46 ID** dưới đây có trạng thái ban đầu **NOT_VERIFIED**; chưa có runtime evidence cho các chức năng mở rộng. Không sửa lại kết quả của [ma trận baseline SAPI-00–04](acceptance-matrix.md).
+Đây là ma trận **được lên kế hoạch**, lập ngày 05/12/2026 theo [roadmap/spec](../roadmap/managed-clients-and-administration.md). Ma trận theo dõi **46 ID**. Các kết quả SAPI-05A và giới hạn trên laptop được ghi trong [closeout](../evidence/SAPI-05A/closeout.md). Không sửa lại kết quả của [ma trận baseline SAPI-00–04](acceptance-matrix.md).
 
 Mỗi ID cần evidence link, source SHA, environment, command/test, expected/actual và giới hạn theo [evidence policy](evidence-policy.md). `SQL` nghĩa SQL Server thật; `HTTP` nghĩa host thật khi liên quan protocol/process/CORS/native listener; TestServer có thể kiểm boundary/body nhưng không thay browser/process proof. `SDK × 2` nghĩa cả generated TypeScript và .NET. Mocks chỉ là test bổ sung, không là bằng chứng transaction/revocation. `SOURCE_REVIEWED` không chuyển dòng thành PASS.
 

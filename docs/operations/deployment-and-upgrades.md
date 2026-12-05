@@ -36,7 +36,7 @@ Các thành phần baseline và phần phụ thuộc triển khai tại đích �
 | Reverse proxy/TLS ingress tại đích | Chưa triển khai/kiểm chứng topology proxy; managed proof dùng Kestrel HTTPS loopback | Cần cấu hình proxy tin cậy, host allowlist, request limits và gia hạn TLS trước khi mở traffic qua ingress |
 | ASP.NET Core host | OpenIddict server/validation, native Serenity API, login UI | Binary/image bất biến theo release; không coi filesystem tạm là kho dữ liệu |
 | Schema `dbo` của ứng dụng/Serene | Users/roles/permissions, Warehouse, account security revision và queue thu hồi | FluentMigrator quản lý; nằm trong cùng SQL backup với `auth` |
-| Schema `auth` qua `AuthDbContext` | OpenIddict application/scope/authorization/token, `TokenFamilies` và `BrowserLoginSessions` | EF Core quản lý; dữ liệu giữ qua restart và cùng điểm backup với `dbo` |
+| Schema `auth` qua `AuthDbContext` | OpenIddict application/scope/authorization/token, `TokenFamilies`, `BrowserLoginSessions` và `ManagedClients` | EF Core quản lý; dữ liệu giữ qua restart và cùng điểm backup với `dbo` |
 | Signing/encryption credentials | Bảo vệ token OpenIddict | Secret store hoặc certificate store có quyền truy cập tối thiểu và khả năng phục hồi |
 | ASP.NET Core Data Protection key ring | Bảo vệ cookie và payload thuộc Data Protection | Giữ qua restart; phân biệt theo ứng dụng/môi trường |
 | File storage | Upload/download/export hiện đóng theo [endpoint inventory](../evidence/SAPI-02C/endpoint-inventory.md) | Khi mở capability, thiết kế storage, quyền bản ghi, retention/cleanup và proof riêng |
@@ -50,10 +50,10 @@ Host đã có hai profile tách biệt: Development bật `Authentication:Enable
 | Nhóm | Nội dung cần cấu hình | Kiểm tra trước khi mở traffic |
 | --- | --- | --- |
 | URL/identity | Public issuer HTTPS, API base URL, public host | Discovery, issuer trong token và địa chỉ client cùng môi trường |
-| Client | Managed: `Authentication:Client:Id`, `RedirectUri`; một public web client, callback HTTPS chính xác, PKCE và scopes Warehouse | Đăng ký đang lưu phải khớp cấu hình; bỏ cả cặp thì authorize/token bị từ chối. Nhiều managed client, native callback hoặc confidential client cần increment riêng |
+| Client | Managed public Web và Native clients qua `Authentication:Clients` | Operator áp dụng manifest trước khi mở traffic. [Runbook và manifest](managed-clients.md) |
 | Database | `ConnectionStrings:Default:ProviderName` và `ConnectionString`; cùng database cho nghiệp vụ và auth | Kết nối đúng môi trường, TLS và quyền runtime/migration; readiness kiểm quyền DML hiệu lực |
 | Credentials | `Authentication:Keys:Signing`, `Encryption`, `DataProtection`; PFX ký/mã hóa và certificate bọc DP ring riêng | Host kiểm khóa/ring; secrets nằm ngoài publish/repo, ACL và backup được xác minh tại đích |
-| Browser | `Authentication:Client:EnableBrowserCors` mặc định false; khi bật dùng đúng origin của HTTPS callback | Không trao quyền cookie xuyên origin; bearer-only và CSRF của route cookie vẫn được thực thi |
+| Browser | Mỗi Web client khai báo `BrowserOrigins` qua HTTPS | Không trao quyền cookie xuyên origin; bearer-only và CSRF của route cookie vẫn được thực thi |
 | Limits | List 50/200, request size, timeout, rate limit, upload nếu có | Phản hồi rõ ràng, khớp proxy và app; không có đường client bỏ giới hạn |
 | Telemetry | Log sink, correlation, retention, cảnh báo | Che token/secret, quyền đọc log và khả năng nối sự kiện qua các lớp |
 
@@ -78,7 +78,7 @@ CORS chỉ mở origins cần cho client trình duyệt. Cấu hình development
 Lệnh `--migrate` đã triển khai hai luồng theo thứ tự sau, trong cùng database `Default`:
 
 1. [FluentMigrator](../../src/SerenityApi.Web/Initialization/BootstrapMigrations.cs) áp dụng DefaultDB migrations cho `dbo`; lịch sử ở `dbo.VersionInfo`.
-2. Khi profile auth được bật, [AuthenticationMigration](../../src/SerenityApi.Web/Authentication/AuthenticationMigration.cs) áp dụng EF Core migrations cho `auth`, lịch sử ở `auth.__EFMigrationsHistory`, rồi đăng ký scopes/client theo profile.
+2. Khi profile auth được bật, [AuthenticationMigration](../../src/SerenityApi.Web/Authentication/AuthenticationMigration.cs) áp dụng EF Core migrations cho `auth`, lịch sử ở `auth.__EFMigrationsHistory`, rồi đăng ký scopes và client Development theo profile. Managed registrations dùng lệnh reconcile riêng.
 
 Không để hai bộ migration cùng tạo/sửa một table. Không dùng việc “tạo lại database” trong ví dụ khởi đầu của một thư viện làm chiến lược upgrade production. Official OpenIddict EF integration cần tạo các entity tương ứng trong database; dự án chọn migration có lịch sử và artifact để review. Nguồn: [OpenIddict EF Core integration][oidc-ef].
 

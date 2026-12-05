@@ -251,6 +251,33 @@ namespace SerenityApi.Authentication.Migrations
                     b.ToTable("BrowserLoginSessions", "auth");
                 });
 
+            modelBuilder.Entity("SerenityApi.Authentication.ManagedClientState", b =>
+                {
+                    b.Property<string>("ClientId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ApplicationId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nchar(64)")
+                        .IsFixedLength();
+
+                    b.Property<long>("Generation")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("ClientId");
+
+                    b.ToTable("ManagedClients", "auth");
+                });
+
             modelBuilder.Entity("SerenityApi.Authentication.TokenFamily", b =>
                 {
                     b.Property<Guid>("Id")
@@ -273,6 +300,9 @@ namespace SerenityApi.Authentication.Migrations
 
                     b.Property<DateTimeOffset?>("CleanupCompletedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<long?>("ClientGeneration")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("ClientId")
                         .IsRequired()
@@ -305,6 +335,8 @@ namespace SerenityApi.Authentication.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BrowserLoginId", "ClientId");
+
+                    b.HasIndex("ClientId", "RevokedAt");
 
                     b.HasIndex("Subject", "SecurityRevision");
 

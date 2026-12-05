@@ -33,9 +33,17 @@ internal static class ProofAuthentication
     internal const string WarehouseWriteScope = "warehouse.write";
 
     internal static void AddProofAuthentication(this IServiceCollection services, ManagedAuthenticationKeys? managedKeys = null,
-        bool enableProofClient = true, OpenIddictApplicationDescriptor? managedClient = null, string? managedBrowserOrigin = null)
+        bool enableProofClient = true, IReadOnlyDictionary<string, ManagedClientRegistration>? managedClients = null)
     {
         managedKeys?.RegisterDataProtection(services);
+        if (!enableProofClient)
+        {
+            services.AddScoped<ManagedClientRegistry>(provider => new(
+                provider.GetRequiredService<AuthDbContext>(), provider.GetRequiredService<IOpenIddictApplicationManager>(),
+                managedClients ?? new Dictionary<string, ManagedClientRegistration>(StringComparer.Ordinal)));
+            services.AddScoped<IManagedClientRegistry>(provider => provider.GetRequiredService<ManagedClientRegistry>());
+            services.AddScoped<ManagedClientReconciler>();
+        }
         const string requestAuthentication = "ProofRequestAuthentication";
         services.AddAuthentication(options =>
             {
@@ -91,7 +99,7 @@ internal static class ProofAuthentication
         services.Configure<AntiforgeryOptions>(options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
         services.AddCors(options =>
         {
-            var browserOrigin = enableProofClient ? WebProbeOrigin : managedBrowserOrigin;
+            var browserOrigin = enableProofClient ? WebProbeOrigin : null;
             if (browserOrigin is null)
             {
                 options.AddPolicy(TokenCorsPolicy, _ => { });
@@ -134,24 +142,12 @@ internal static class ProofAuthentication
                     managedKeys.RegisterTokenCredentials(options);
                 if (!enableProofClient)
                 {
-                    // A managed deployment can point at a database that was migrated in Development.
-                    // Its configured client is the only registration allowed to make protocol requests.
                     options.AddEventHandler<OpenIddictServerEvents.ValidateAuthorizationRequestContext>(handler => handler
                         .SetOrder(OpenIddictServerHandlers.Authentication.ValidateClientIdParameter.Descriptor.Order + 500)
-                        .UseInlineHandler(async context =>
-                        {
-                            if (!await ManagedClientMatchesAsync(context.Transaction, context.ClientId, managedClient,
-                                context.CancellationToken))
-                                context.Reject(Errors.UnauthorizedClient);
-                        }));
+                        .UseInlineHandler(ManagedClientGuard.ValidateAuthorizationAsync));
                     options.AddEventHandler<OpenIddictServerEvents.ValidateTokenRequestContext>(handler => handler
                         .SetOrder(OpenIddictServerHandlers.Exchange.ValidateClientIdParameter.Descriptor.Order + 500)
-                        .UseInlineHandler(async context =>
-                        {
-                            if (!await ManagedClientMatchesAsync(context.Transaction, context.ClientId, managedClient,
-                                context.CancellationToken))
-                                context.Reject(Errors.InvalidClient);
-                        }));
+                        .UseInlineHandler(ManagedClientGuard.ValidateTokenRequestAsync));
                 }
                 options.Configure(server =>
                 {
@@ -202,15 +198,5 @@ internal static class ProofAuthentication
                 .AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)
                 .RequireAuthenticatedUser()
                 .RequireAssertion(context => context.User.HasScope(WarehouseWriteScope)));
-    }
-
-    private static Task<bool> ManagedClientMatchesAsync(OpenIddictServerTransaction transaction, string? clientId,
-        OpenIddictApplicationDescriptor? desired, CancellationToken cancellationToken)
-    {
-        if (desired is null || clientId != desired.ClientId || transaction.GetHttpRequest() is not { } request)
-            return Task.FromResult(false);
-
-        var applications = request.HttpContext.RequestServices.GetRequiredService<IOpenIddictApplicationManager>();
-        return AuthenticationMigration.IsManagedClientRegistrationValidAsync(applications, desired, cancellationToken);
     }
 }

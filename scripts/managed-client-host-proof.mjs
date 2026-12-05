@@ -1,0 +1,314 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+if (!process.argv[2]) throw new Error('Pass the directory of playwright-core 1.57.0.');
+const { chromium } = createRequire(import.meta.url)(resolve(process.argv[2]));
+const scratch = await mkdtemp(join(tmpdir(), 'sapi-managed-'));
+const hostDll = resolve('src/SerenityApi.Web/bin/Debug/net10.0/SerenityApi.Web.dll');
+const database = 'SapiManaged_' + randomBytes(16).toString('hex');
+const pfxPassword = randomBytes(32).toString('hex');
+const env = {
+  ...process.env,
+  ASPNETCORE_ENVIRONMENT: 'Production',
+  DOTNET_ENVIRONMENT: 'Production',
+  Authentication__EnableManagedHost: 'true',
+  Authentication__EnableProofClient: 'false',
+  Authentication__Keys__DataProtection__Directory: scratch,
+  Authentication__Keys__DataProtection__ApplicationName: database,
+  Authentication__Keys__DataProtection__AllowCreateKeyRing: 'true',
+  ConnectionStrings__Default__ProviderName: 'Microsoft.Data.SqlClient',
+  ConnectionStrings__Default__ConnectionString:
+    'Server=tcp:localhost,1433;Database=' + database + ';Integrated Security=True;Encrypt=True;TrustServerCertificate=True',
+};
+const servers = [];
+let stage = 'initialization';
+let browser;
+let host;
+let created = false;
+
+function sql(db, statement) {
+  const result = spawnSync('sqlcmd.exe', ['-S', 'tcp:localhost,1433', '-d', db, '-E', '-C', '-I', '-b', '-l', '5', '-X1', '-h', '-1', '-W'], {
+    input: 'SET NOCOUNT ON;\n' + statement + '\nGO\n', encoding: 'utf8', windowsHide: true,
+  });
+  if (result.status !== 0) throw new Error('sqlcmd exit ' + result.status);
+  return result.stdout.trim();
+}
+
+function openssl(args) {
+  const result = spawnSync('openssl', args, { env: { ...process.env, SAPI_PROOF_PFX: pfxPassword }, stdio: 'ignore', windowsHide: true });
+  if (result.status !== 0) throw new Error('openssl ' + args[0] + ' exit ' + (result.status ?? result.error?.code));
+}
+
+async function certificate(name, usage, extensions = []) {
+  const cert = join(scratch, name + '.pem');
+  const key = join(scratch, name + '.key');
+  const pfx = join(scratch, name + '.pfx');
+  openssl(['req', '-x509', '-newkey', 'rsa:2048', '-noenc', '-keyout', key, '-out', cert,
+    '-days', '7', '-subj', '/CN=localhost', '-addext', 'keyUsage=critical,' + usage,
+    ...extensions.flatMap(extension => ['-addext', extension])]);
+  openssl(['pkcs12', '-export', '-inkey', key, '-in', cert, '-out', pfx, '-passout', 'env:SAPI_PROOF_PFX']);
+  return { cert: await readFile(cert), key: await readFile(key), pfx };
+}
+
+async function listen(server, scheme) {
+  servers.push(server);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return scheme + '://127.0.0.1:' + server.address().port;
+}
+
+function callbackResponse(request, response) {
+  response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+  response.end('Synthetic callback');
+}
+
+function register(index, id, kind, redirect, origin) {
+  const prefix = 'Authentication__Clients__' + index + '__';
+  env[prefix + 'ClientId'] = id;
+  env[prefix + 'Kind'] = kind;
+  env[prefix + 'RedirectUris__0'] = redirect;
+  env[prefix + 'AllowedScopes__0'] = 'warehouse.read';
+  env[prefix + 'AllowRefresh'] = 'true';
+  if (origin) env[prefix + 'BrowserOrigins__0'] = origin;
+}
+
+function command(args, override = {}) {
+  const result = spawnSync('dotnet', [hostDll, ...args], { env: { ...env, ...override }, encoding: 'utf8', windowsHide: true });
+  if (result.status !== 0) {
+    const type = /\b([A-Za-z]+Exception):/.exec(result.stderr ?? '')?.[1];
+    throw new Error('host command exit ' + result.status + (type ? ', ' + type : ''));
+  }
+  return result.stdout;
+}
+
+async function startHost() {
+  host = spawn('dotnet', [hostDll, '--urls', 'https://127.0.0.1:0'], {
+    env, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  return new Promise((resolveAuthority, reject) => {
+    let output = '';
+    const timeout = setTimeout(() => reject(new Error('host did not listen')), 15000);
+    host.once('error', () => { clearTimeout(timeout); reject(new Error('host spawn failed')); });
+    host.once('exit', () => { clearTimeout(timeout); reject(new Error('host exited before listening')); });
+    host.stdout.setEncoding('utf8').on('data', chunk => {
+      output = (output + chunk).slice(-4096);
+      const match = /Now listening on: (https:\/\/127\.0\.0\.1:\d+)/.exec(output);
+      if (match) {
+        clearTimeout(timeout);
+        resolveAuthority(match[1]);
+      }
+    });
+  });
+}
+
+function authorization(authority, clientId, redirect, challenge = 'S256') {
+  const verifier = randomBytes(32).toString('base64url');
+  const state = randomBytes(24).toString('base64url');
+  const url = new URL('/connect/authorize', authority);
+  url.search = new URLSearchParams({
+    client_id: clientId, redirect_uri: redirect, response_type: 'code', scope: 'warehouse.read offline_access',
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: challenge, state,
+  });
+  return { url: url.href, clientId, redirect, verifier, state };
+}
+
+async function grant(context, request, username, password) {
+  const page = await context.newPage();
+  await page.goto(request.url, { timeout: 10000 });
+  if (new URL(page.url()).pathname === '/Account/Login') {
+    await page.getByLabel('Username').fill(username);
+    await page.getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+  }
+  await page.getByRole('heading', { name: 'Authorize access' }).waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Allow' }).click();
+  await page.waitForURL(url => url.origin + url.pathname === request.redirect, { timeout: 10000 });
+  const callback = new URL(page.url());
+  assert.equal(callback.searchParams.get('state') === request.state, true);
+  const code = callback.searchParams.get('code');
+  assert.equal(typeof code, 'string');
+  return { page, form: { client_id: request.clientId, redirect_uri: request.redirect,
+    grant_type: 'authorization_code', code_verifier: request.verifier, code } };
+}
+
+async function fetchInBrowser(page, url, method, headers, body) {
+  return page.evaluate(async ({ url, method, headers, body }) => {
+    let response;
+    try {
+      response = await fetch(url, { method, headers, body, credentials: 'omit' });
+    } catch {
+      return { blocked: true };
+    }
+    return { status: response.status, json: await response.json() };
+  }, { url, method, headers, body });
+}
+
+function checkTokens(result) {
+  assert.equal(result.status, 200);
+  assert.equal(typeof result.json.access_token, 'string');
+  assert.equal(typeof result.json.refresh_token, 'string');
+  return result.json;
+}
+
+try {
+  stage = 'certificates and managed manifest';
+  const tls = await certificate('tls', 'digitalSignature,keyEncipherment', ['subjectAltName=IP:127.0.0.1']);
+  env.Kestrel__Certificates__Default__Path = tls.pfx;
+  env.Kestrel__Certificates__Default__Password = pfxPassword;
+  for (const [setting, usage] of [['Signing', 'digitalSignature'], ['Encryption', 'keyEncipherment'],
+    ['DataProtection__Certificates', 'keyEncipherment']]) {
+    const credential = await certificate(setting, usage);
+    env['Authentication__Keys__' + setting + '__0__Path'] = credential.pfx;
+    env['Authentication__Keys__' + setting + '__0__Password'] = pfxPassword;
+  }
+  const web = await listen(createHttpsServer({ cert: tls.cert, key: tls.key }, callbackResponse), 'https');
+  const other = await listen(createHttpsServer({ cert: tls.cert, key: tls.key }, callbackResponse), 'https');
+  const native = await listen(createHttpServer(callbackResponse), 'http');
+  register(0, 'web-client', 'Web', web + '/callback', web);
+  register(1, 'other-client', 'Web', other + '/callback', other);
+  register(2, 'native-client', 'Native', 'http://127.0.0.1/callback');
+
+  stage = 'SQL migration, plan and explicit apply';
+  sql('master', 'CREATE DATABASE [' + database + '];');
+  created = true;
+  command(['--migrate']);
+  assert.match(command(['--reconcile-clients', 'plan']), /Create web-client generation 1/);
+  assert.equal(sql(database, 'SELECT COUNT(*) FROM auth.ManagedClients;'), '0');
+  assert.match(command(['--reconcile-clients', 'apply']), /Create web-client generation 1/);
+  assert.match(command(['--reconcile-clients', 'apply']), /Unchanged web-client generation 1/);
+
+  const username = 'sapi-managed-reader';
+  const password = randomBytes(32).toString('base64url');
+  const salt = randomBytes(5).toString('hex');
+  const hash = createHash('sha512').update(password + salt).digest('base64').replace(/=+$/, '');
+  sql(database, `
+    INSERT dbo.Users (Username, NormalizedUsername, DisplayName, Source, PasswordHash, PasswordSalt,
+      InsertDate, InsertUserId, IsActive)
+    VALUES ('${username}', '${username.toUpperCase()}', 'Managed proof reader', 'site', '${hash}', '${salt}', SYSUTCDATETIME(), 1, 1);
+    INSERT dbo.UserPermissions (UserId, PermissionKey, Granted) VALUES (SCOPE_IDENTITY(), 'Warehouse:Read', 1);
+  `);
+
+  stage = 'Kestrel and Chrome';
+  const authority = await startHost();
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const api = context.request;
+  const tokenUrl = authority + '/connect/token';
+  const meUrl = authority + '/api/v1/me';
+  assert.equal((await api.get(authority + '/health/ready')).status(), 200);
+  stage = 'exact native redirect and S256 enforcement';
+  for (const [redirect, challenge] of [
+    ['http://127.0.0.1/callback', 'S256'], [native + '/other', 'S256'],
+    [native + '/a/../callback', 'S256'], ['https://127.0.0.1/callback', 'S256'],
+    [native + '/callback', 'plain'],
+  ]) {
+    const response = await api.get(authorization(authority, 'native-client', redirect, challenge).url, { maxRedirects: 0 });
+    assert.equal(response.status(), 400);
+    assert.equal(!!response.headers().location, false);
+  }
+
+  stage = 'managed web token exchange in Chrome';
+  const webGrant = await grant(context, authorization(authority, 'web-client', web + '/callback'), username, password);
+  const otherPage = await context.newPage();
+  await otherPage.goto(other);
+  const tokenHeaders = { 'Content-Type': 'application/x-www-form-urlencoded' };
+  const form = new URLSearchParams(webGrant.form).toString();
+  const webTokens = checkTokens(await fetchInBrowser(webGrant.page, tokenUrl, 'POST', tokenHeaders, form));
+  const otherGrant = await grant(context, authorization(authority, 'web-client', web + '/callback'), username, password);
+  const wrongOrigin = await fetchInBrowser(otherPage, tokenUrl, 'POST', tokenHeaders,
+    new URLSearchParams(otherGrant.form).toString());
+  assert.equal(wrongOrigin.blocked, true);
+
+  stage = 'Chrome preflight union and bearer origin isolation';
+  const bearer = { Authorization: 'Bearer ' + webTokens.access_token };
+  stage = 'unrestricted managed bearer response';
+  const directMe = await api.get(meUrl, { headers: { ...bearer, Origin: web } });
+  assert.equal(directMe.status(), 200);
+  stage = 'actual managed bearer CORS header';
+  assert.equal(directMe.headers()['access-control-allow-origin'] === web, true);
+  stage = 'allowed Chrome bearer request';
+  assert.equal((await fetchInBrowser(webGrant.page, meUrl, 'GET', bearer)).status, 200);
+  stage = 'cross-origin Chrome bearer request';
+  assert.equal((await fetchInBrowser(otherPage, meUrl, 'GET', bearer)).blocked, true);
+  const preflight = await api.fetch(meUrl, { method: 'OPTIONS',
+    headers: { Origin: other, 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization' } });
+  assert.equal(preflight.status(), 204);
+  assert.equal(preflight.headers()['access-control-allow-origin'], other);
+  assert.equal(preflight.headers()['access-control-allow-credentials'], undefined);
+
+  stage = 'native loopback and independent family';
+  const nativeGrant = await grant(context, authorization(authority, 'native-client', native + '/callback'), username, password);
+  const nativeExchange = await api.post(tokenUrl, { form: nativeGrant.form, headers: { Origin: web } });
+  assert.equal(nativeExchange.headers()['access-control-allow-origin'], undefined);
+  const nativeTokens = checkTokens({ status: nativeExchange.status(), json: await nativeExchange.json() });
+  assert.equal((await api.get(meUrl, { headers: { Authorization: 'Bearer ' + nativeTokens.access_token } })).status(), 200);
+  assert.equal((await fetchInBrowser(webGrant.page, meUrl, 'GET',
+    { Authorization: 'Bearer ' + nativeTokens.access_token })).blocked, true);
+
+  stage = 'rename retains the current family';
+  assert.match(command(['--reconcile-clients', 'apply'], { Authentication__Clients__0__DisplayName: 'Renamed synthetic web' }),
+    /DisplayName web-client generation 1/);
+  assert.equal((await api.get(meUrl, { headers: bearer })).status(), 200);
+  assert.match(command(['--reconcile-clients', 'apply']), /DisplayName web-client generation 1/);
+
+  stage = 'revocation and stale code, access and refresh after re-enable';
+  const waitingGrant = await grant(context, authorization(authority, 'web-client', web + '/callback'), username, password);
+  assert.match(command(['--reconcile-clients', 'apply'], { Authentication__Clients__0__Enabled: 'false' }),
+    /Disable web-client generation 2/);
+  assert.equal((await api.get(authority + '/health/ready')).status(), 503);
+  assert.equal((await api.get(meUrl, { headers: bearer })).status(), 401);
+  assert.match(command(['--reconcile-clients', 'apply']), /Enable web-client generation 3/);
+  assert.equal((await api.get(authority + '/health/ready')).status(), 200);
+  assert.equal((await api.get(meUrl, { headers: bearer })).status(), 401);
+  assert.equal((await api.post(tokenUrl, { form: waitingGrant.form })).status(), 400);
+  assert.equal((await api.post(tokenUrl, { form: { client_id: 'web-client', grant_type: 'refresh_token',
+    refresh_token: webTokens.refresh_token } })).status(), 400);
+  assert.equal((await api.get(meUrl, { headers: { Authorization: 'Bearer ' + nativeTokens.access_token } })).status(), 200);
+
+  stage = 'remove and recreate cannot revive the replaced registration';
+  const fresh = await grant(context, authorization(authority, 'web-client', web + '/callback'), username, password);
+  const freshTokens = checkTokens(await fetchInBrowser(fresh.page, tokenUrl, 'POST', tokenHeaders,
+    new URLSearchParams(fresh.form).toString()));
+  const rotated = checkTokens(await fetchInBrowser(fresh.page, tokenUrl, 'POST', tokenHeaders,
+    new URLSearchParams({ client_id: 'web-client', grant_type: 'refresh_token', refresh_token: freshTokens.refresh_token }).toString()));
+  const rotatedBearer = { Authorization: 'Bearer ' + rotated.access_token };
+  assert.equal((await api.get(meUrl, { headers: rotatedBearer })).status(), 200);
+  const withoutFirst = Object.fromEntries(Object.keys(env)
+    .filter(key => key.startsWith('Authentication__Clients__0__')).map(key => [key, undefined]));
+  assert.match(command(['--reconcile-clients', 'apply'], withoutFirst), /Remove web-client generation 4/);
+  assert.match(command(['--reconcile-clients', 'apply']), /Recreate web-client generation 5/);
+  assert.equal((await api.get(meUrl, { headers: rotatedBearer })).status(), 401);
+  assert.equal((await api.post(tokenUrl, { form: { client_id: 'web-client', grant_type: 'refresh_token',
+    refresh_token: rotated.refresh_token } })).status(), 400);
+  assert.equal((await api.get(meUrl, { headers: { Authorization: 'Bearer ' + nativeTokens.access_token } })).status(), 200);
+
+  console.log(JSON.stringify({ Result: 'PASS', Browser: browser.version(),
+    SqlVersion: sql(database, "SELECT CONVERT(nvarchar(30),SERVERPROPERTY('ProductVersion'));"),
+    Checks: ['plan/apply', 'exact callbacks and S256', 'Chrome token and bearer CORS',
+      'native dynamic loopback', 'generation disable/enable and remove/recreate', 'independent client'] }));
+} catch (error) {
+  // Browser diagnostics and assertion values can include credential-bearing URLs.
+  const detail = stage === 'certificates and managed manifest' ? ', ' + error.message : error.code === 'ERR_ASSERTION' && typeof error.actual === 'number' &&
+    typeof error.expected === 'number' ? ', expected ' + error.expected + ', actual ' + error.actual : '';
+  console.error('Managed client host proof failed at ' + stage + ' (' + error.name + detail + ').');
+  process.exitCode = 1;
+} finally {
+  await browser?.close();
+  if (host && host.exitCode === null && host.signalCode === null) {
+    const exited = once(host, 'exit');
+    host.kill();
+    await exited;
+  }
+  await Promise.all(servers.map(server => new Promise(done => server.close(done))));
+  if (created) sql('master', 'ALTER DATABASE [' + database + '] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [' + database + '];');
+  await rm(scratch, { recursive: true, force: true });
+}

@@ -1,5 +1,4 @@
 ﻿using Microsoft.Data.SqlClient;
-using OpenIddict.Abstractions;
 using SerenityApi.Authentication;
 using System.Data;
 
@@ -130,16 +129,14 @@ internal sealed class OperationsHealth(IConfiguration configuration, ILogger<Ope
         return ready;
     }
 
-    internal async Task<bool> ManagedClientReadyAsync(OpenIddictApplicationDescriptor client,
-        IServiceProvider services, CancellationToken cancellationToken)
+    internal async Task<bool> ManagedClientReadyAsync(ManagedClientRegistry registry, CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(5));
         bool ready;
         try
         {
-            ready = await AuthenticationMigration.IsManagedClientRegistrationValidAsync(
-                services.GetRequiredService<IOpenIddictApplicationManager>(), client, deadline.Token);
+            ready = await registry.IsReadyAsync(deadline.Token);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested &&
             exception is SqlException or InvalidOperationException or OperationCanceledException)

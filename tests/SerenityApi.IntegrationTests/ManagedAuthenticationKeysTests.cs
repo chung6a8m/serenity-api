@@ -176,8 +176,7 @@ public sealed class ManagedAuthenticationKeysTests : IDisposable
         var cancellationToken = TestContext.Current.CancellationToken;
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
-        builder.Services.AddProofAuthentication(keys, enableProofClient: false,
-            managedClient: new OpenIddictApplicationDescriptor { ClientId = "managed-client" });
+        builder.Services.AddProofAuthentication(keys, enableProofClient: false);
         await using var app = builder.Build();
         app.UseAuthentication();
         await app.StartAsync(cancellationToken);
