@@ -2,7 +2,7 @@
 
 ## 1. Trạng thái của kế hoạch vận hành
 
-Đây là runbook thiết kế cho ứng dụng sẽ được triển khai. Repository tài liệu chưa có executable, migration đã chạy, image deploy hoặc bằng chứng runtime. Những checklist dưới đây là điều kiện nghiệm thu ở `00A`, `04A` và `04B`, không phải các bước đã hoàn tất.
+Các phần dưới đây mô tả yêu cầu thiết kế và vận hành. Lệnh đóng gói, cấu hình host, migration và phục hồi của SAPI-04A nằm trong [runbook một host](sapi-04a-recovery.md). Tham chiếu hồ sơ của từng increment để biết kết quả runtime và môi trường đã kiểm chứng.
 
 Mục tiêu đầu tiên là một host ASP.NET Core trên .NET 10, chứa API, authorization server OpenIddict và trang đăng nhập Serene tối thiểu; admin UI là phần tùy chọn. Linux là môi trường ứng viên cần proof thực tế. Chưa chọn nhà cung cấp cloud, hệ điều hành/distro, domain production, số instance hay topology sản phẩm cuối cùng. Tài liệu Microsoft mô tả cách chạy ASP.NET Core sau reverse proxy trên Linux, nhưng khả năng hỗ trợ nền tảng không chứng minh ứng dụng cụ thể đã deploy được. Nguồn: [ASP.NET Core trên Linux][linux-hosting].
 
@@ -15,12 +15,12 @@ Mục tiêu đầu tiên là một host ASP.NET Core trên .NET 10, chứa API, 
 | Runtime/SDK | .NET 10 | Bản SDK/runtime chính xác, target framework, cách cập nhật bản vá và lock file |
 | Serenity | 10.12.0; mã nguồn đối chiếu tại `96f7432b8a8616bc545c010dcc47346d38a6c21b` | Các NuGet thực sự dùng, version/hash, restore graph và license của dependency |
 | Serene seed | Mã Serene trong cùng commit baseline | Chọn seed từ source hoặc gói template đã xác minh; không giả định có `Serene.Templates` 10.12.0 |
-| OpenIddict | 7.10.1 là ứng viên đã tìm thấy nguồn/package; commit nguồn `101aeb482264eed64c1b4b34bf8be11a50ff826b` | Restore/build trên .NET 10 và chạy proof trước khi gọi đây là tổ hợp tương thích |
+| OpenIddict | Package đã khóa ở 7.10.1; commit nguồn `101aeb482264eed64c1b4b34bf8be11a50ff826b` | Giữ lock file, kiểm chứng restore/build và chạy proof trên từng release |
 | EF Core store | Store OpenIddict chính thức với `AuthDbContext` riêng | Version EF Core/provider, schema thực tế, migration, indexes và backup/restore |
 | Database | SQL Server là baseline khuyến nghị cho proof | Version/edition, license, collation, timezone policy, connection và giới hạn vận hành; chưa là topology production đã chọn |
 | Frontend | Build/deploy độc lập | Client registration, origins, redirect URI, contract/SDK version được hỗ trợ |
 
-Nguồn Serenity và OpenIddict đã được pin giúp tái kiểm tra mã; một tag hoặc target framework trong `.csproj` không thay cho restore/build/integration test. Trạng thái tương thích hiện tại là **`NOT_VERIFIED`**. Các bản mẫu trong tài liệu upstream có thể ghi package version khác; không sao chép version đó đè lên lock manifest của dự án. Nguồn: [Serenity baseline][serenity-source], [OpenIddict candidate][openiddict-source].
+Nguồn Serenity và OpenIddict đã được pin giúp tái kiểm tra mã. Xem phạm vi đã restore, build và chạy thực tế trong [hồ sơ SAPI-00](../evidence/SAPI-00/closeout.md). Khi đối chiếu mẫu upstream, dùng đúng phiên bản từ lock manifest của dự án. [Serenity baseline][serenity-source], [OpenIddict baseline][openiddict-source].
 
 Quy tắc dependency là dùng package nguyên bản và giữ số patch core ở mức 0. Nếu gặp thiếu điểm mở rộng, trước hết dùng endpoint, handler, behavior, policy, configuration hoặc adapter trong ứng dụng. Bất kỳ đề xuất fork/vá package phải là quyết định kiến trúc có nguyên nhân, phạm vi và chi phí nâng cấp rõ ràng; không được lén đưa vào release.
 
@@ -142,7 +142,7 @@ Các ngưỡng rate limit, timeout, số kết nối và kích thước upload c
 6. Chạy contract và lifecycle acceptance theo release scope, gồm cookie-only bị từ chối, CSRF route cookie, refresh/revocation và paging limits.
 7. Restart host với cùng persistent state và chạy proof `04A`; chỉ mở traffic tương ứng khi đạt điều kiện phát hành.
 
-Tài liệu hiện tại không có lệnh publish “đã dùng thành công”. Khi project thực tế tồn tại, runbook phải bổ sung lệnh chính xác, path artifact, service/image name và kết quả chạy từ môi trường đó. Lệnh mẫu có placeholder không được ghi vào evidence như một lần deploy thật.
+Chạy [quy trình publish và xác minh manifest](sapi-04a-recovery.md) trước khi chuyển bản phát hành sang máy chủ. Bản publish framework-dependent cần ASP.NET Core Runtime 10 tương thích trên máy đích.
 
 ## 10. Backup, restore và sự cố
 

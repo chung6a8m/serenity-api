@@ -21,27 +21,43 @@ public partial class Program
         builder.Services.AddBootstrapServices(builder.Configuration);
         var proofEnabled = builder.Environment.IsDevelopment() &&
             builder.Configuration.GetValue<bool>("Authentication:EnableProofClient");
+        var managedEnabled = builder.Configuration.GetValue<bool>("Authentication:EnableManagedHost");
+        if (managedEnabled && proofEnabled)
+            throw new InvalidOperationException("Choose one authentication host profile.");
+        using var managedKeys = managedEnabled
+            ? ManagedAuthenticationKeys.Load(builder.Configuration.GetSection("Authentication:Keys")) : null;
+        var managedClient = managedEnabled ? AuthenticationMigration.ReadManagedClient(builder.Configuration) : null;
+        var authenticationEnabled = proofEnabled || managedEnabled;
         if (export && !proofEnabled)
             throw new InvalidOperationException("OpenAPI export requires the Development authentication proof profile.");
-        if (proofEnabled)
+        if (authenticationEnabled)
         {
-            builder.Logging.AddFilter("OpenIddict", LogLevel.Warning);
-            builder.Services.AddProofAuthentication();
+            builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
+            builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.None);
+            builder.Logging.AddFilter("Microsoft.AspNetCore.Diagnostics", LogLevel.None);
+            builder.Logging.AddFilter("Microsoft.AspNetCore.HttpLogging", LogLevel.None);
+            builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.None);
+            builder.Logging.AddFilter("OpenIddict", LogLevel.None);
+            builder.Logging.AddFilter("Microsoft.IdentityModel", LogLevel.None);
+            builder.Services.AddSingleton<OperationsHealth>();
+            builder.Services.AddProofAuthentication(managedKeys, proofEnabled, managedClient);
         }
 
         await using var app = builder.Build();
         if (migrate)
         {
             BootstrapMigrations.Apply(app.Services);
-            if (proofEnabled)
-                await AuthenticationMigration.ApplyAsync(app.Services);
+            if (authenticationEnabled)
+                await AuthenticationMigration.ApplyAsync(app.Services, seedProofClients: proofEnabled);
             return;
         }
 
+        managedKeys?.ValidateKeyRing(app.Services);
         RowFieldsProvider.SetDefaultFrom(app.Services);
         app.InitializeLocalTexts();
-        if (proofEnabled)
+        if (authenticationEnabled)
         {
+            var operationsHealth = app.Services.GetRequiredService<OperationsHealth>();
             app.UseApiHttpBoundary();
             app.Use(async (context, next) =>
             {
@@ -51,20 +67,39 @@ public partial class Program
                     return;
                 }
 
+                if (managedKeys is not null && (!managedKeys.ActiveCertificatesAreValid() ||
+                    (context.Request.Path.StartsWithSegments("/Account") ||
+                        context.Request.Path.StartsWithSegments("/connect/authorize")) &&
+                    !operationsHealth.KeysReady(managedKeys, app.Services)))
+                {
+                    context.Response.Headers.CacheControl = "no-store";
+                    context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                    return;
+                }
+
                 try
                 {
                     await next(context);
                 }
-                catch (Exception exception) when (!context.Response.HasStarted &&
-                    (context.Request.Path.StartsWithSegments("/connect") ||
-                        context.Request.Path.StartsWithSegments("/Account")) &&
-                    (exception is SecurityAuthorityUnavailableException || SecurityAuthorityUnavailableException.IsSqlFailure(exception)))
+                catch (Exception exception) when (!context.Response.HasStarted && !ApiHttpBoundary.AppliesTo(context) &&
+                    !context.RequestAborted.IsCancellationRequested)
                 {
-                    app.Logger.LogWarning("SQL state was unavailable while processing an authentication request.");
+                    var unavailable = exception is SecurityAuthorityUnavailableException ||
+                        SecurityAuthorityUnavailableException.IsSqlFailure(exception);
+                    app.Logger.LogWarning("Authentication request {TraceId} failed with {FailureCategory}.",
+                        context.TraceIdentifier, unavailable ? "SecurityAuthorityUnavailable" : exception.GetType().Name);
                     context.Response.Headers.CacheControl = "no-store";
-                    context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                    await context.Response.WriteAsJsonAsync(new { error = "temporarily_unavailable" },
+                    context.Response.StatusCode = unavailable ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status500InternalServerError;
+                    await context.Response.WriteAsJsonAsync(new { error = unavailable ? "temporarily_unavailable" : "server_error" },
                         context.RequestAborted);
+                }
+
+                var endpoint = (context.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint)?.RoutePattern.RawText?.TrimStart('/');
+                if (endpoint?.StartsWith("Account/", StringComparison.OrdinalIgnoreCase) == true ||
+                    endpoint?.StartsWith("connect/", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    app.Logger.LogInformation("Authentication endpoint {Endpoint} returned {StatusCode} for request {TraceId}.",
+                        endpoint, context.Response.StatusCode, context.TraceIdentifier);
                 }
             });
             app.UseCors();
@@ -72,11 +107,22 @@ public partial class Program
 
         app.UseAuthentication();
         app.UseAuthorization();
-        app.MapGet("/health/live", () => Results.Json(new { Status = "ok" },
-            options: JSON.Defaults.Strict, contentType: "application/json"));
+        app.MapGet("/health/live", (HttpContext context) => OperationsHealth.ProbeResponse(context, true)).ShortCircuit();
+        if (authenticationEnabled)
+        {
+            app.MapGet("/health/ready", async (HttpContext context, OperationsHealth health) =>
+            {
+                var ready = await health.DatabaseReadyAsync(context.RequestAborted);
+                if (ready && managedKeys is not null)
+                    ready = health.KeysReady(managedKeys, app.Services);
+                if (ready && managedClient is not null)
+                    ready = await health.ManagedClientReadyAsync(managedClient, context.RequestServices, context.RequestAborted);
+                return OperationsHealth.ProbeResponse(context, ready);
+            }).ShortCircuit();
+            app.MapControllers();
+        }
         if (proofEnabled)
         {
-            app.MapControllers();
             app.MapGet("/openapi/warehouse-proof.json", () => Results.Stream(
                 typeof(Program).Assembly.GetManifestResourceStream("WarehouseProof.OpenApi")!, "application/json"));
             app.MapGet("/openapi/api-v1.json", async () =>

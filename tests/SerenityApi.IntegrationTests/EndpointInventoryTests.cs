@@ -36,6 +36,7 @@ public class EndpointInventoryTests(AuthenticationFixture fixture) : IClassFixtu
             "POST /connect/authorize",
             "POST /connect/token",
             "GET /health/live",
+            "GET /health/ready",
             "GET /openapi/api-v1.json",
             "GET /openapi/warehouse-proof.json"
         }, Routes(fixture.Host.Services));

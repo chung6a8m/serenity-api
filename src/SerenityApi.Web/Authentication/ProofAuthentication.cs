@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Net.Http.Headers;
@@ -31,8 +32,10 @@ internal static class ProofAuthentication
     internal const string WarehouseScope = "warehouse.read";
     internal const string WarehouseWriteScope = "warehouse.write";
 
-    internal static void AddProofAuthentication(this IServiceCollection services)
+    internal static void AddProofAuthentication(this IServiceCollection services, ManagedAuthenticationKeys? managedKeys = null,
+        bool enableProofClient = true, OpenIddictApplicationDescriptor? managedClient = null)
     {
+        managedKeys?.RegisterDataProtection(services);
         const string requestAuthentication = "ProofRequestAuthentication";
         services.AddAuthentication(options =>
             {
@@ -88,6 +91,14 @@ internal static class ProofAuthentication
         services.Configure<AntiforgeryOptions>(options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
         services.AddCors(options =>
         {
+            if (!enableProofClient)
+            {
+                options.AddPolicy(TokenCorsPolicy, _ => { });
+                options.AddPolicy(WebProbeCorsPolicy, _ => { });
+                options.AddPolicy(SessionCorsPolicy, _ => { });
+                return;
+            }
+
             options.AddPolicy(TokenCorsPolicy, policy => policy
                 .WithOrigins(WebProbeOrigin).WithMethods(HttpMethods.Post)
                 .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType));
@@ -115,9 +126,32 @@ internal static class ProofAuthentication
                     .AllowRefreshTokenFlow()
                     .RequireProofKeyForCodeExchange()
                     .SetAccessTokenLifetime(TokenFamily.AccessLifetime)
-                    .SetRefreshTokenLifetime(TokenFamily.IdleLifetime)
-                    .AddDevelopmentSigningCertificate()
-                    .AddDevelopmentEncryptionCertificate();
+                    .SetRefreshTokenLifetime(TokenFamily.IdleLifetime);
+                if (managedKeys is null)
+                    options.AddDevelopmentSigningCertificate().AddDevelopmentEncryptionCertificate();
+                else
+                    managedKeys.RegisterTokenCredentials(options);
+                if (!enableProofClient)
+                {
+                    // A managed deployment can point at a database that was migrated in Development.
+                    // Its configured client is the only registration allowed to make protocol requests.
+                    options.AddEventHandler<OpenIddictServerEvents.ValidateAuthorizationRequestContext>(handler => handler
+                        .SetOrder(OpenIddictServerHandlers.Authentication.ValidateClientIdParameter.Descriptor.Order + 500)
+                        .UseInlineHandler(async context =>
+                        {
+                            if (!await ManagedClientMatchesAsync(context.Transaction, context.ClientId, managedClient,
+                                context.CancellationToken))
+                                context.Reject(Errors.UnauthorizedClient);
+                        }));
+                    options.AddEventHandler<OpenIddictServerEvents.ValidateTokenRequestContext>(handler => handler
+                        .SetOrder(OpenIddictServerHandlers.Exchange.ValidateClientIdParameter.Descriptor.Order + 500)
+                        .UseInlineHandler(async context =>
+                        {
+                            if (!await ManagedClientMatchesAsync(context.Transaction, context.ClientId, managedClient,
+                                context.CancellationToken))
+                                context.Reject(Errors.InvalidClient);
+                        }));
+                }
                 options.Configure(server =>
                 {
                     server.CodeChallengeMethods.Remove(CodeChallengeMethods.Plain);
@@ -167,5 +201,15 @@ internal static class ProofAuthentication
                 .AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)
                 .RequireAuthenticatedUser()
                 .RequireAssertion(context => context.User.HasScope(WarehouseWriteScope)));
+    }
+
+    private static Task<bool> ManagedClientMatchesAsync(OpenIddictServerTransaction transaction, string? clientId,
+        OpenIddictApplicationDescriptor? desired, CancellationToken cancellationToken)
+    {
+        if (desired is null || clientId != desired.ClientId || transaction.GetHttpRequest() is not { } request)
+            return Task.FromResult(false);
+
+        var applications = request.HttpContext.RequestServices.GetRequiredService<IOpenIddictApplicationManager>();
+        return AuthenticationMigration.IsManagedClientRegistrationValidAsync(applications, desired, cancellationToken);
     }
 }

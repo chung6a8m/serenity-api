@@ -1,6 +1,7 @@
 ﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using OpenIddict.Abstractions;
+using SerenityApi.Initialization;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace SerenityApi.Authentication;
@@ -70,7 +71,8 @@ internal sealed class TokenFamilyCleanup(AuthDbContext database, IOpenIddictAuth
     }
 }
 
-internal sealed class TokenFamilyCleanupWorker(IServiceScopeFactory scopes, ILogger<TokenFamilyCleanupWorker> logger)
+internal sealed class TokenFamilyCleanupWorker(IServiceScopeFactory scopes, TimeProvider clock,
+    ILogger<TokenFamilyCleanupWorker> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -78,6 +80,18 @@ internal sealed class TokenFamilyCleanupWorker(IServiceScopeFactory scopes, ILog
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                if (scope.ServiceProvider.GetService<OperationsHealth>() is { } health)
+                    await health.WarnOnStaleCleanupAsync(clock, stoppingToken);
+            }
+            catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException))
+            {
+                logger.LogWarning("Could not measure revocation cleanup age: {FailureCategory}, SQL error {SqlErrorNumber}.",
+                    exception.GetType().Name, (exception as SqlException)?.Number);
+            }
+
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
