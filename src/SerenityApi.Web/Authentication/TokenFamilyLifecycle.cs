@@ -8,7 +8,8 @@ using static OpenIddict.Server.OpenIddictServerEvents;
 
 namespace SerenityApi.Authentication;
 
-internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider clock, IServiceScopeFactory scopes) :
+internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider clock, IServiceScopeFactory scopes,
+    IHttpContextAccessor http, ILogger<TokenFamilyLifecycle> logger) :
     IOpenIddictServerHandler<ValidateTokenContext>,
     IOpenIddictServerHandler<ProcessSignInContext>,
     IOpenIddictServerHandler<ProcessErrorContext>
@@ -196,6 +197,9 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
             // Once both official token writes and the family update have completed, the commit has
             // its own outcome even if the client disconnects before receiving the response.
             await transaction.CommitAsync(CancellationToken.None);
+            logger.LogInformation("{Transition} committed for token family {TokenFamilyId} in request {TraceId}.",
+                context.Request.IsRefreshTokenGrantType() ? "RefreshRotated" : "TokenFamilyCreated",
+                context.Principal?.GetClaim(TokenFamily.IdClaim), http.HttpContext?.TraceIdentifier);
             await transaction.DisposeAsync();
         }
     }
@@ -227,6 +231,8 @@ internal sealed class TokenFamilyLifecycle(AuthDbContext database, TimeProvider 
             .ExecuteUpdateAsync(setters => setters.SetProperty(family => family.RevokedAt, now));
         if (revoked != 0 && Guid.TryParseExact(principal.GetClaim(TokenFamily.IdClaim), "D", out var id))
         {
+            logger.LogInformation("RefreshReuseRevoked committed for token family {TokenFamilyId} in request {TraceId}.",
+                id, http.HttpContext?.TraceIdentifier);
             await using var scope = scopes.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<TokenFamilyCleanup>().RunAsync(id, CancellationToken.None);
         }

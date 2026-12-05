@@ -33,6 +33,11 @@ jobs:
           dotnet tool restore | tee artifacts/bootstrap/tools.txt
           dotnet restore SerenityApi.slnx --locked-mode | tee artifacts/bootstrap/restore.txt
           dotnet build SerenityApi.slnx --no-restore | tee artifacts/bootstrap/build.txt
+      - name: Publish the framework-dependent host
+        shell: pwsh
+        run: |
+          ./scripts/Publish-SapiHost.ps1 -OutputDirectory artifacts/sapi-host
+          Copy-Item artifacts/sapi-host/package-manifest.json artifacts/bootstrap/package-manifest.json
       - name: Verify host OpenAPI and generated SDKs
         shell: bash
         env:
@@ -103,4 +108,9 @@ jobs:
         with:
           name: sapi-bootstrap
           path: artifacts/bootstrap/
+          retention-days: 14
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sapi-host
+          path: artifacts/sapi-host/
           retention-days: 14
