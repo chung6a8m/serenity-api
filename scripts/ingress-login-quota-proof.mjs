@@ -212,7 +212,8 @@ export async function verifyIngress({ scratch, browser, startHost, stopHost, aut
     assertLogin(await login(a, fromA, accountA), false);
     assertLogin(await login(a, fromA, accountA, { 'x-forwarded-for': b }), false);
     assert.equal(browserLogins(), sourceBaseline + 1);
-    assertLogin(await login(b, fromB, accountB, { 'x-forwarded-for': a }), true);
+    // The same credential refused on A is still usable from the other TCP source.
+    assertLogin(await login(b, fromB, accountA, { 'x-forwarded-for': a }), true);
     assert.equal(browserLogins(), sourceBaseline + 2);
     validateWindow(sourceStart);
     const quota = (await proxy.call('snapshot')).logins.slice(quotaMark);
@@ -223,6 +224,11 @@ export async function verifyIngress({ scratch, browser, startHost, stopHost, aut
     console.log(JSON.stringify({ Case: 'independent-source-quota', Result: 'PASS', Sources: swap ? 'swapped' : 'initial',
       A: { AllowedOrdinal: 300, DeniedOrdinal: 301, WithUntrustedMetadata: 401 }, B: { Status: 200 },
       UpstreamLoginPosts: quota.length, AddedBrowserSessions: 2 }));
+
+    stage = 'shared account credential positive control';
+    const controlBefore = browserLogins();
+    assertLogin(await login(b, await loginForm(b), sharedAccount), true);
+    assert.equal(browserLogins(), controlBefore + 1);
 
     stage = 'account quota remains shared across the two sources';
     await restart();
@@ -243,7 +249,7 @@ export async function verifyIngress({ scratch, browser, startHost, stopHost, aut
       ...Array.from({ length: accountLimit }, () => ['A', 401]), ['B', 401], ['B', 200],
     ]);
     console.log(JSON.stringify({ Case: 'shared-account-quota', Result: 'PASS',
-      FailedFromA: accountLimit, SameAccountFromB: 401, OtherAccountFromB: 200, AddedBrowserSessions: 1 }));
+      ControlSameAccountFromB: 200, FailedFromA: accountLimit, SameAccountFromB: 401, OtherAccountFromB: 200, AddedBrowserSessions: 1 }));
 
     stage = 'login antiforgery behind HTTPS proxy';
     const beforeCsrf = browserLogins();
