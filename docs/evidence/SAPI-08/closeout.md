@@ -4,19 +4,19 @@
 | --- | --- |
 | PR | [#35](https://github.com/chung6a8m/serenity-api/pull/35), draft |
 | Baseline | `d92c12fcb7a432cac4fa7d3fb18c5773f20969e3` |
-| Source triển khai đã kiểm | `364a7217831302b4a2132c06331e68e2f6fd7393` |
+| Source triển khai đã kiểm | `7c95c00080e960d37ff11eacd98dc2776231e6eb` |
 | Trạng thái | VERIFIED ở phạm vi Development proof và managed host synthetic |
 | Thời gian | 2026-12-06, Asia/Bangkok (UTC+07:00) |
 | Tài liệu | [Acceptance](../../verification/reusable-lookups-acceptance.md) · [Contract](../../contracts/lookup-api.md) · [Endpoint inventory](endpoint-inventory.md) |
 
-Warehouse và Role dùng chung `LookupExecutor` để kiểm input rồi chuyển query chuẩn hóa vào `ILookupSource<T>`. Warehouse giữ native List handler, `WarehouseReadScope`, ID/Name allowlist và Unicode scalar limit. Role dùng chung câu truy vấn phân trang có tham số của Administration reader với projection chỉ gồm hai cột và fetch tối đa `Take + 1`. `AdminRoleLookup` vào operation catalog và OpenAPI 1.8.0. [ADR-004](../../decisions/ADR-004-reusable-lookup-api.md)
+Warehouse và Role dùng chung `LookupExecutor` để kiểm input rồi chuyển query chuẩn hóa vào `ILookupSource<T>`. Warehouse giữ native List handler, `WarehouseReadScope`, projection ID/Name và Unicode scalar limit. Lookup ghim search vào `Code` và `Name` trong List handler. Role dùng chung câu truy vấn phân trang có tham số của Administration reader với projection chỉ gồm hai cột và fetch tối đa `Take + 1`. `AdminRoleLookup` vào operation catalog và OpenAPI 1.8.0. [ADR-004](../../decisions/ADR-004-reusable-lookup-api.md)
 
 ## Kết quả acceptance
 
 | ID | Kết quả | Quan sát và test |
 | --- | --- | --- |
 | ACC-RLOOK-001 | PASS · LOCAL_VERIFIED | Bốn ca golden Warehouse pass trên cả baseline và candidate. 14 bản ghi request/response trùng byte khi so baseline với candidate. OpenAPI cũ trùng toàn bộ sau khi bỏ phần additive. [Specimens Warehouse](warehouse-http-golden.jsonl) |
-| ACC-RLOOK-002 | PASS · SOURCE_REVIEWED + LOCAL_VERIFIED | Cả hai adapter dùng `LookupExecutor`; tám ca `LookupQueryTests` và các ca HTTP/SQL chạy qua adapter thật. |
+| ACC-RLOOK-002 | PASS · SOURCE_REVIEWED + LOCAL_VERIFIED | Cả hai adapter dùng `LookupExecutor`. Tám ca `LookupQueryTests` và các ca HTTP/SQL chạy qua adapter thật. Trong archive synthetic, thêm `[QuickSearch]` vào `Note` làm oracle Warehouse fail trước guard và pass sau guard. |
 | ACC-RLOOK-003 | PASS · LOCAL_VERIFIED | Warehouse và Role từ chối cookie-only, thiếu scope và thiếu permission. Role từ chối bearer sai ngay cả khi cookie hợp lệ; bearer đúng vẫn quyết định kết quả khi cookie thuộc user khác. `WarehouseLookupUsesBearerAndRequiresReadPermission`, `AdminRoleLookupUsesCurrentBearerScopePermissionAndSession`, capability matrix. |
 | ACC-RLOOK-004 | PASS · LOCAL_VERIFIED | Hai owner có cùng quyền chạy A/B/A trên cùng search và paging; private hàng của B vắng ở A. `WarehouseLookupKeepsRecordScopeAcrossPagingAndWarmRequests`. |
 | ACC-RLOOK-005 | PASS · LOCAL_VERIFIED | Xóa grant trong SQL đã commit rồi gọi bằng cùng bearer cho cả Warehouse và Role, nhận 403 và không phát lệnh lookup. Role biến mất khỏi `/me`; revoke-all rồi dùng lại bearer nhận 401. |
@@ -56,10 +56,10 @@ node scripts/administration-client-proof.mjs clients/web-probe/node_modules/play
 
 ## Evidence và giới hạn
 
-- Build sạch, 0 warning/error. Integration 296 PASS, 0 FAIL, 1 explicit skip (297 tổng). .NET SDK 30/30, TypeScript SDK 24/24, web probe 4/4, comparator 6/6. Consumer Kestrel chạy xong cả hai luồng SDK. SHA-256 package npm `304aa53c394880fd5ec9dc475346fcdefdb07f5a1df6ddd08cbf9bcf9851e25c` và NuGet `95476a7b896d0838e9fa40ea5325465b1d8162c45867b451e7ca56278b549ec1`.
+- Build sạch, 0 warning/error. Integration 296 PASS, 0 FAIL, 1 explicit skip (297 tổng). .NET SDK 30/30, TypeScript SDK 24/24, web probe 4/4, comparator 6/6. Consumer Kestrel chạy xong cả hai luồng SDK. SHA-256 package npm `304aa53c394880fd5ec9dc475346fcdefdb07f5a1df6ddd08cbf9bcf9851e25c` và NuGet `ea06fc321aa8ab7b42c42972030040a99400269f5499d77faff3070b394f94fe`.
 - OpenAPI export baseline SHA-256 `751378bbdd02d8f25782a43241ba5bc274cf92e8122b9f06bedabca1bcf98297`; candidate `01b41cf35b1ca197cff14d5638c1293a373acd229f14fcac4377580176ddaa51`. Comparator báo đúng một path và ba schema mới. Bản capture CRLF của baseline và candidate cùng SHA-256 `22c26df7a0a923aafdfdb63b0c4231078e3f6f11c14fbcccd2b7f7a6198f446f`.
-- Raw logs local nằm trong `artifacts/sapi-08/`. [Manifest](local-receipts.sha256) ghi SHA-256 cho log và artifact được tham chiếu. CI lưu artifact bootstrap 14 ngày. [Run CI của source 364a721](https://github.com/chung6a8m/serenity-api/actions/runs/47590431900) và [checks của PR](https://github.com/chung6a8m/serenity-api/pull/35/checks) ghi trạng thái CI riêng với kết quả local.
-- Review độc lập ở `89fc54b059e1d3383774f0f0f21a7e31f537d8b4` không có Critical/Important findings. Hai sửa tài liệu làm rõ giới hạn Unicode Warehouse và phiên bản package SDK. Kiểm generator sau review phát hiện BOM của C# generated file bị bỏ trong bước chuẩn hóa encoding. Commit `364a721` phục hồi đúng output của generator. [Run CI phát hiện lệch](https://github.com/chung6a8m/serenity-api/actions/runs/47590191875)
+- Raw logs local nằm trong `artifacts/sapi-08/`. [Manifest](local-receipts.sha256) ghi SHA-256 cho log và artifact được tham chiếu. CI lưu artifact bootstrap 14 ngày. [Run CI của source 7c95c00](https://github.com/chung6a8m/serenity-api/actions/runs/47591186578) và [checks của PR](https://github.com/chung6a8m/serenity-api/pull/35/checks) tách provenance CI khỏi kết quả local. Run source đã pass build, export OpenAPI, SDK/web probe và suite SQL Server 2022 synthetic.
+- Review độc lập ở `89fc54b059e1d3383774f0f0f21a7e31f537d8b4` không có Critical/Important findings. Hai sửa tài liệu làm rõ giới hạn Unicode Warehouse và phiên bản package SDK. Kiểm generator sau review phát hiện BOM của C# generated file bị bỏ trong bước chuẩn hóa encoding. Commit `364a721` phục hồi đúng output của generator. Khi đối chiếu lại ADR, commit `7c95c00` thêm guard giới hạn cột QuickSearch cho Warehouse Lookup. Lượt red/green chạy filter `--filter-method '*WarehouseLookupKeepsRecordScopeAcrossPagingAndWarmRequests*'` với cùng một archive synthetic có `[QuickSearch]` trên `Note`. Warehouse/List tiếp tục dùng luồng QuickSearch hiện hữu. [Run CI phát hiện lệch](https://github.com/chung6a8m/serenity-api/actions/runs/47590191875)
 - Case restore snapshot `RestoredSnapshotRequiresOfflineInvalidationBeforeReopeningTraffic` có `Fact(Explicit = true)` và nằm ngoài suite mặc định. Kết quả skip được giữ riêng. Production rollout và chứng nhận topology production nằm ngoài phạm vi SAPI-08.
 
 Evidence runtime gắn với commit source đã nêu. Commit closeout chỉ bổ sung tài liệu/receipt. Trạng thái branch và checks của PR được theo dõi tại [PR #35](https://github.com/chung6a8m/serenity-api/pull/35/checks).
