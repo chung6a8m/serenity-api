@@ -53,6 +53,16 @@ try
         roleLookup.Skip == 0 && roleLookup.Take == 1 && !roleLookup.More, "Role lookup did not match the renamed role.");
     await Denied(HttpStatusCode.BadRequest, () => admin.AdminRoleLookupAsync(new() { Skip = int.MaxValue }));
 
+    stage = "permission catalog and role association";
+    var catalog = await admin.AdminPermissionTreeAsync(new());
+    var warehouse = catalog.Roots.Single(node => node.Key == "Warehouse:");
+    Require(warehouse.IsGroup && !warehouse.CanGrant && warehouse.Children.Any(node =>
+        node.Key == "Warehouse:Read" && !node.IsGroup && node.Children.Length == 0),
+        "Warehouse permission was missing from the catalog.");
+    var rolePermissions = await admin.AdminRolePermissionListAsync(new() { RoleId = role.RoleId });
+    Require(rolePermissions.Version == grant.Version && rolePermissions.PermissionKeys.SequenceEqual(["Warehouse:Read"]),
+        "Complete role association did not match the stored grant.");
+
     stage = "reader authorization";
     Console.WriteLine($"TARGET {created.UserId}");
     var token = await Console.In.ReadLineAsync() ?? throw new InvalidOperationException("Bearer input closed.");
@@ -64,6 +74,7 @@ try
     Require(warehouseLookup.Take == 1 && warehouseLookup.Entities.Single().WarehouseId != Guid.Empty,
         "Warehouse lookup did not return a typed option.");
     await Denied(HttpStatusCode.Forbidden, () => target.AdminRoleLookupAsync(new()));
+    await Denied(HttpStatusCode.Forbidden, () => target.AdminPermissionTreeAsync(new()));
     await Denied(HttpStatusCode.Forbidden, () => target.AdminUserListAsync(new()));
 
     stage = "same-token deny and inherit";

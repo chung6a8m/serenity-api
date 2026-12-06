@@ -12,7 +12,7 @@ using Xunit;
 namespace SerenityApi.IntegrationTests;
 
 [Collection("Serenity host")]
-public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClassFixture<AuthenticationFixture>
+public sealed class OpenApiContractTests(AdministrationTwoRootsFixture fixture) : IClassFixture<AdministrationTwoRootsFixture>
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
@@ -31,6 +31,7 @@ public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClass
         Assert.Equal(
             [
                 "/api/v1/Administration/Permission/List",
+                "/api/v1/Administration/Permission/Tree",
                 "/api/v1/Administration/Role/Create",
                 "/api/v1/Administration/Role/Delete",
                 "/api/v1/Administration/Role/List",
@@ -102,6 +103,23 @@ public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClass
         var roleId = openApi["components"]!["schemas"]!["AdminRoleLookupItem"]!["properties"]!["RoleId"]!;
         Assert.Equal("int32", roleId["format"]!.GetValue<string>());
         await CheckAsync("AdminRoleLookup", rolePath, HttpMethod.Post, token, "{}", HttpStatusCode.Forbidden);
+
+        const string treePath = "/api/v1/Administration/Permission/Tree";
+        var treeRoot = await AuthenticationProofTests.CreateUser(fixture, "RootFirst", allowRead: false, exactUsername: true);
+        using var treeBrowser = fixture.CreateClient();
+        var treeAuth = AuthenticationProofTests.AuthorizationRequest.Create(scope: "administration.read");
+        var treeCode = await AuthenticationProofTests.GrantCode(treeBrowser, treeRoot, treeAuth);
+        using var treeExchange = await AuthenticationProofTests.ExchangeCode(treeBrowser, treeCode, treeAuth.Verifier);
+        Assert.Equal(HttpStatusCode.OK, treeExchange.StatusCode);
+        using var treeTokens = await AuthenticationProofTests.ReadJson(treeExchange);
+        var treeBearer = treeTokens.RootElement.GetProperty("access_token").GetString();
+        var tree = await CheckAsync("AdminPermissionTree", treePath, HttpMethod.Post, treeBearer, "{}");
+        Assert.Contains(tree["Roots"]!.AsArray(), item => item!["Key"]!.GetValue<string>() == "Warehouse:");
+        await CheckAsync("AdminPermissionTree", treePath, HttpMethod.Post, treeBearer, """{"Skip":1}""",
+            HttpStatusCode.BadRequest, requestMatchesSchema: false);
+        await CheckAsync("AdminPermissionTree", treePath, HttpMethod.Post, token, "{}", HttpStatusCode.Forbidden);
+        await CheckAsync("AdminPermissionTree", treePath, HttpMethod.Post, null, "{}", HttpStatusCode.Unauthorized);
+        Assert.Equal("POST", paths[treePath]!["post"]!["responses"]!["405"]!["headers"]!["Allow"]!["schema"]!["const"]!.GetValue<string>());
 
         var retrieve = await CheckAsync("WarehouseRetrieve", "/api/v1/Warehouse/Retrieve", HttpMethod.Post, token,
             $$"""{"EntityId":"{{id}}","ExcludeColumns":["Note"]}""");

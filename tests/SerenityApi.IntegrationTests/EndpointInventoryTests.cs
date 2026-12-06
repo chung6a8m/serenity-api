@@ -23,6 +23,7 @@ public class EndpointInventoryTests(AuthenticationFixture fixture) : IClassFixtu
             "GET /Account/Logout",
             "POST /Account/Logout",
             "POST /api/v1/Administration/Permission/List",
+            "POST /api/v1/Administration/Permission/Tree",
             "POST /api/v1/Administration/Role/Create",
             "POST /api/v1/Administration/Role/Delete",
             "POST /api/v1/Administration/Role/List",

@@ -298,7 +298,7 @@ Chỉ triển khai Web API/SDK cùng provisioning/proof cần thiết. Không c�
 
 ## SAPI-09 — Permission Tree Catalog API/SDK
 
-**Trạng thái runtime:** `NOT_STARTED`. **Phụ thuộc:** SAPI-06A/07A/07D/08 (đã có). **Mục tiêu:** read-only endpoint `POST /api/v1/Administration/Permission/Tree` từ Serenity catalog và typed SDK, không làm UI.
+**Trạng thái runtime:** `IMPLEMENTED`. Code PR có evidence `LOCAL_VERIFIED` và `CI_VERIFIED`. [Closeout](../evidence/SAPI-09/closeout.md). **Phụ thuộc:** SAPI-06A/07A/07D/08 (đã có). **Mục tiêu:** read-only endpoint `POST /api/v1/Administration/Permission/Tree` từ Serenity catalog và typed SDK, không làm UI.
 
 **Phạm vi:** group hierarchy/metadata, bearer/admin permission, `/me` operation, OpenAPI, generated TS/.NET SDK, regression/SQL tests. Giữ `Permission/List` và mọi User/Role writes, không patch core/migrations/DynamicData.
 

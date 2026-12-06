@@ -4,7 +4,7 @@
 | --- | --- |
 | Ngày | 06/12/2026 (Asia/Bangkok) |
 | Trạng thái quyết định | ACCEPTED — chủ dự án chấp thuận hướng Permission/Tree |
-| Trạng thái runtime | NOT_STARTED — tài liệu này không phải bằng chứng triển khai |
+| Trạng thái runtime khi ghi ADR | NOT_STARTED. Xem [closeout SAPI-09](../evidence/SAPI-09/closeout.md) để biết trạng thái hiện tại. |
 | Increment | SAPI-09 |
 | Baseline source review | `main 8023ac8b7e756367bd0aca7aef528f72b8f6e87d` |
 | Liên kết | [Roadmap](../roadmap/permission-tree.md) · [Contract](../contracts/permission-tree-api.md) · [Acceptance](../verification/permission-tree-acceptance.md) |

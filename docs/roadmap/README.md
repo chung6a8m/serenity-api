@@ -29,7 +29,7 @@ Thứ tự tích hợp là 05A → 05B → 06A → 07A → 07B → 07C → 07D �
 
 ## Permission Tree Catalog API/SDK — SAPI-09
 
-[SAPI-09](permission-tree.md) là increment **NOT_STARTED** ở runtime: `POST /api/v1/Administration/Permission/Tree` dựng catalog tree từ Serenity `NestedPermissionKeys`/`IPermissionKeyLister`, giữ `Permission/List` và hỗ trợ SDK; không làm UI. [ADR-005](../decisions/ADR-005-permission-tree-catalog.md) · [Contract](../contracts/permission-tree-api.md) · [Acceptance](../verification/permission-tree-acceptance.md) · [Codex plan](../superpowers/plans/2026-12-06-sapi-09-permission-tree.md).
+[SAPI-09](permission-tree.md) bổ sung `POST /api/v1/Administration/Permission/Tree` từ Serenity `IPermissionKeyLister`, `/me` và hai SDK 1.9.0. [Closeout theo SHA](../evidence/SAPI-09/closeout.md). [ADR-005](../decisions/ADR-005-permission-tree-catalog.md) · [Contract](../contracts/permission-tree-api.md) · [Acceptance](../verification/permission-tree-acceptance.md) · [Codex plan](../superpowers/plans/2026-12-06-sapi-09-permission-tree.md).
 
 ## Các increment
 

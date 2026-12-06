@@ -1,6 +1,6 @@
 ﻿# SAPI-09 — Permission Tree acceptance matrix
 
-**Mọi case bên dưới là expected; NOT_VERIFIED tại docs-only HEAD.** Khi có code PR, tạo `docs/evidence/SAPI-09/closeout.md`, ghi observed, exact code SHA, environment/commands và raw receipts theo [evidence policy](evidence-policy.md). [Roadmap](../roadmap/permission-tree.md) · [Contract](../contracts/permission-tree-api.md).
+Bảng dưới ghi tiêu chí nghiệm thu. Kết quả quan sát, source SHA, môi trường và receipts nằm tại [closeout SAPI-09](../evidence/SAPI-09/closeout.md) theo [evidence policy](evidence-policy.md). [Roadmap](../roadmap/permission-tree.md) · [Contract](../contracts/permission-tree-api.md).
 
 | ID | Case | Expected (không phải observed) | Evidence tối thiểu |
 | --- | --- | --- | --- |

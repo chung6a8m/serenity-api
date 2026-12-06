@@ -4,6 +4,7 @@ using SerenityApi.Authentication;
 using SerenityApi.Initialization;
 using SerenityApi.Lookups;
 using System.Data;
+using System.Text.Json;
 
 namespace SerenityApi.Administration;
 
@@ -17,6 +18,9 @@ namespace SerenityApi.Administration;
 [ApiServiceErrors]
 public sealed class AdministrationReadEndpoint : ServiceEndpoint
 {
+    // Each colon can add both a group object and its Children array to the wire depth.
+    private static readonly JsonSerializerOptions PermissionTreeJson = new(JSON.Defaults.Strict) { MaxDepth = 256 };
+
     [HttpPost("User/List"), AdminJsonRequest]
     public async Task<ActionResult<AdminPage<AdminUser>>> ListUsers(IDbConnection connection, AdminUserListRequest request,
         [FromServices] AdministrationReader reader, CancellationToken cancellationToken) =>
@@ -78,4 +82,9 @@ public sealed class AdministrationReadEndpoint : ServiceEndpoint
     public ActionResult<AdminPage<AdminPermissionInfo>> ListPermissions(AdminPermissionListRequest request,
         [FromServices] AdministrationReader reader) =>
         new Result<AdminPage<AdminPermissionInfo>>(reader.ListPermissionKeys(request));
+
+    [HttpPost("Permission/Tree"), AdminJsonRequest]
+    public ActionResult<AdminPermissionTreeResponse> PermissionTree(AdminPermissionTreeRequest request,
+        [FromServices] AdministrationReader reader) =>
+        new Result<AdminPermissionTreeResponse>(reader.ReadPermissionTree()) { SerializerOptions = PermissionTreeJson };
 }

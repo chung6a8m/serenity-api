@@ -25,6 +25,9 @@ public sealed class ApiProtocolError(string message) : Exception(message);
 /// </summary>
 public sealed class ApiTransport : IDisposable
 {
+    // The Tree response nests both objects and arrays for each permission prefix.
+    private static readonly JsonSerializerOptions PermissionTreeJson = new(JsonSerializerOptions.Default) { MaxDepth = 256 };
+
     private readonly HttpClient client;
     private readonly Uri baseAddress;
     private readonly Func<CancellationToken, ValueTask<string>> accessToken;
@@ -105,7 +108,8 @@ public sealed class ApiTransport : IDisposable
 
         try
         {
-            return await response.Content.ReadFromJsonAsync<T>(JsonSerializerOptions.Default, cancellationToken)
+            var options = typeof(T) == typeof(AdminPermissionTreeResponse) ? PermissionTreeJson : JsonSerializerOptions.Default;
+            return await response.Content.ReadFromJsonAsync<T>(options, cancellationToken)
                 .ConfigureAwait(false) ?? throw new ApiProtocolError("API response is missing a JSON payload");
         }
         catch (JsonException)

@@ -1,10 +1,10 @@
-﻿# Permission Tree API — SAPI-09 (planned, chưa triển khai)
+﻿# Permission Tree API — SAPI-09
 
-Nguồn: [ADR-005](../decisions/ADR-005-permission-tree-catalog.md), `Permission/List` hiện tại ở [Administration API](administration-api.md). Các ví dụ là **contract dự kiến**, không phải HTTP snapshot đã quan sát.
+Contract 1.9.0 cung cấp cây quyền cho client độc lập. Kết quả HTTP và SDK nằm trong [closeout](../evidence/SAPI-09/closeout.md). [ADR-005](../decisions/ADR-005-permission-tree-catalog.md) · [Administration API](administration-api.md).
 
 ## HTTP
 
-| Thuộc tính | Contract dự kiến |
+| Thuộc tính | Contract |
 | --- | --- |
 | Method/route | `POST /api/v1/Administration/Permission/Tree` |
 | Operation ID | `AdminPermissionTree` |
@@ -14,9 +14,9 @@ Nguồn: [ADR-005](../decisions/ADR-005-permission-tree-catalog.md), `Permission
 | HTTP errors | 400 invalid JSON/body, 401 invalid/no bearer, 403 missing scope/permission, 405 method, 413 too large, 415 media type |
 | Headers | `Cache-Control: no-store` |
 | Limit | Strict Administration JSON, 64 KiB; không paging/search server-side |
-| Compatibility | Additive to 1.8.0; candidate `1.9.0` sau export/compatibility proof |
+| Compatibility | `1.9.0` bổ sung một operation và ba schema vào `1.8.0` |
 
-Dùng existing `AdministrationReadEndpoint`, `[AdminJsonRequest]`, `[ApiServiceErrors]` và authentication policy; test `{}` với serializer thực. Không chuyển GET để né lỗi binding và không mở cookie authentication cho API.
+Endpoint sử dụng `AdministrationReadEndpoint`, `[AdminJsonRequest]`, `[ApiServiceErrors]` và policy bearer hiện có. HTTP 405 trả header `Allow: POST`.
 
 ## Recursive DTO
 
@@ -80,4 +80,4 @@ Client lấy Tree (catalog) rồi kết hợp `UserPermission/List` (true=Grant,
 
 ## OpenAPI/SDK
 
-Add schemas `AdminPermissionTreeRequest` (empty object, `additionalProperties:false`), `AdminPermissionTreeNode` (self-reference Children), `AdminPermissionTreeResponse` (Roots); add `AdminPermissionTree` operation và `ApiOperationCapabilities` requirements chính xác. Generate từ host `ApiOpenApiDocument`/`ApiOpenApiSchemas`, cập nhật transition manifest và cả TS/.NET SDK bằng scripts đã có; không hand-edit generated output. `/me.Operations` quảng bá operation theo current scope/permission, endpoint vẫn tự enforce.
+[OpenAPI 1.9.0](api-v1.openapi.json) khai báo request object rỗng, schema đệ quy qua `AdminPermissionTreeNode.Children` và response `Roots`. SDK TypeScript dùng `adminPermissionTree({})`, SDK .NET dùng `AdminPermissionTreeAsync(new())`. `/me.Operations` công bố `AdminPermissionTree` theo scope và quyền hiện hành.

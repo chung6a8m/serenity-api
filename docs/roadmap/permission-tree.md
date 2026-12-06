@@ -4,7 +4,7 @@
 | --- | --- |
 | Ngày lập | 2026-12-06 |
 | Quyết định | [ADR-005](../decisions/ADR-005-permission-tree-catalog.md) — ACCEPTED |
-| Trạng thái implementation | **NOT_STARTED** |
+| Trạng thái implementation | **IMPLEMENTED** · [Evidence local và CI](../evidence/SAPI-09/closeout.md) |
 | Planning baseline | `main 8023ac8b7e756367bd0aca7aef528f72b8f6e87d` (sau SAPI-08) |
 | Phụ thuộc | SAPI-06A `/me`, SAPI-07A/07D Admin API/grants, SAPI-08 SDK/OpenAPI — đã có |
 | Phạm vi | Web API, TypeScript/.NET SDK, integration tests, closeout; không có UI sản phẩm |

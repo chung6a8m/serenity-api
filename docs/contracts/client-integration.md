@@ -138,6 +138,8 @@ Nếu sau này chọn BFF, cookie/CSRF và origin policy của BFF là một h�
 
 SDK TypeScript và .NET 1.8.0 hỗ trợ chọn Role bằng `adminRoleLookup({ Search, Skip, Take })` và `AdminRoleLookupAsync(new() { Search = search, Skip = skip, Take = take })`. Role Lookup cần bearer có `administration.read` và quyền `Administration:Security`. Warehouse Lookup giữ nguyên chữ ký và dùng `warehouse.read` cùng quyền `Warehouse:Read`.
 
+SDK 1.9.0 đọc catalog quyền bằng `adminPermissionTree({})` hoặc `AdminPermissionTreeAsync(new())`. Đọc toàn bộ association và `Version` từ API User/Role trước khi tạo full-replacement payload. Cách này giữ các assignment cũ vắng trong Tree. [Permission Tree](permission-tree-api.md).
+
 Dùng `Skip + Take` làm offset tiếp theo khi `More` là `true`. Mỗi lần gọi kiểm tra quyền hiện tại và response dùng `Cache-Control: no-store`. Các consumer độc lập minh họa cách lấy tùy chọn Role/Warehouse và nhận lỗi `400`/`403` qua SDK. [Hợp đồng Lookup](lookup-api.md) · [Consumer TypeScript và .NET](../../clients/administration-examples/README.md).
 
 ## 9. SDK, version và quy trình phát hành

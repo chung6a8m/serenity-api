@@ -16,7 +16,8 @@ internal static class ApiOpenApiDocument
 {
     private sealed record Operation(string Id, string Response, bool SafeToReplay,
         string? Request = null, bool CanReturnNotFound = false, bool Warehouse = false, Type? BodyType = null,
-        string? Conflict = null, bool Administration = false, bool AssociationWrite = false);
+        string? Conflict = null, bool Administration = false, bool AssociationWrite = false,
+        bool DocumentMethodNotAllowed = false);
 
     // The catalog specializes native request and response types at this HTTP boundary.
     private static readonly Dictionary<(Type Controller, string Action), Operation> Operations = new()
@@ -78,6 +79,9 @@ internal static class ApiOpenApiDocument
             new("AdminRolePermissionList", "AdminRolePermissionListResponse", true, "AdminRoleIdRequest", BodyType: typeof(AdminRoleIdRequest), Administration: true, CanReturnNotFound: true, Conflict: "AssociationSetTooLarge."),
         [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.ListPermissions))] =
             new("AdminPermissionList", "AdminPermissionPage", true, "AdminPermissionListRequest", BodyType: typeof(AdminPermissionListRequest), Administration: true),
+        [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.PermissionTree))] =
+            new("AdminPermissionTree", "AdminPermissionTreeResponse", true, "AdminPermissionTreeRequest",
+                BodyType: typeof(AdminPermissionTreeRequest), Administration: true, DocumentMethodNotAllowed: true),
         [(typeof(WarehouseEndpoint), nameof(WarehouseEndpoint.List))] =
             new("WarehouseList", "WarehousePage", true, "ListInput", Warehouse: true, BodyType: typeof(WarehouseListRequest)),
         [(typeof(WarehouseEndpoint), nameof(WarehouseEndpoint.Lookup))] =
@@ -178,7 +182,7 @@ internal static class ApiOpenApiDocument
             ["info"] = new JsonObject
             {
                 ["title"] = "Serenity API",
-                ["version"] = "1.8.0",
+                ["version"] = "1.9.0",
                 ["description"] = "Development v1 HTTP contract. Warehouse JSON requests have a configurable body size limit (16 KiB by default). " +
                     "A method unsupported by a published route receives 405 with Allow. OAuth/OIDC has its own protocol contract."
             },
@@ -231,6 +235,8 @@ internal static class ApiOpenApiDocument
         }
         if (operation.CanReturnNotFound)
             responses[404] = "No matching resource is visible to the caller.";
+        if (operation.DocumentMethodNotAllowed)
+            responses[405] = "This route supports POST only.";
         if (operation.Conflict is not null)
             responses[409] = operation.Conflict;
 
@@ -256,6 +262,12 @@ internal static class ApiOpenApiDocument
                     ["required"] = true,
                     ["description"] = "Bearer challenge; parameters vary with the rejection reason.",
                     ["schema"] = new JsonObject { ["type"] = "string" }
+                };
+            if (status == 405)
+                headers["Allow"] = new JsonObject
+                {
+                    ["required"] = true,
+                    ["schema"] = new JsonObject { ["type"] = "string", ["const"] = "POST" }
                 };
             responseObjects[status.ToString(CultureInfo.InvariantCulture)] = new JsonObject
             {
