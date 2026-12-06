@@ -2,7 +2,7 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
-**[SAPI-10 — Cached Reference Lookup](docs/roadmap/cached-reference-lookups.md)**: ACCEPTED/PLANNED, mới là tài liệu để giao Codex; không khẳng định runtime đã có. Bổ sung Role Reference Snapshot cache chọn lọc cho Web API và client SDK, giữ paged lookups SAPI-08, không bật DynamicData/DynJS. [ADR-006](docs/decisions/ADR-006-cached-reference-lookups.md) · [Contract](docs/contracts/cached-reference-lookup-api.md) · [Acceptance](docs/verification/cached-reference-lookups-acceptance.md) · [Codex plan](docs/superpowers/plans/2026-12-06-sapi-10-cached-reference-lookups.md).
+**[SAPI-10 — Cached Reference Lookup](docs/roadmap/cached-reference-lookups.md)** thêm `POST /api/v1/Administration/Role/Reference` và helper cache bộ nhớ tùy chọn cho SDK TS/.NET 1.10.0. Danh mục Role giới hạn 500 bản ghi, phục vụ sau kiểm tra quyền hiện hành. [Kết quả kiểm chứng](docs/evidence/SAPI-10/closeout.md). [ADR-006](docs/decisions/ADR-006-cached-reference-lookups.md) · [Contract](docs/contracts/cached-reference-lookup-api.md) · [Acceptance](docs/verification/cached-reference-lookups-acceptance.md) · [Codex plan](docs/superpowers/plans/2026-12-06-sapi-10-cached-reference-lookups.md).
 
 **[SAPI-09 — Permission Tree Catalog API/SDK](docs/roadmap/permission-tree.md)** bổ sung `Permission/Tree` từ Serenity permission catalog và SDK 1.9.0. Kết quả theo acceptance ID nằm trong [closeout](docs/evidence/SAPI-09/closeout.md). [ADR-005](docs/decisions/ADR-005-permission-tree-catalog.md) · [Contract](docs/contracts/permission-tree-api.md).
 

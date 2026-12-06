@@ -4,7 +4,7 @@
 | --- | --- |
 | Ngày lập | 06/12/2026 |
 | Quyết định | [ADR-006](../decisions/ADR-006-cached-reference-lookups.md) — ACCEPTED |
-| Trạng thái runtime | **NOT_STARTED** (docs-only, không có endpoint/cache/SDK mới) |
+| Trạng thái runtime | **IMPLEMENTED** trên code PR, xem [closeout theo acceptance ID](../evidence/SAPI-10/closeout.md) |
 | Planning base | main a61c1abf78343a8cb3cef1e58c582c52d9b6d59d |
 | Dependencies | SAPI-07 Role/permission writers, SAPI-08 reusable paged lookups, SAPI-09 OpenAPI/SDK 1.9.0; đã có |
 | Phạm vi | Web API, TypeScript/.NET SDK, SQL/HTTP tests, evidence; không triển khai UI sản phẩm |

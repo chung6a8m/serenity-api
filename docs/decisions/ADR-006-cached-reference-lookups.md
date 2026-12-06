@@ -4,7 +4,7 @@
 | --- | --- |
 | Ngày | 06/12/2026 (Asia/Bangkok) |
 | Quyết định | ACCEPTED — chủ dự án đồng ý hướng cache chọn lọc sau SAPI-08 |
-| Runtime | NOT_STARTED (docs-only) |
+| Runtime | Có bản triển khai SAPI-10 trong code PR. [Closeout](../evidence/SAPI-10/closeout.md) |
 | Increment | SAPI-10 |
 | Baseline | main a61c1abf78343a8cb3cef1e58c582c52d9b6d59d; SAPI-09/PR #37 đã merge |
 | Liên kết | [Roadmap](../roadmap/cached-reference-lookups.md) · [Contract](../contracts/cached-reference-lookup-api.md) · [Acceptance](../verification/cached-reference-lookups-acceptance.md) |
