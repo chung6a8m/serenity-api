@@ -11,14 +11,14 @@
 | ACC-RLOOK-003 | Bearer vs cookie và scope | Cookie-only/anonymous 401; thiếu warehouse.read hoặc administration.read/Serenity permission 403; bearer hợp lệ 200 | TestServer/HTTPS HTTP receipts, denial codes |
 | ACC-RLOOK-004 | Warehouse record scope A/B/A | Hai user cùng quyền nhưng owner khác chỉ thấy dữ liệu đúng scope trên Search, Skip/Take và warm calls A/B/A | SQL synthetic fixture + HTTP + negative oracle |
 | ACC-RLOOK-005 | Fresh permission/session authority | Permission removal hoặc revoke hoàn tất => request mới cùng token bị chặn; không cần refresh mới để cập nhật quyền | Real SQL/HTTP sequencing, source SHA |
-| ACC-RLOOK-006 | Bounded queries và payload | Search quá 100, Skip/Take âm, unknown/forbidden fields, malformed body => 400; oversize => 413; 50/200 limits | Boundary matrix, SQL no-query oracle cho rejected inputs khi phù hợp |
+| ACC-RLOOK-006 | Bounded queries và payload | Search quá 100, Skip/Take âm, unknown/forbidden fields, malformed body => 400; oversize => 413. Role `Skip > int.MaxValue - 201` => 400 trước SQL; Warehouse `Skip = int.MaxValue` vẫn trả page rỗng; Role `Take = 0` => 50, `Take > 200` => 200 | Boundary matrix, SQL no-query oracle cho rejected inputs, OpenAPI Role max-Skip schema |
 | ACC-RLOOK-007 | Stable deterministic paging | Nhiều bản ghi trùng tên; sort Name/Id hoặc RoleName/RoleId; page1,page2 và More không trùng/bỏ trên static dataset; offset lớn không overflow | SQL 205+ Warehouse rows (có tên trùng) + Role có tên khác nhau hợp lệ |
 | ACC-RLOOK-008 | Role lookup typed và không rò field | Role chỉ trả RoleId:int32, RoleName:string, Skip, Take, More; không có Version, grants, User/Password fields; search RoleName | HTTP exact property set + schema check |
 | ACC-RLOOK-009 | Không tự mở public surface | `[LookupScript]` trên UserRow/RoleRow không sinh thêm route; unknown key/path 404; DynJS/DynamicData vẫn 404 | EndpointDataSource inventory + GET/POST negative tests |
 | ACC-RLOOK-010 | OpenAPI và /me nhất quán | Role operationId, request/response/status/body/requirements đồng nhất; /me chỉ chứa AdminRoleLookup khi đủ client scope và quyền hiện tại | Contract export+comparator + capability matrix |
 | ACC-RLOOK-011 | TypeScript/.NET SDK độc lập | Generated TS/.NET gọi Warehouse cũ và Role mới; compile, handle paging/no-store/error và auth refresh theo transport chung; không corelib | SDK test, build, one consumer probe |
 | ACC-RLOOK-012 | Profiles và compatibility | Default closed profile không lộ API; Development proof và managed admin-enabled theo policies hiện hữu; legacy SDK/API vẫn hoạt động | Host profile tests + golden SDK/runtime |
-| ACC-RLOOK-013 | Upstream / performance / closeout | 0 patch Serenity core, không Pro, không thêm migration/dependency không cần thiết; query bounded, không cross-user cache; evidence đúng HEAD | Diff/dependency inventory + SQL trace/timeout + closeout |
+| ACC-RLOOK-013 | Upstream / performance / closeout | 0 patch Serenity core, không Pro, không thêm migration/dependency không cần thiết; query bounded, không cross-user cache; Role Lookup có SQL command timeout 5 giây thực sự, không thay đổi AdminRoleList; evidence đúng HEAD | Diff/dependency inventory + SQL command-level timeout evidence + closeout |
 
 ## Oracle và fixtures yêu cầu
 
@@ -28,7 +28,7 @@ Giữ các synthetic tests đã có trong `AuthenticationProofTests.WarehouseLoo
 
 ### Role
 
-Seed ít nhất ba Role hợp lệ với tên phân biệt, vì migration `DefaultDB_20261205_1900_AdministrationContract` có unique index `UQ_Roles_RoleNameKey` trên tên role chuẩn hóa. Không seed hai `RoleName` trùng nhau. Kiểm role paging ổn định theo `RoleName,RoleId`; kiểm tie-break thực tế với các Warehouse có Name trùng nhau; dùng một admin có `administration.read` + `Administration:Security`, một user có bearer nhưng thiếu quyền và một client chỉ có Warehouse scopes. Assert property set chính xác từ HTTP, ID luôn int32, `More`/page boundaries và dữ liệu không lộ extra fields. Cleanup Role phải tuân thủ association/last-root guards; không sửa permanent/real user records.
+Seed ít nhất ba Role hợp lệ với tên phân biệt, vì migration `DefaultDB_20261205_1900_AdministrationContract` có unique index `UQ_Roles_RoleNameKey` trên tên role chuẩn hóa. Không seed hai `RoleName` trùng nhau. Kiểm role paging ổn định theo `RoleName,RoleId`; kiểm tie-break thực tế với các Warehouse có Name trùng nhau; dùng một admin có `administration.read` + `Administration:Security`, một user có bearer nhưng thiếu quyền và một client chỉ có Warehouse scopes. Assert property set chính xác từ HTTP, ID luôn int32, `More`/page boundaries, `Take = 0`/`501`, `Skip = int.MaxValue` và dữ liệu không lộ extra fields. Cleanup Role phải tuân thủ association/last-root guards; không sửa permanent/real user records.
 
 ### Permission change, caches, host profiles
 

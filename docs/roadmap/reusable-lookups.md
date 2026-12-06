@@ -36,7 +36,7 @@
 
 - Warehouse unchanged: `POST /api/v1/Warehouse/Lookup` — `WarehouseLookupRequest` => `WarehouseLookupResponse`.
 - Role new: `POST /api/v1/Administration/Role/Lookup` — `AdminRoleLookupRequest` => `AdminRoleLookupResponse`, mỗi entity có `RoleId` và `RoleName`.
-- Input Role: `Search?`, `Skip?`, `Take?`. Trim search; tìm trong RoleName; mặc định 50, trần 200; `More` phản ánh trang sau; thứ tự RoleName/RoleId ổn định. Tối đa 100 UTF-16 code units như Warehouse; không nhận sort, criteria, field selection hoặc arbitrary SQL.
+- Input Role: `Search?`, `Skip?`, `Take?`. Trim search; tìm trong RoleName; mặc định 50 khi `Take = 0`/null/vắng, trần 200; `Skip > int.MaxValue - 201` trả `400` theo reader Administration; `More` phản ánh trang sau; thứ tự RoleName/RoleId ổn định. Tối đa 100 UTF-16 code units như Warehouse; không nhận sort, criteria, field selection hoặc arbitrary SQL. Role lookup phải đặt SQL command timeout 5 giây tường minh, không giả định reader đã đặt.
 - Lookup response trả `Cache-Control: no-store` và API error boundary đang có. Body không chứa cột nội bộ hoặc password/permission grants.
 - Role lookup chỉ hiện khi Administration API đã được cấu hình trong host profile thích hợp; không mở `Role` cho client chỉ có Warehouse scope.
 

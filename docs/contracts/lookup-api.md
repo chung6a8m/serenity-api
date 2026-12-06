@@ -26,8 +26,8 @@ Warehouse binding hiện hữu được bảo toàn; không đổi schema hay op
 | Field | Contract |
 | --- | --- |
 | `Search` | Optional nullable string; trim trước khi search; không có, null hoặc whitespace => không giới hạn theo chuỗi. Độ dài tối đa 100 UTF-16 code units theo xử lý .NET hiện hành; vượt => 400. Warehouse tìm Code hoặc Name, Role tìm RoleName; so khớp theo SQL collation đã cấu hình. |
-| `Skip` | Optional int32, mặc định 0. Âm => 400. Không overrun khi offset rất lớn; Warehouse xử lý `int.MaxValue` theo contract cũ (trang rỗng hữu hạn). |
-| `Take` | Optional int32, mặc định 50 khi thiếu/null/0; tối đa thực thi 200; giá trị >200 bị giới hạn còn 200; âm => 400. Hành vi Warehouse này là chuẩn cho Role lookup mới, dù `AdminRoleList` có policy request khác. |
+| `Skip` | Optional int32, mặc định 0; âm => `400`. **Warehouse** giữ hành vi hiện có: `int.MaxValue` trả trang rỗng hữu hạn. **Role mới** dùng guard của `AdministrationReader`: `Skip > int.MaxValue - 201` trả `400 InvalidRequest` *trước khi query*, không âm thầm ép về offset khác. Giới hạn Role này phải được ghi trong OpenAPI và kiểm bằng HTTP. |
+| `Take` | Optional int32, mặc định 50 khi thiếu/null/0; tối đa thực thi 200; giá trị >200 bị giới hạn còn 200; âm => `400`. Role Lookup **phải normalize trước khi** chuyển đến `AdministrationReader.ListRolesAsync`: `AdminRequestLimits.Page` của AdminRoleList hiện từ chối `Take = 0` hoặc `Take > 200`. Không thay đổi contract của AdminRoleList. |
 
 Không nhận từ client: `Sort`, `Criteria`, `EqualityFilter`, `IncludeColumns`, `ExcludeColumns`, `IsActive`, `IncludeDeleted`, tenant/owner fields hay tên trường SQL. Request body của Warehouse giữ giới hạn cấu hình mặc định 16 KiB; Role theo `AdminJsonRequest` 64 KiB. HTTP status/body-error từ middleware hiện có tiếp tục áp dụng.
 
@@ -70,7 +70,7 @@ Ví dụ synthetic minh họa hình dạng response, không phải kết quả S
 - Thiếu/invalid/expired/revoked bearer => `401`. Đã xác thực nhưng thiếu client scope/Serenity permission => `403`. Scope có trong JWT nhưng quyền vừa thu hồi vẫn => `403` trên request mới; `/me` quảng bá operation phải phản ánh cùng điều kiện.
 - Caller A và B có Warehouse read giống nhau nhưng owner scope khác nhau không được thấy record của nhau, kể cả warm path A/B/A hoặc search/filter page tiếp theo. Với admin Role, kiểm quyền theo current caller/client, không dùng cached output của admin A phục vụ caller B.
 - Input malformed, negative paging, search vượt trần, unknown properties => `400` theo error contract hiện hành; body vượt giới hạn => `413`. Lỗi authority theo boundary hiện hữu (ví dụ `503` khi security authority không khả dụng), không fail-open.
-- HTTP lookup response phải có `Cache-Control: no-store`; client không lưu vào shared offline/browser cache hoặc dùng kết quả cũ làm căn cứ authorization. Role/ Warehouse đều có maximum SQL command timeout theo các route hiện hành hoặc bounded equivalent được chứng minh.
+- HTTP lookup response phải có `Cache-Control: no-store`; client không lưu vào shared offline/browser cache hoặc dùng kết quả cũ làm căn cứ authorization. Warehouse giữ SQL command timeout **5 giây** hiện có. **Role Lookup mới phải đặt và kiểm chứng timeout 5 giây tường minh** cho connection trước khi gọi reader; `AdministrationReadEndpoint`/`ListRolesAsync` hiện không tự đặt command timeout này. Không đổi timeout của `AdminRoleList` hiện có như một side effect.
 - Khi host không mở Administration surface, `AdminRoleLookup` không được trở thành một đường public để vượt qua policy. Điều kiện profile và route inventory kiểm bằng integration.
 
 ## 5. OpenAPI, SDK, compatibility
