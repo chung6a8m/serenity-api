@@ -31,6 +31,10 @@ Thứ tự tích hợp là 05A → 05B → 06A → 07A → 07B → 07C → 07D �
 
 [SAPI-09](permission-tree.md) bổ sung `POST /api/v1/Administration/Permission/Tree` từ Serenity `IPermissionKeyLister`, `/me` và hai SDK 1.9.0. [Closeout theo SHA](../evidence/SAPI-09/closeout.md). [ADR-005](../decisions/ADR-005-permission-tree-catalog.md) · [Contract](../contracts/permission-tree-api.md) · [Acceptance](../verification/permission-tree-acceptance.md) · [Codex plan](../superpowers/plans/2026-12-06-sapi-09-permission-tree.md).
 
+## Cached Reference Lookup — SAPI-10 (PLANNED)
+
+[SAPI-10](cached-reference-lookups.md) là increment được chấp thuận **về hướng**, hiện **NOT_STARTED**. RoleId/RoleName là proof nhỏ cho snapshot cache có invalidate sau commit, bảo vệ quyền mỗi HTTP request, typed SDK; paged Warehouse/Role Lookup vẫn giữ nguyên. Không bật DynamicData/DynJS, không patch Serenity core, không có production proof. [ADR-006](../decisions/ADR-006-cached-reference-lookups.md) · [Contract dự kiến](../contracts/cached-reference-lookup-api.md) · [18 acceptance IDs](../verification/cached-reference-lookups-acceptance.md) · [Codex plan](../superpowers/plans/2026-12-06-sapi-10-cached-reference-lookups.md) · [Runbook](../operations/cached-reference-lookups.md).
+
 ## Các increment
 
 | Increment | Mục tiêu độc lập | Phụ thuộc | Trạng thái ứng dụng |

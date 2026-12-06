@@ -84,3 +84,7 @@ Ví dụ synthetic minh họa hình dạng response, không phải kết quả S
 ## 6. Cố ý chưa cam kết
 
 Không có arbitrary `/Lookups/{key}` router, batch resolve selected IDs, cascading lookup, tree lookup, cross-table join projection, lookup User hay permission-grant catalog trong SAPI-08. Khi client editor cần giữ nhãn của ID ngoài trang, đề xuất `ResolveByIds` qua PR sau với bounded ID count, record-scope và negative tests riêng; không tự thêm vì được gọi chung là "lookup".
+
+## 7. SAPI-10 là extension riêng (PLANNED)
+
+[Cached Reference Lookup / SAPI-10](cached-reference-lookup-api.md) bổ sung Role Reference Snapshot bounded với revision và cache ở tầng ứng dụng/SDK **sau khi được triển khai và kiểm chứng**, không thay hành vi, shape, status, headers hay `no-store` của hai lookup phân trang SAPI-08 trong tài liệu này. Warehouse có record scope nên không eligible cho shared snapshot. `/DynamicData`/`/DynJS.axd` tiếp tục đóng. Không suy diễn contract dự kiến thành OpenAPI/runtime hiện hữu.

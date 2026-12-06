@@ -2,6 +2,8 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
+**[SAPI-10 — Cached Reference Lookup](docs/roadmap/cached-reference-lookups.md)**: ACCEPTED/PLANNED, mới là tài liệu để giao Codex; không khẳng định runtime đã có. Bổ sung Role Reference Snapshot cache chọn lọc cho Web API và client SDK, giữ paged lookups SAPI-08, không bật DynamicData/DynJS. [ADR-006](docs/decisions/ADR-006-cached-reference-lookups.md) · [Contract](docs/contracts/cached-reference-lookup-api.md) · [Acceptance](docs/verification/cached-reference-lookups-acceptance.md) · [Codex plan](docs/superpowers/plans/2026-12-06-sapi-10-cached-reference-lookups.md).
+
 **[SAPI-09 — Permission Tree Catalog API/SDK](docs/roadmap/permission-tree.md)** bổ sung `Permission/Tree` từ Serenity permission catalog và SDK 1.9.0. Kết quả theo acceptance ID nằm trong [closeout](docs/evidence/SAPI-09/closeout.md). [ADR-005](docs/decisions/ADR-005-permission-tree-catalog.md) · [Contract](docs/contracts/permission-tree-api.md).
 
 **[SAPI-08 — Reusable Lookup Infrastructure](docs/roadmap/reusable-lookups.md)** đã merge vào main qua PR #35, thêm Role Lookup và giữ Warehouse Lookup. Xem [closeout](docs/evidence/SAPI-08/closeout.md) để biết evidence thực tế; merge không tương đương production acceptance. [ADR-004](docs/decisions/ADR-004-reusable-lookup-api.md).
@@ -49,6 +51,9 @@ Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các cl
 - [ADR-001: Tái sử dụng Serenity](docs/decisions/ADR-001-serenity-reuse.md).
 - [ADR-002: Xác thực bằng OpenIddict](docs/decisions/ADR-002-authentication.md).
 - [ADR-003: Hợp đồng cho client độc lập](docs/decisions/ADR-003-independent-api-contract.md).
+- [ADR-004: Reusable paged lookup](docs/decisions/ADR-004-reusable-lookup-api.md).
+- [ADR-005: Permission Tree Catalog](docs/decisions/ADR-005-permission-tree-catalog.md).
+- [ADR-006: Cached Reference Lookup chọn lọc](docs/decisions/ADR-006-cached-reference-lookups.md).
 
 ## Baseline và các increment tiếp theo
 
