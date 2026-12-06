@@ -14,6 +14,8 @@ public sealed record WarehouseLookupItem(Guid WarehouseId, string Name);
 
 public sealed record WarehouseLookupResponse(WarehouseLookupItem[] Entities, int Skip, int Take, bool More);
 
+internal sealed class WarehouseLookupListRequest : ListRequest { }
+
 public sealed class WarehouseLookupSource(WarehouseListHandler handler) : ILookupSource<WarehouseLookupItem>
 {
     async Task<LookupPage<WarehouseLookupItem>> ILookupSource<WarehouseLookupItem>.ReadAsync(
@@ -23,7 +25,7 @@ public sealed class WarehouseLookupSource(WarehouseListHandler handler) : ILooku
         IRow row = new WarehouseRow();
         var name = row.NameField!.PublicName;
         var id = row.IdField!.PublicName;
-        var page = await handler.ListAsync(connection, new ListRequest
+        var page = await handler.ListAsync(connection, new WarehouseLookupListRequest
         {
             ContainsText = query.Search,
             Skip = query.Skip,

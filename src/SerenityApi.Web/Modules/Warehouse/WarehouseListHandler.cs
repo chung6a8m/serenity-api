@@ -15,6 +15,14 @@ public sealed class WarehouseListHandler(IRequestContext context)
         WarehouseReadScope.Apply(query, User);
     }
 
+    protected override IEnumerable<Field> GetQuickSearchFields(string? containsField)
+    {
+        var fields = base.GetQuickSearchFields(containsField);
+        return Request is WarehouseLookupListRequest
+            ? fields.Where(field => field.PublicName is nameof(WarehouseRow.Code) or nameof(WarehouseRow.Name))
+            : fields;
+    }
+
     protected override bool AllowSelectField(Field field) =>
         WarehouseRequestFields.CanRead(field.PublicName) && base.AllowSelectField(field);
 }
