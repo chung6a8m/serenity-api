@@ -61,3 +61,7 @@ Role mutations và membership thay đổi kiểm raw grant sources cùng virtual
 Permission replacement kiểm Version, target authority và tier của key sau khi lấy khóa SQL. Toàn bộ replace set, Version, PermissionGeneration và audit commit cùng transaction. Các phiên còn hợp lệ thấy quyền mới qua request kế tiếp.
 
 Audit nội bộ của hai lệnh replacement chỉ ghi thay đổi. Mỗi phần tử lưu PermissionKey, Before và After. Direct permission dùng `Inherit`, `Grant` hoặc `Deny` và role permissions dùng `Absent` hoặc `Grant`. Audit giữ actor, target, operation, correlation ID và thời điểm từ database. [Vận hành audit](../operations/sapi-04b-handoff.md#nâng-cấp-audit-quyền-quản-trị)
+
+## Permission Tree (SAPI-09: planned, chưa có trong contract 1.8.0)
+
+Dự kiến bổ sung `POST /api/v1/Administration/Permission/Tree` (`AdminPermissionTree`): request `{}`, response `Roots` với recursive group/leaf metadata từ `IPermissionKeyLister`/Serenity, bảo vệ bởi `administration.read` + `Administration:Security`, no-store. `Permission/List`, `UserPermission/List/Update/Effective` và `RolePermission/List/Update` vẫn giữ nguyên. Candidate minor contract `1.9.0` chỉ được công bố sau code, host OpenAPI export/SDK/test đầy đủ. [Spec dự kiến](permission-tree-api.md) · [Acceptance](../verification/permission-tree-acceptance.md).

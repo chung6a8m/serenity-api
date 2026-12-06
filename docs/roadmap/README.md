@@ -27,6 +27,10 @@ Thứ tự tích hợp là 05A → 05B → 06A → 07A → 07B → 07C → 07D �
 [SAPI-08](reusable-lookups.md) triển khai lookup core dùng chung cho Warehouse và Administration Role. OpenAPI và SDK 1.8.0 bổ sung Role Lookup. Trạng thái kiểm chứng được ghi theo SHA trong [closeout](../evidence/SAPI-08/closeout.md). [ADR-004](../decisions/ADR-004-reusable-lookup-api.md) · [Contract](../contracts/lookup-api.md) · [Acceptance](../verification/reusable-lookups-acceptance.md) · [Codex plan](../superpowers/plans/2026-12-06-sapi-08-reusable-lookups.md).
 
 
+## Permission Tree Catalog API/SDK — SAPI-09
+
+[SAPI-09](permission-tree.md) là increment **NOT_STARTED** ở runtime: `POST /api/v1/Administration/Permission/Tree` dựng catalog tree từ Serenity `NestedPermissionKeys`/`IPermissionKeyLister`, giữ `Permission/List` và hỗ trợ SDK; không làm UI. [ADR-005](../decisions/ADR-005-permission-tree-catalog.md) · [Contract](../contracts/permission-tree-api.md) · [Acceptance](../verification/permission-tree-acceptance.md) · [Codex plan](../superpowers/plans/2026-12-06-sapi-09-permission-tree.md).
+
 ## Các increment
 
 | Increment | Mục tiêu độc lập | Phụ thuộc | Trạng thái ứng dụng |

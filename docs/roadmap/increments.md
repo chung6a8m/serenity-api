@@ -295,3 +295,11 @@ Chỉ triển khai Web API/SDK cùng provisioning/proof cần thiết. Không c�
 **Đầu ra:** source và tests, OpenAPI/transition generated từ runtime, TypeScript/.NET SDK, ít nhất một consumer probe, [acceptance ACC-RLOOK-001..013](../verification/reusable-lookups-acceptance.md) và closeout có observed evidence; [chi tiết contract](../contracts/lookup-api.md) · [kế hoạch giao Codex](../superpowers/plans/2026-12-06-sapi-08-reusable-lookups.md).
 
 **Hoàn thành khi:** Warehouse không breaking, hai lookup cùng core, role typed + auth đúng, DynamicData/DynJS 404, SDK/contract/profiles kiểm chứng và 0 core patch; CI/SQL evidence đúng source HEAD. Một PR code độc lập sau merge tài liệu, không tự merge.
+
+## SAPI-09 — Permission Tree Catalog API/SDK
+
+**Trạng thái runtime:** `NOT_STARTED`. **Phụ thuộc:** SAPI-06A/07A/07D/08 (đã có). **Mục tiêu:** read-only endpoint `POST /api/v1/Administration/Permission/Tree` từ Serenity catalog và typed SDK, không làm UI.
+
+**Phạm vi:** group hierarchy/metadata, bearer/admin permission, `/me` operation, OpenAPI, generated TS/.NET SDK, regression/SQL tests. Giữ `Permission/List` và mọi User/Role writes, không patch core/migrations/DynamicData.
+
+**Đầu ra/hoàn thành:** [ADR-005](../decisions/ADR-005-permission-tree-catalog.md), [Roadmap](permission-tree.md), [Contract](../contracts/permission-tree-api.md), [ACC-PTREE-001..014](../verification/permission-tree-acceptance.md), [Codex plan](../superpowers/plans/2026-12-06-sapi-09-permission-tree.md). Chỉ CLOSED khi có evidence theo final code SHA và đúng acceptance policy.

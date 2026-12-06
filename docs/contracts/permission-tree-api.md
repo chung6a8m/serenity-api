@@ -1,0 +1,83 @@
+﻿# Permission Tree API — SAPI-09 (planned, chưa triển khai)
+
+Nguồn: [ADR-005](../decisions/ADR-005-permission-tree-catalog.md), `Permission/List` hiện tại ở [Administration API](administration-api.md). Các ví dụ là **contract dự kiến**, không phải HTTP snapshot đã quan sát.
+
+## HTTP
+
+| Thuộc tính | Contract dự kiến |
+| --- | --- |
+| Method/route | `POST /api/v1/Administration/Permission/Tree` |
+| Operation ID | `AdminPermissionTree` |
+| Request | `AdminPermissionTreeRequest` — JSON object `{}`, không nhận properties |
+| Response 200 | `AdminPermissionTreeResponse { Roots: AdminPermissionTreeNode[] }` |
+| Security | OpenIddict bearer, `administration.read` và Serenity `Administration:Security` |
+| HTTP errors | 400 invalid JSON/body, 401 invalid/no bearer, 403 missing scope/permission, 405 method, 413 too large, 415 media type |
+| Headers | `Cache-Control: no-store` |
+| Limit | Strict Administration JSON, 64 KiB; không paging/search server-side |
+| Compatibility | Additive to 1.8.0; candidate `1.9.0` sau export/compatibility proof |
+
+Dùng existing `AdministrationReadEndpoint`, `[AdminJsonRequest]`, `[ApiServiceErrors]` và authentication policy; test `{}` với serializer thực. Không chuyển GET để né lỗi binding và không mở cookie authentication cho API.
+
+## Recursive DTO
+
+`AdminPermissionTreeNode` có cùng shape ở mọi depth và **tất cả property bắt buộc**:
+
+| Property | Kiểu | Quy tắc |
+| --- | --- | --- |
+| `Key` | string | Group: virtual prefix kết thúc `:`; leaf: permission key gốc |
+| `Title` | string | Leaf giống `Permission/List.Title` cùng culture, group localized/fallback segment |
+| `IsGroup` | bool | `true` cho virtual container; `false` cho permission thực |
+| `CanGrant` | bool | Group luôn `false`; leaf gọi current `IPermissionGrantValidator` |
+| `Implies` | string[] | Group `[]`; leaf direct implications như `Permission/List`, sorted ordinal |
+| `Children` | AdminPermissionTreeNode[] | Child nodes, leaf có `[]`, không null |
+
+`Roots` là array required, không có `Entities/Skip/Take/More`. Key duy nhất ở mỗi cây, nodes được sắp theo `Key` ordinal tại từng cấp. Bảo đảm DTO/schema recursive có thể sinh SDK TS và C# mà không trở thành `any`/`object`.
+
+## Quy tắc dựng và phân quyền
+
+- Nguồn duy nhất là toàn bộ `IPermissionKeyLister.ListPermissionKeys(includeRoles: false)`; **không dùng trang đầu** `Permission/List`. Tập leaf phải nhất quán với toàn catalog phẳng (bỏ marker group nếu lister cung cấp). Keys `Warehouse:Read`, `Warehouse:Create`, `Warehouse:Update`, `Warehouse:Delete` phải hiện đầy đủ.
+- Với key `A:B:Read` tạo nhóm `A:` → `A:B:` → leaf `A:B:Read`; nếu còn permission `A:B`, nó là **leaf riêng** với group `A:B:`. Không map hierarchy sang `implies`; không cấp nhóm vào DB.
+- Leaf title sử dụng cùng biểu thức `localizer.TryGet("Permission." + key) ?? key` như `AdministrationReader.ListPermissionKeys`. Group tìm local text cho group key theo Serene, fallback segment name (không hardcode module). `[DescriptionText]` không phải lời bảo đảm label đang được cung cấp.
+- `BasePermissionService.GetImplicitPermissions` là nguồn implied map; trả **immediate** edges, không tính transitive closure, không tự tạo missing implied leaf. `CanGrant` lấy từ `grants.GetDenial(key) is null` ở mỗi request; có thể khác giữa hai admin đủ quyền đọc.
+- No shared cache của response/`CanGrant`/culture-localized titles; chỉ reuse các source caches Serenity có invalidation phù hợp. Thu hồi quyền sau commit phải thể hiện trên request mới cùng bearer.
+- Tree không truy vấn role/user của target và không chứa `Granted`, `UserId`, `RoleId`, `Version`, effective grants. Key retired có trong associations nhưng không đăng ký không tự thêm vào Tree.
+
+## Ví dụ response rút gọn
+
+```json
+{}
+```
+
+```json
+{
+  "Roots": [
+    {
+      "Key": "Warehouse:",
+      "Title": "Warehouse",
+      "IsGroup": true,
+      "CanGrant": false,
+      "Implies": [],
+      "Children": [
+        {
+          "Key": "Warehouse:Read",
+          "Title": "Warehouse:Read",
+          "IsGroup": false,
+          "CanGrant": true,
+          "Implies": [],
+          "Children": []
+        }
+      ]
+    }
+  ]
+}
+```
+
+Đã bỏ bớt các keys trong ví dụ; response thực phải có tất cả keys. `Title` và `CanGrant` ví dụ **không phải observed oracle**: chúng phụ thuộc localization và caller.
+
+## Dùng cho User/Role editor tương lai
+
+Client lấy Tree (catalog) rồi kết hợp `UserPermission/List` (true=Grant, false=Deny, vắng=Inherit), `UserPermission/ListRolePermissions` (raw inherited), `UserPermission/Effective` (evaluator thực), hoặc `RolePermission/List` (grant-only). Group checked/partial là **derived UI state** từ descendant leaf; khi lưu chỉ gửi leaf permission keys có thật đến `UserPermission/Update` hoặc `RolePermission/Update` với Version hiện tại. `CanGrant` chỉ hint cho khả năng thay đổi của **caller**, không chứng minh quyền target hoặc bypass writer validation. Legacy keys chưa đăng ký nên hiển thị riêng bằng association reads nếu cần.
+
+## OpenAPI/SDK
+
+Add schemas `AdminPermissionTreeRequest` (empty object, `additionalProperties:false`), `AdminPermissionTreeNode` (self-reference Children), `AdminPermissionTreeResponse` (Roots); add `AdminPermissionTree` operation và `ApiOperationCapabilities` requirements chính xác. Generate từ host `ApiOpenApiDocument`/`ApiOpenApiSchemas`, cập nhật transition manifest và cả TS/.NET SDK bằng scripts đã có; không hand-edit generated output. `/me.Operations` quảng bá operation theo current scope/permission, endpoint vẫn tự enforce.
