@@ -16,18 +16,18 @@
 
 **Targets gợi ý:** Modules/Common/Lookups/ReferenceSnapshotCache.cs, Modules/Administration/Api/AdminRoleReference.cs và AdministrationReader.cs; tests/SerenityApi.IntegrationTests (xóa khoảng trắng trong path).
 
-- [ ] SQL synthetic: 0, 1, 3, 500, 501 Role rows. TOP 501, chỉ RoleId int32 dương + RoleName, RoleName ASC/RoleId ASC, SQL timeout 5s, 501 => 409 ReferenceCatalogTooLarge, không cache/serialize partial.
-- [ ] Revision opaque <=128 ASCII, deterministic trên schema v1 + canonical sorted UTF-8 projection; stable qua restart nếu data không đổi. Rename/create/delete làm thay đổi revision; thay UserRole/RolePermission không thay revision. Không dùng COUNT/MAX(RoleId).
+- [ ] SQL synthetic: 0, 1, 3, 500, 501 Role rows. TOP 501, chỉ RoleId int32 dương + RoleName, RoleName ASC/RoleId ASC, SQL timeout 5s, 501 => 409 ReferenceCatalogTooLarge, không cache/serialize partial. **Xác minh database isolation đang bật** và dùng committed-consistent query dưới concurrent Create/Rename/Delete (SNAPSHOT cấu hình đúng hoặc SERIALIZABLE/range locks được chứng minh); không dựa vào READ COMMITTED/NOLOCK như proof.
+- [ ] Revision server theo exact canonical byte stream/SHA-256 v1 trong contract, UTF-8 byte lengths + big-endian integers; compare independent golden empty/Unicode hashes và stable restart. KnownRevision nonempty chỉ printable US-ASCII <=128, unknown-version valid => full (không 400). Rename/create/delete đổi revision, UserRole/RolePermission-only không đổi. Không dùng COUNT/MAX(RoleId).
 - [ ] Cold query chỉ một bounded Role SELECT, warm/matching revision không thêm Role SELECT. Concurrent cold request dùng single-flight. Đếm riêng auth SQL và Role catalog SQL.
 - [ ] TTL tuyệt đối <=60s với fake TimeProvider; expired refresh từ DB, failure không trả stale 200. Không cache errors/negative auth hoặc unbounded per-caller keys.
-- [ ] Hook invalidation **sau commit** Role Create/Rename/Delete trong AdministrationRoleWriter / IUnitOfWork, không chạy trước commit hoặc trên rollback, Version conflict, no-op. Race barriers: read trước commit nhưng hoàn tất sau invalidation không republish stale. Test real SQL transacted data + deterministic barriers, không sleep.
+- [ ] Hook invalidation **sau commit** Role Create/Rename/Delete trong AdministrationRoleWriter / IUnitOfWork, không chạy trước commit hoặc trên rollback, Version conflict, no-op. Race barriers: read trước commit nhưng hoàn tất sau invalidation không republish stale. Inject **post-commit invalidation fault**: SQL đã commit không được coi là rollback; cache phải unsafe/bypass/503 trước request kế tiếp, không được serve warm stale. Test real SQL và barriers, không sleep.
 - [ ] Direct DML ngoài app không được hứa immediate invalidation; prove TTL/restart/hook internal. Không public flush endpoint.
 
 ## Step 2 — Thin typed HTTP boundary
 
 - [ ] Thêm POST /api/v1/Administration/Role/Reference, AdminRoleReference, request KnownRevision nullable optional ASCII <=128 và response Revision/Unchanged/Entities. Giữ PascalCase, strict JSON, AdminJsonRequest 64KiB, Cache-Control: no-store; không HTTP ETag/304 trên POST.
 - [ ] Giữ nguyên auth của AdministrationReadEndpoint: OpenIddict bearer, administration.read, Serenity Administration:Security, API error adapter. **Mọi call** kể cả warm hoặc revision match phải check session/account/revocation, không dùng cache làm authorization.
-- [ ] HTTP tests: {} cold; KnownRevision match/unknown; wrong type, non-ASCII, unknown member, oversized, method/media errors (400/405/413/415); 409 overflow; 401 anonymous/cookie-only/revoked; 403 missing scope/permission; 503 SQL/security unavailable. Denied/invalid input không query Role table.
+- [ ] HTTP tests: {} cold; KnownRevision match/unknown-but-printable (unknown phải 200 full), wrong type, control/space/non-ASCII, unknown member, oversized, method/media errors (400/405/413/415); 409 overflow; 401 anonymous/cookie-only/revoked; 403 missing scope/permission; 503 SQL/security unavailable. Denied/invalid input không query Role table.
 - [ ] A/B/A warm path: A allowed, B allowed, revoke B then B same-token denied while A succeeds. Bearer A + cookie B vẫn theo A. Cache response không chứa User/RolePermission/CanGrant/Version/email.
 - [ ] Closed admin profile 404; DynamicData/DynJS vẫn 404 với GET/POST, không thêm generic dynamic routes; Warehouse/List/Lookup giữ record scope.
 
@@ -36,9 +36,9 @@
 - [ ] ApiOperationCapabilities thêm AdminRoleReference với requirements AdministrationRead; so /me.Operations với direct HTTP sau thay permission.
 - [ ] OpenAPI host export, schemas/response/status/headers và transition 1.9.0→candidate 1.10.0 additive, regenerate TS/.NET SDK qua scripts. Không hand-edit generated outputs, không bump version ở docs-only branch.
 - [ ] SDK generated TS adminRoleReference(...) và .NET AdminRoleReferenceAsync(...), typed DTO; packed independent consumers qua HTTPS + bearer. Không dùng @serenity-is/corelib.
-- [ ] App-owned TS/.NET optional in-memory helper (không sửa generated), per auth context 30s TTL, single-flight, Invalidate, clear on logout/switch user or client/401/403. Không localStorage/IndexedDB/disk, không dùng raw access token làm key.
+- [ ] App-owned TS/.NET optional in-memory helper (không sửa generated), per auth context 30s TTL, single-flight, Invalidate. Logout/switch user hoặc client/401/403 phải **bump epoch**, cancel pending request khi khả thi, luôn drop result từ epoch cũ (kể cả request đang resolve sau switch); không trả A data vào B. Không localStorage/IndexedDB/disk, không dùng raw access token làm key.
 - [ ] Helper revalidate KnownRevision sau TTL. Unchanged=true chỉ giữ full dataset đã có của cùng context; không có dataset thì fetch full một lần hoặc fail explicit. 409 => caller fallback Role/Lookup paging, không tự tải hàng trăm pages để né giới hạn. 503/revalidation error không âm thầm trả stale.
-- [ ] Unit/integration SDK: 30s fake clock, concurrent calls, same user refresh token rotation, A/B/A identity, explicit invalidation, revoke and 401/403, 409, no persistent cache.
+- [ ] Unit/integration SDK: 30s fake clock, concurrent calls, same user refresh token rotation, A/B/A identity, explicit invalidation, revoke and 401/403, 409, no persistent cache. Deterministic in-flight barrier: A request pending→switch B→A response late, verify no cache repopulation/return-to-B; lặp với pending revalidation và 403.
 
 ## Step 4 — Verification, evidence, PR
 
@@ -61,13 +61,13 @@ npm --prefix clients/web-probe test
 ~~~
 
 - [ ] SQL dùng SAPI_SQL_TEST_CONNECTION qua secret env; host OpenAPI export theo docs/operations/bootstrap.md; contract comparator, SDK generated build/test, HTTPS packed TS/.NET consumer theo scripts/administration-client-proof.mjs nếu phù hợp.
-- [ ] Đo cold/warm/invalidated/expired/overflow Role SQL SELECT counts và latency; chỉ cam kết warm giảm Role SQL, không áp threshold ms cứng theo laptop. Giữ security/SQL evidence raw đã che bearer/password.
+- [ ] Đo cold/warm/invalidated/expired/overflow Role SQL SELECT counts và latency; chỉ cam kết warm giảm Role SQL, không áp threshold ms cứng theo laptop. Evidence bổ sung: actual isolation SQL, simultaneous writers/reader non-hybrid snapshot, independent revision golden và post-commit invalidation fault injection, SDK late-response epoch fence. Giữ security/SQL evidence raw đã che bearer/password.
 - [ ] Tạo docs/evidence/SAPI-10/closeout.md theo docs/templates/increment-closeout.md với ACC-CREF-001..018, observed PASS/FAIL/BLOCKED/NOT_VERIFIED, source full SHA, tools, CI run, local SQL/HTTP/test receipts, limitations; source review không thay thế runtime PASS.
 - [ ] Update README/roadmap/contract từ planned sang implemented **chỉ sau** code/host export/tests. PR code base main mới nhất, independent review + rerun impacted checks trên final HEAD; không tự merge.
 
 ## Stop rules
 
-STOP và ghi finding nếu Role source không caller-neutral, cần bật DynamicScripts, patch Serenity, mở generic router, stale republish sau commit, cache bypass current auth, 501 bị cắt trang, cần multi-host/tenant protocol hoặc SDK chuyển cached labels thành permission authority. Không nới timeout, bỏ oracle hoặc gắn CI_VERIFIED khi chưa chạy.
+STOP và ghi finding nếu Role source không caller-neutral, cần bật DynamicScripts, patch Serenity, mở generic router, snapshot SQL hybrid/phantom, stale republish hoặc invalidation fault vẫn serve warm sau commit, cache bypass current auth, 501 bị cắt trang, SDK response epoch cũ repopulate sau switch/revoke, cần multi-host/tenant protocol hoặc SDK chuyển cached labels thành permission authority. Không nới timeout, bỏ oracle hoặc gắn CI_VERIFIED khi chưa chạy.
 
 ## Prompt giao Codex
 

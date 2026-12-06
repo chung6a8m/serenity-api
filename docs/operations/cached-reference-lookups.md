@@ -14,6 +14,13 @@ Chỉ RoleId/RoleName (<=500 Role, current admin-read authorization), bounded si
 - Chạy app migration/seed Role **offline trước host start**; runtime cache tự cold khi restart. DML trực tiếp (SSMS/sqlcmd/restore/DB script khi host còn chạy) bypass invalidation nên không hứa tức thời. Quy trình an toàn: maintenance, hoàn tất DML transaction, restart host hoặc sử dụng hook invalidation nội bộ đã kiểm chứng (không xây public flush), rồi gọi API có quyền/kiểm Revision + SQL.
 - Trong single-host, restore DB sang snapshot cũ khi host giữ cache cũ phải restart host trước khi mở traffic. Multi-host, failover và distributed consistency không thuộc SAPI-10; không bật multi-replica trước khi có protocol invalidation mới.
 
+## Gates bắt buộc trước khi bật cache
+
+- **SQL consistency:** kiểm chứng isolation và locking trên database thử thật. Trong lúc Role writer Create/Rename/Delete cạnh tranh, tập tối đa 501 row phải là một committed-consistent snapshot; SELECT `TOP (501)` đơn lẻ dưới READ COMMITTED không chứng minh thuộc tính này. Ghi trace/isolation và barrier case 500↔501; không dùng NOLOCK/READ UNCOMMITTED.
+- **Post-commit invalidation fault:** vì SQL commit không rollback được khi callback OnCommit/cache hỏng, inject failure sau commit để kiểm chứng cache bị đánh dấu unsafe/bypass hoặc Role/Reference trả 503. Không cho warm cache cũ tiếp tục phục vụ, không tự retry mutation nếu outcome đã commit hoặc chưa xác định. Alert/metric phải giúp operator đối chiếu SQL outcome.
+- **SDK in-flight context switch:** TS/.NET helper bump epoch trên logout/switch/401/403/Invalidate; request A chưa xong không được repopulate hay làm caller B thấy dữ liệu khi response A tới muộn. Test bằng deterministic barriers và fake clock, không dựa sleep.
+- **Revision fixture:** dùng exact big-endian/UTF-8/SHA-256 golden của [contract](../contracts/cached-reference-lookup-api.md), kể cả chuỗi Unicode và tập rỗng; unknown-but-printable KnownRevision phải miss/full chứ không chặn nâng version.
+
 ## Kiểm tra thực tế
 
 1. Gọi Role/Reference với KnownRevision null. Đối chiếu exact items RoleId/RoleName với SQL và baseline Role/Lookup. Ghi Revision (không ghi bearer).

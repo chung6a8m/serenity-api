@@ -42,6 +42,10 @@ Có thể tách **SAPI-10A server** và **SAPI-10B SDK** nếu chứng minh đư
 
 Không Warehouse/Reference, không User/Permission catalog cache, generic /Lookups/{key}, SQL-trigger/migration, multi-host/distributed cache, dữ liệu theo tenant/owner, HTTP/browser disk caching, Pro/StartSharp, React/Avalonia UI, 304 trên POST hoặc ép tái sử dụng RowLookupScript. DML ngoài app cần hướng dẫn invalidation riêng; không hứa tức thời.
 
+## Race và compatibility gates được làm rõ trong review
+
+Ngoài 18 acceptance IDs (không tạo ID giả để ghi PASS), Codex phải chứng minh: (1) SQL snapshot nhất quán ở transaction/isolation thực tế khi writer chạy cạnh tranh; (2) invalidation lỗi **sau SQL commit** không cho phép serve stale warm snapshot; (3) SDK response từ auth epoch cũ không ghi lại cache sau logout/switch/401/403; (4) canonical revision có independent golden bytes/hash và unknown-but-valid KnownRevision cho full snapshot. Các bằng chứng này nằm trong ACC-CREF-004/006/008/014/015, không làm thay đổi scope Role-only hoặc tiêu chí CLOSED.
+
 ## Definition of Done
 
 Giữ nguyên observable behavior của SAPI-08/SAPI-09; sau commit Create/rename/Delete Role, **request mới** trả projection mới ngay cả khi cache warm. Caller đã mất quyền bị từ chối trên request mới dù cached revision trùng. Race không publish stale; overflow không trả truncated; client switch không reuse data của người khác; cold/warm SQL count chứng minh lợi ích. Đúng 18 acceptance IDs có evidence thật gắn final code SHA. Thiếu capability hoặc proof thì BLOCKED/NOT_VERIFIED, không CLOSED.

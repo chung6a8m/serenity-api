@@ -29,6 +29,13 @@
 9. **Fail closed/fallback**: hơn 500 roles => 409 ReferenceCatalogTooLarge; không trả partial full snapshot. Client chuyển về Role/Lookup phân trang. DB/security failure sau cache expiry không trả stale như fresh; không cache public/private authorization response hoặc fail open.
 10. **Compatibility**: thêm route/DTO/operation vào /me, OpenAPI, SDK. Candidate version 1.10.0 sau host export/comparator. Giữ nguyên Warehouse/Role paged lookup, Permission Tree, DynamicData/DynJS 404, 0 upstream patch.
 
+## Các ràng buộc bổ sung từ review PR #38
+
+- **Ảnh SQL nhất quán:** `TOP (501)` phải đại diện cho một tập Role **đã commit và nhất quán** khi có Create/Rename/Delete cạnh tranh. Người triển khai phải kiểm tra isolation thực tế của SQL Server và chọn cách đọc có chứng cứ (ví dụ transaction SNAPSHOT nếu DB hỗ trợ, hoặc SERIALIZABLE/range locks phù hợp); không coi READ COMMITTED mặc định, NOLOCK hay một `TOP` duy nhất là bằng chứng chống hybrid/phantom. Chạy test barrier đồng thời với writer, cả sát ngưỡng 500/501.
+- **Lỗi invalidation sau commit:** `AdministrationMutationEndpoint.ConfirmCommit` dùng `IUnitOfWork.OnCommit`; writer phải gắn callback theo transaction đã thực sự thay Role projection. Nếu callback/cache backend lỗi sau khi SQL commit, không thể rollback SQL: chuyển cache reference sang trạng thái không đáng tin/bypass an toàn, hoặc từ chối reference với lỗi dịch vụ; không tiếp tục trả warm snapshot cũ. Ghi audit/metric và xác minh outcome SQL, không tự retry Create/Update/Delete mù quáng.
+- **Đồng thời SDK và đổi identity:** Khi logout, đổi user/client/auth context, explicit invalidate hoặc nhận 401/403, tăng epoch/generation, clear cache và vô hiệu hóa cả **requests đang bay**. Kết quả từ epoch cũ không được republish, không được trả như dữ liệu của context mới; test A→B→A với barrier, không chỉ test tuần tự.
+- **Revision v1 có byte contract:** thuật toán SHA-256, encoding/length prefix, ví dụ vàng và quy tắc nhận KnownRevision opaque được định nghĩa tại [API contract](../contracts/cached-reference-lookup-api.md). Không thay thuật toán dựa vào JSON serializer hoặc culture mặc định; client chỉ echo giá trị, không tự dựng hay diễn giải revision.
+
 ## Ranh giới
 
 Đây là một-host proof, không khẳng định multi-host/distributed invalidation, tenant partitions, out-of-band SQL tức thời, browser persistent cache, React/Avalonia sản phẩm, production acceptance hoặc role/permission security có thể lấy từ snapshot. Nếu không chứng minh được Role source toàn cục hoặc publish fence, STOP và ghi reproduction; không nới auth, bỏ race tests, thêm core patch hay bật dynamic scripts để đạt PASS.
