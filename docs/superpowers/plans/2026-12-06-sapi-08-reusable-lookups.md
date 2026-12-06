@@ -57,7 +57,7 @@
 - [ ] Tạo `AdminRoleLookupRequest {Search?,Skip?,Take?}` và `AdminRoleLookupResponse {Entities:[{RoleId:int,RoleName:string}], Skip:int,Take:int,More:bool}`. Chỉ typed DTO; không expose RoleRow trực tiếp.
 - [ ] Thêm `POST /api/v1/Administration/Role/Lookup` bằng thin typed endpoint dùng core. Enforce existing admin bearer policy `AdministrationRead` và `Administration:Security`, giữ `AdminJsonRequest` limit và `no-store`; chỉ enabled trong administration-capable profile như các admin routes khác.
 - [ ] Adapter dùng `AdministrationReader.ListRolesAsync` hoặc refactor reader có phạm vi nhỏ để lấy bounded page; SQL parameters, stable `RoleName ASC, RoleId ASC`, no duplicate/skip under static fixture. Search RoleName; trim, bounded 100, 50/200 semantics giống Warehouse lookup mới (không đổi AdminRoleList contract).
-- [ ] Viết SQL-backed tests: two roles cùng tên, empty/search, page+More, 401/403/200, irrelevant scopes, exact JSON property set; không lộ Version/grants/PasswordHash/UserRow.
+- [ ] Viết SQL-backed tests: Role names duy nhất theo unique index `UQ_Roles_RoleNameKey` (không seed hai Role cùng tên), empty/search, page+More, 401/403/200, irrelevant scopes, exact JSON property set; không lộ Version/grants/PasswordHash/UserRow.
 - [ ] Kiểm tra user/role permission changes hiệu lực với cùng bearer sau commit; không cache output theo script group.
 
 ## Task 4 — OperationId, OpenAPI và SDK

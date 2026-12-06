@@ -61,7 +61,7 @@ Ví dụ synthetic minh họa hình dạng response, không phải kết quả S
 }
 ```
 
-`Entities` là array (có thể rỗng), `Skip`/`Take` là giá trị hiệu lực, `More` true khi còn item ở trang kế tiếp. Không thêm `TotalCount` hoặc server-internal fields vào các response. Warehouse sắp `Name ASC, WarehouseId ASC`; Role sắp `RoleName ASC, RoleId ASC`. Page liên tiếp có cùng snapshot dữ liệu phải không trùng/bỏ item khi nhãn trùng nhau; không hứa snapshot isolation giữa các request khi có concurrent writes.
+`Entities` là array (có thể rỗng), `Skip`/`Take` là giá trị hiệu lực, `More` true khi còn item ở trang kế tiếp. Không thêm `TotalCount` hoặc server-internal fields vào các response. Warehouse sắp `Name ASC, WarehouseId ASC`; Role sắp `RoleName ASC, RoleId ASC`. Page liên tiếp có cùng snapshot dữ liệu phải không trùng/bỏ item; kiểm tie-break thực tế bằng các Warehouse trùng `Name` (RoleName có unique index); không hứa snapshot isolation giữa các request khi có concurrent writes.
 
 `RoleLookup` chỉ chiếu `RoleId` int32 dương và `RoleName` string. Không trả `Version`, UserRow, RolePermission, audit, password, email, nested data hay metadata script; không tự đưa mọi `[LookupInclude]` vào response. `WarehouseLookup` tiếp tục chỉ có `WarehouseId` UUID và `Name` string.
 
