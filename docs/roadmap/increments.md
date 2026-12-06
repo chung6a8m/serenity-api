@@ -303,3 +303,13 @@ Chỉ triển khai Web API/SDK cùng provisioning/proof cần thiết. Không c�
 **Phạm vi:** group hierarchy/metadata, bearer/admin permission, `/me` operation, OpenAPI, generated TS/.NET SDK, regression/SQL tests. Giữ `Permission/List` và mọi User/Role writes, không patch core/migrations/DynamicData.
 
 **Đầu ra/hoàn thành:** [ADR-005](../decisions/ADR-005-permission-tree-catalog.md), [Roadmap](permission-tree.md), [Contract](../contracts/permission-tree-api.md), [ACC-PTREE-001..014](../verification/permission-tree-acceptance.md), [Codex plan](../superpowers/plans/2026-12-06-sapi-09-permission-tree.md). Chỉ CLOSED khi có evidence theo final code SHA và đúng acceptance policy.
+
+## SAPI-10 — Cached Reference Lookup (planned)
+
+**Trạng thái:** NOT_STARTED, chỉ có bộ tài liệu handoff, chưa có runtime/SDK mới được phát hành. **Phụ thuộc:** SAPI-07/08/09 đã merge, contract thực tại planning base là 1.9.0.
+
+**Mục tiêu:** bổ sung cached Reference Snapshot theo allowlist cho danh mục nhỏ, RoleId/RoleName admin-only là proof; tối đa 500 rows/TTL server 60s, revision theo nội dung và invalidation commit-aware, SDK opt-in app-memory 30s. Không cache quyền, User, owner-scoped Warehouse, không bật DynamicData/DynJS.
+
+**Phạm vi:** thin typed POST Administration/Role/Reference, current authority, HTTP no-store, /me, OpenAPI candidate 1.10.0, generated TS/.NET SDK + session-memory helper, real SQL/HTTP/SDK compatibility & race tests. SAPI-08 paged lookup/09 Permission Tree không đổi.
+
+**Đầu ra/DoD:** [ADR-006](../decisions/ADR-006-cached-reference-lookups.md), [Roadmap](cached-reference-lookups.md), [Contract](../contracts/cached-reference-lookup-api.md), [ACC-CREF-001..018](../verification/cached-reference-lookups-acceptance.md), [Codex plan](../superpowers/plans/2026-12-06-sapi-10-cached-reference-lookups.md), [Runbook](../operations/cached-reference-lookups.md); một PR code base main HEAD mới nhất sau merge tài liệu, không auto-merge. Chỉ VERIFIED/CLOSED theo observed evidence tại final code HEAD.

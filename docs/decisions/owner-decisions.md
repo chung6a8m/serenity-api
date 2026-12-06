@@ -74,3 +74,9 @@ Chủ dự án đồng ý đề xuất triển khai một increment **Reusable L
 Chủ dự án đã đồng ý **giữ `NestedPermissionKeys` và Serenity permission services hiện hữu, bổ sung `Permission/Tree` để cung cấp dữ liệu cây cho Web API và independent Client SDK**. [ADR-005](ADR-005-permission-tree-catalog.md) ghi quyết định; [roadmap SAPI-09](../roadmap/permission-tree.md), [contract](../contracts/permission-tree-api.md) và [Codex plan](../superpowers/plans/2026-12-06-sapi-09-permission-tree.md) là hồ sơ bàn giao.
 
 Chấp thuận tạo/commit hồ sơ **không** đồng nghĩa triển khai runtime/UI, mở DynamicData, thay policy Grant/Deny, tự merge PR code hoặc xác nhận tests PASS. Implementation `NOT_STARTED` cho đến khi code PR có evidence.
+
+## Mở rộng ngày 06/12/2026 — Cached Reference Lookup
+
+Chủ dự án đồng ý đề xuất **thêm cache lookup có chọn lọc**, giữ lookup phân trang SAPI-08, DynamicData/DynJS tiếp tục đóng và không patch Serenity core. Quyết định áp dụng cho Web API và Client SDK, không là chấp thuận cache mọi lookup, không là xác nhận runtime đã triển khai. [ADR-006](ADR-006-cached-reference-lookups.md) chốt ranh giới; [SAPI-10 roadmap](../roadmap/cached-reference-lookups.md), [contract dự kiến](../contracts/cached-reference-lookup-api.md), [acceptance](../verification/cached-reference-lookups-acceptance.md) và [Codex plan](../superpowers/plans/2026-12-06-sapi-10-cached-reference-lookups.md) là hồ sơ bàn giao.
+
+Role ID/Name admin-only là exemplar để kiểm chứng server bounded cache, commit-aware invalidation, fresh authorization và client opt-in session memory; Warehouse owner-scoped/User/permissions không được đưa vào shared cached reference. Lựa chọn kỹ thuật và numeric limits được ghi là quyết định dự án trong ADR; khi source/proof không đáp ứng phải STOP và trình bày trade-off thay vì bỏ gate. **Implementation NOT_STARTED; không tự merge code PR hoặc nhận production acceptance.**
