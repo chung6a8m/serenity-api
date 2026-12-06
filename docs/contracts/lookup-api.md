@@ -1,6 +1,6 @@
-﻿# Lookup API contract — SAPI-08 (đề xuất bổ sung v1)
+﻿# Lookup API contract — SAPI-08
 
-**Trạng thái:** design ACCEPTED, runtime NOT_VERIFIED. Đây là đặc tả để triển khai, **không** phải xác nhận operation mới đã tồn tại. [ADR](../decisions/ADR-004-reusable-lookup-api.md) · [Roadmap](../roadmap/reusable-lookups.md) · [Host contract hiện hữu](api-contract.md).
+**Contract:** OpenAPI và SDK 1.8.0. Xem [closeout](../evidence/SAPI-08/closeout.md) để đối chiếu bằng chứng theo source SHA. [ADR](../decisions/ADR-004-reusable-lookup-api.md) · [Roadmap](../roadmap/reusable-lookups.md) · [Host contract hiện hữu](api-contract.md).
 
 ## 1. Bề mặt HTTP
 
@@ -25,7 +25,7 @@ Warehouse binding hiện hữu được bảo toàn; không đổi schema hay op
 
 | Field | Contract |
 | --- | --- |
-| `Search` | Optional nullable string; trim trước khi search; không có, null hoặc whitespace => không giới hạn theo chuỗi. Độ dài tối đa 100 UTF-16 code units theo xử lý .NET hiện hành; vượt => 400. Warehouse tìm Code hoặc Name, Role tìm RoleName; so khớp theo SQL collation đã cấu hình. |
+| `Search` | Optional nullable string; trim trước khi search; không có, null hoặc whitespace => không giới hạn theo chuỗi. Độ dài được kiểm trước khi trim. Warehouse giữ trần 100 Unicode scalar values. Role dùng trần 100 UTF-16 code units. Vượt giới hạn trả `400`. Warehouse tìm Code hoặc Name, Role tìm RoleName; so khớp theo SQL collation đã cấu hình. |
 | `Skip` | Optional int32, mặc định 0; âm => `400`. **Warehouse** giữ hành vi hiện có: `int.MaxValue` trả trang rỗng hữu hạn. **Role mới** dùng guard của `AdministrationReader`: `Skip > int.MaxValue - 201` trả `400 InvalidRequest` *trước khi query*, không âm thầm ép về offset khác. Giới hạn Role này phải được ghi trong OpenAPI và kiểm bằng HTTP. |
 | `Take` | Optional int32, mặc định 50 khi thiếu/null/0; tối đa thực thi 200; giá trị >200 bị giới hạn còn 200; âm => `400`. Role Lookup **phải normalize trước khi** chuyển đến `AdministrationReader.ListRolesAsync`: `AdminRequestLimits.Page` của AdminRoleList hiện từ chối `Take = 0` hoặc `Take > 200`. Không thay đổi contract của AdminRoleList. |
 
@@ -76,8 +76,8 @@ Ví dụ synthetic minh họa hình dạng response, không phải kết quả S
 ## 5. OpenAPI, SDK, compatibility
 
 - `WarehouseLookup` giữ nguyên method/path, request and response shapes, operationId và id type; không xoá/bẻ API mà SDK hiện có đang gọi.
-- `AdminRoleLookup` là operation additive. Đồng bộ `ApiOpenApiDocument`, typed schemas, `ApiOperationCapabilities`, exposed operation list trong `/me` và tests đối chiếu metadata/endpoint. Nếu version contract hiện tại `1.7.0`, candidate có thể là `1.8.0`; dùng tool comparator/transition manifest của repo và kiểm schema thực tế trước khi chốt.
-- Generator phải sinh `adminRoleLookup(...)` TypeScript và `AdminRoleLookupAsync(...)` .NET (tên thực tế do generator hiện hữu xác nhận); RoleId là number/int32 trong TS và int trong C#, không dùng `any/object` để bù thiếu schema.
+- `AdminRoleLookup` là operation additive. Đồng bộ `ApiOpenApiDocument`, typed schemas, `ApiOperationCapabilities`, exposed operation list trong `/me` và tests đối chiếu metadata/endpoint. Contract `1.8.0` ghi chuyển tiếp từ `1.7.0` trong [transition manifest](api-v1.transitions.json).
+- SDK TypeScript có `adminRoleLookup(...)` và SDK .NET có `AdminRoleLookupAsync(...)`. Kiểu `RoleId` là `number` trong TypeScript và `int` trong C#.
 - Transport/error/refresh SDK tái sử dụng code hiện tại, không copy token/refresh logic vào mỗi lookup. Read-only lookup có thể retry khi error handling hiện tại cho phép, nhưng không được dùng kết quả đã cache để vượt permission.
 - Test cả direct HTTP và generated SDK; có ít nhất một sample consumer gọi Role lookup không import `@serenity-is/corelib`.
 

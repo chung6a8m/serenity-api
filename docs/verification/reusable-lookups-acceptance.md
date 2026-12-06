@@ -1,6 +1,6 @@
 ﻿# SAPI-08 — Acceptance matrix cho Reusable Lookup Infrastructure
 
-**Ngày lập:** 2026-12-06 (Asia/Bangkok). **Mọi case dưới đây ở trạng thái NOT_VERIFIED.** Chỉ source review/thiết kế trong docs PR; chưa có test hay HTTP/SQL proof cho phần implementation mới.
+Ma trận dưới đây mô tả oracle của SAPI-08. Kết quả observed theo từng ID, source SHA, lệnh chạy và provenance nằm trong [closeout SAPI-08](../evidence/SAPI-08/closeout.md).
 
 [Roadmap](../roadmap/reusable-lookups.md) · [Contract](../contracts/lookup-api.md) · [Evidence policy](evidence-policy.md).
 

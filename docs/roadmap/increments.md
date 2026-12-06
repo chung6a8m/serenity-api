@@ -286,7 +286,7 @@ Chỉ triển khai Web API/SDK cùng provisioning/proof cần thiết. Không c�
 
 ## SAPI-08 — Reusable Lookup Infrastructure
 
-**Trạng thái:** NOT_STARTED / NOT_VERIFIED; [ADR-004](../decisions/ADR-004-reusable-lookup-api.md) đã được chủ dự án đồng ý về hướng; [roadmap riêng](reusable-lookups.md) là spec của increment. **Phụ thuộc:** các capability Warehouse 02C, SDK 03B, /me 06A và Administration Role read 07A đã triển khai.
+**Trạng thái:** Đã triển khai. Xem [closeout SAPI-08](../evidence/SAPI-08/closeout.md) để biết trạng thái kiểm chứng. [ADR-004](../decisions/ADR-004-reusable-lookup-api.md) đã được chủ dự án đồng ý về hướng; [roadmap riêng](reusable-lookups.md) là spec của increment. **Phụ thuộc:** các capability Warehouse 02C, SDK 03B, /me 06A và Administration Role read 07A đã triển khai.
 
 **Mục tiêu:** một lookup core nhỏ tái sử dụng validation, paging và adapter query dựa trên Serenity metadata/handlers, không mở DynamicData/DynJS và không patch Serenity. Bảo toàn Wire Warehouse Lookup; thêm Administration Role Lookup có bearer, permission, typed DTO và operation capabilities.
 

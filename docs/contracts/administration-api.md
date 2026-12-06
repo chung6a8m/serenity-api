@@ -1,6 +1,6 @@
 ﻿# Administration API
 
-Contract 1.7.0 mở các POST JSON ở `/api/v1/Administration`. Caller cần bearer có `administration.read` và quyền Serenity `Administration:Security`. Administration scope cấp cùng API audience hiện tại. Warehouse tiếp tục yêu cầu scope Warehouse.
+Contract 1.8.0 cung cấp các POST JSON ở `/api/v1/Administration`. Caller cần bearer có `administration.read` và quyền Serenity `Administration:Security`. Administration scope cấp cùng API audience hiện tại. Warehouse tiếp tục yêu cầu scope Warehouse. Từ 1.8.0, `POST /api/v1/Administration/Role/Lookup` cung cấp tùy chọn `RoleId` và `RoleName` với phân trang. Xem [Lookup API](lookup-api.md).
 
 | Route | Operation ID | Payload |
 | --- | --- | --- |

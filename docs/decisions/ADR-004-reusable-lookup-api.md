@@ -4,7 +4,7 @@
 | --- | --- |
 | Ngày | 2026-12-06 (Asia/Bangkok) |
 | Trạng thái quyết định | ACCEPTED — chủ dự án đã đồng ý hướng Reusable Lookup Infrastructure |
-| Trạng thái thực thi | NOT_STARTED / NOT_VERIFIED; tài liệu không phải bằng chứng runtime |
+| Trạng thái thực thi | Đã triển khai trên nhánh SAPI-08. Xem [closeout](../evidence/SAPI-08/closeout.md) để biết trạng thái kiểm chứng. |
 | Phạm vi | SAPI-08 — Web API, OpenAPI và TypeScript/.NET SDK; không triển khai UI sản phẩm |
 | Nguồn | [Roadmap](../roadmap/reusable-lookups.md) · [Contract](../contracts/lookup-api.md) · [Acceptance](../verification/reusable-lookups-acceptance.md) |
 

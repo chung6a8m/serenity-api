@@ -134,6 +134,12 @@ CORS không thay cho authentication hoặc permission và không giới hạn đ
 
 Nếu sau này chọn BFF, cookie/CSRF và origin policy của BFF là một hợp đồng mới cần kiểm chứng. Lựa chọn đó không làm thay đổi việc API resource chấp nhận bearer theo scheme tường minh.
 
+### Lookup qua SDK
+
+SDK TypeScript và .NET 1.8.0 hỗ trợ chọn Role bằng `adminRoleLookup({ Search, Skip, Take })` và `AdminRoleLookupAsync(new() { Search = search, Skip = skip, Take = take })`. Role Lookup cần bearer có `administration.read` và quyền `Administration:Security`. Warehouse Lookup giữ nguyên chữ ký và dùng `warehouse.read` cùng quyền `Warehouse:Read`.
+
+Dùng `Skip + Take` làm offset tiếp theo khi `More` là `true`. Mỗi lần gọi kiểm tra quyền hiện tại và response dùng `Cache-Control: no-store`. Các consumer độc lập minh họa cách lấy tùy chọn Role/Warehouse và nhận lỗi `400`/`403` qua SDK. [Hợp đồng Lookup](lookup-api.md) · [Consumer TypeScript và .NET](../../clients/administration-examples/README.md).
+
 ## 9. SDK, version và quy trình phát hành
 
 OpenAPI v1 được xuất từ endpoint metadata của host và các schema chuyên biệt hóa trong mã ứng dụng. Hai SDK dùng cùng artifact và ghi phiên bản cùng SHA-256 trong file sinh. Generator thuộc repository và được pin theo source commit. Các lệnh tái tạo chạy từ root của repository với .NET SDK và Node.js đã pin.
