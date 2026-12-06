@@ -58,7 +58,7 @@
 - [ ] Thêm `POST /api/v1/Administration/Role/Lookup` bằng thin typed endpoint dùng core. Enforce existing admin bearer policy `AdministrationRead` và `Administration:Security`, giữ `AdminJsonRequest` limit và `no-store`; chỉ enabled trong administration-capable profile như các admin routes khác.
 - [ ] Adapter dùng `AdministrationReader.ListRolesAsync` hoặc refactor reader có phạm vi nhỏ để lấy bounded page; SQL parameters, stable `RoleName ASC, RoleId ASC`, no duplicate/skip under static fixture. Search RoleName; trim, bounded 100, 50/200 semantics giống Warehouse lookup mới (không đổi AdminRoleList contract). **Trước khi gọi reader**, normalize `Take = 0`/null/vắng thành 50 và `Take > 200` thành 200; reader hiện từ chối các giá trị public này nếu gọi trực tiếp. Role `Skip > int.MaxValue - 201` phải trả `400 InvalidRequest` trước SQL; biểu diễn max này trong OpenAPI Role (không sửa schema Warehouse).
 - [ ] Đặt `connection.SetCommandTimeout(5)` cho **Role Lookup mới** trước khi gọi reader, dùng chính pattern Warehouse hiện có; `AdministrationReadEndpoint` và `AdministrationReader.ListRolesAsync` hiện không đặt timeout tường minh. Kiểm bằng command-level SQL observation/timeout evidence; không thay đổi hành vi AdminRoleList như side effect.
-+- [ ] Viết SQL-backed tests: Role names duy nhất theo unique index `UQ_Roles_RoleNameKey` (không seed hai Role cùng tên), empty/search, page+More, 401/403/200, irrelevant scopes, exact JSON property set; không lộ Version/grants/PasswordHash/UserRow.
+- [ ] Viết SQL-backed tests: Role names duy nhất theo unique index `UQ_Roles_RoleNameKey` (không seed hai Role cùng tên), empty/search, page+More, 401/403/200, irrelevant scopes, exact JSON property set; không lộ Version/grants/PasswordHash/UserRow.
 - [ ] Kiểm tra user/role permission changes hiệu lực với cùng bearer sau commit; không cache output theo script group.
 
 ## Task 4 — OperationId, OpenAPI và SDK
@@ -103,7 +103,7 @@ SQL env dùng `SAPI_SQL_TEST_CONNECTION` từ môi trường riêng, không đư
 
 - [ ] Mapping từng `ACC-RLOOK-001..013` sang test và observed result; full SHA + SQL version + node/dotnet versions, CI run URL, manifests; đánh dấu BLOCKED/NOT_VERIFIED nếu thiếu capability.
 - [ ] Cập nhật [API contract](../../contracts/api-contract.md), [client integration](../../contracts/client-integration.md), [roadmap](../../roadmap/README.md), [increment cards](../../roadmap/increments.md), acceptance observed, operation inventory và `docs/evidence/SAPI-08/closeout.md` **chỉ với proof có thật**.
-+- [ ] Bổ sung **một ví dụ cấu hình lookup thứ ba chỉ trong hướng dẫn mở rộng** (chọn Row ví dụ, allowlist ID/Text/search, read handler/scope, registration typed, operationId, OpenAPI/SDK và negative tests) để đáp ứng DoD roadmap; **không** thêm route/runtime thứ ba trong SAPI-08.
+- [ ] Bổ sung **một ví dụ cấu hình lookup thứ ba chỉ trong hướng dẫn mở rộng** (chọn Row ví dụ, allowlist ID/Text/search, read handler/scope, registration typed, operationId, OpenAPI/SDK và negative tests) để đáp ứng DoD roadmap; **không** thêm route/runtime thứ ba trong SAPI-08.
 - [ ] Tạo PR độc lập base main, dùng [PR template](../../templates/pull-request.md); reviewer kiểm Warehouse golden, A/B/A, auth boundaries, Typed OpenAPI + both SDKs, DynamicData closed và 0 patch. **Không tự merge.**
 
 ## Stop/decision rules
