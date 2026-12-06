@@ -26,6 +26,15 @@ public sealed partial class AuthenticationProofTests
         await AssertBoundaryError(forbidden, HttpStatusCode.Forbidden, "AccessDenied");
         await AssertLookupPage(deniedBrowser, readerToken, "{}", 0, 50, false,
             (Guid.Parse("00000000-0000-4000-8000-000000000001"), "Synthetic Warehouse"));
+
+        await using var sql = await OpenSql();
+        await ChangePermission(sql,
+            "DELETE dbo.UserPermissions WHERE UserId = @user AND PermissionKey = 'Warehouse:Read';",
+            reader.Id, roleId: 0);
+        using var commands = new LookupCommandObserver(fixture.DatabaseName);
+        using var removed = await SendWarehouseRead(readerBrowser, WarehouseLookup, "{}", readerToken);
+        await AssertBoundaryError(removed, HttpStatusCode.Forbidden, "AccessDenied");
+        Assert.Equal(0, commands.Count);
     }
 
     [Fact]
@@ -119,17 +128,23 @@ public sealed partial class AuthenticationProofTests
         using var api = fixture.CreateClient();
         var shared = (Guid.Parse("00000000-0000-4000-8000-000000000001"), "Synthetic Warehouse");
 
+        using var commands = new LookupCommandObserver(fixture.DatabaseName);
         await AssertLookupPage(api, token, """{"Search":null,"Skip":null,"Take":0}""", 0, 50, false, shared);
         await AssertLookupPage(api, token, """{"Take":501}""", 0, 200, false, shared);
         await AssertLookupPage(api, token, """{"Skip":1,"Take":1}""", 1, 1, false);
         await AssertLookupPage(api, token, JsonSerializer.Serialize(new { Search = new string('x', 100) }), 0, 50, false);
+        await AssertLookupPage(api, token, """{"Search":"  ","Take":null}""", 0, 50, false, shared);
+        await AssertLookupPage(api, token, """{"Skip":2147483647}""", int.MaxValue, 50, false);
         // The configured SQL collation can treat emoji as ignorable in LIKE, so include a nonmatching letter.
         var unicodeSearch = "x" + string.Concat(Enumerable.Repeat("😀", 99));
         await AssertLookupPage(api, token, JsonSerializer.Serialize(new { Search = unicodeSearch }), 0, 50, false);
 
+        var validQueryCount = commands.Count;
+        Assert.True(validQueryCount > 0);
+        Assert.Equal(5, commands.LastTimeout);
         foreach (var body in new[]
         {
-            """{"Skip":-1}""", """{"Take":-1}""", """{"IncludeColumns":["Note"]}""",
+            """{"Skip":-1}""", """{"Take":-1}""", """{"IncludeColumns":["Note"]}""", """{"Search":""",
             JsonSerializer.Serialize(new { Search = new string('x', 101) }),
             JsonSerializer.Serialize(new { Search = unicodeSearch + "😀" })
         })
@@ -137,6 +152,9 @@ public sealed partial class AuthenticationProofTests
             using var rejected = await SendWarehouseRead(api, WarehouseLookup, body, token);
             await AssertBoundaryError(rejected, HttpStatusCode.BadRequest, "InvalidRequest");
         }
+        using var oversized = await SendWarehouseRead(api, WarehouseLookup, "{}" + new string(' ', 16383), token);
+        await AssertBoundaryError(oversized, HttpStatusCode.RequestEntityTooLarge, "RequestTooLarge");
+        Assert.Equal(validQueryCount, commands.Count);
     }
 
     private static async Task AssertLookupPage(HttpClient api, string token, string request, int skip, int take,
@@ -148,15 +166,15 @@ public sealed partial class AuthenticationProofTests
         Assert.Null(response.Headers.Age);
         using var body = await ReadJson(response);
         var page = body.RootElement;
-        Assert.Equal(new[] { "Entities", "More", "Skip", "Take" },
-            page.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { "Entities", "Skip", "Take", "More" },
+            page.EnumerateObject().Select(property => property.Name));
         Assert.Equal(more, page.GetProperty("More").GetBoolean());
         Assert.Equal(skip, page.GetProperty("Skip").GetInt32());
         Assert.Equal(take, page.GetProperty("Take").GetInt32());
         Assert.Equal(expected, page.GetProperty("Entities").EnumerateArray().Select(row =>
         {
-            Assert.Equal(new[] { "Name", "WarehouseId" },
-                row.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+            Assert.Equal(new[] { "WarehouseId", "Name" },
+                row.EnumerateObject().Select(property => property.Name));
             return (row.GetProperty("WarehouseId").GetGuid(), Assert.IsType<string>(row.GetProperty("Name").GetString()));
         }));
     }

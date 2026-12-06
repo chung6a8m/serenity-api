@@ -4,7 +4,7 @@
 | --- | --- |
 | Ngày lập | 2026-12-06 (Asia/Bangkok) |
 | Quyết định | [ADR-004](../decisions/ADR-004-reusable-lookup-api.md) — đã được chủ dự án chấp thuận về hướng |
-| Trạng thái implementation | NOT_STARTED; toàn bộ acceptance NOT_VERIFIED |
+| Trạng thái implementation | Đã triển khai trên nhánh SAPI-08. Xem [closeout](../evidence/SAPI-08/closeout.md) để biết trạng thái kiểm chứng. |
 | Phụ thuộc | SAPI-02C Warehouse lookup, SAPI-03 CRUD/SDK, SAPI-06A operation capabilities, SAPI-07A Admin Role read — đã có trên main |
 | Phạm vi | Một increment, một PR code độc lập từ main mới nhất sau khi tài liệu đã được tích hợp |
 | Contract | [Lookup API](../contracts/lookup-api.md) |
@@ -36,9 +36,9 @@
 
 - Warehouse unchanged: `POST /api/v1/Warehouse/Lookup` — `WarehouseLookupRequest` => `WarehouseLookupResponse`.
 - Role new: `POST /api/v1/Administration/Role/Lookup` — `AdminRoleLookupRequest` => `AdminRoleLookupResponse`, mỗi entity có `RoleId` và `RoleName`.
-- Input Role: `Search?`, `Skip?`, `Take?`. Trim search; tìm trong RoleName; mặc định 50 khi `Take = 0`/null/vắng, trần 200; `Skip > int.MaxValue - 201` trả `400` theo reader Administration; `More` phản ánh trang sau; thứ tự RoleName/RoleId ổn định. Tối đa 100 UTF-16 code units như Warehouse; không nhận sort, criteria, field selection hoặc arbitrary SQL. Role lookup phải đặt SQL command timeout 5 giây tường minh, không giả định reader đã đặt.
+- Input Role: `Search?`, `Skip?`, `Take?`. Trim search; tìm trong RoleName; mặc định 50 khi `Take = 0`/null/vắng, trần 200; `Skip > int.MaxValue - 201` trả `400` theo reader Administration; `More` phản ánh trang sau; thứ tự RoleName/RoleId ổn định. Cả hai lookup dùng trần 100 Unicode scalar values trước khi trim. Role từ chối sort, criteria, field selection hoặc arbitrary SQL. Role lookup phải đặt SQL command timeout 5 giây tường minh, không giả định reader đã đặt.
 - Lookup response trả `Cache-Control: no-store` và API error boundary đang có. Body không chứa cột nội bộ hoặc password/permission grants.
-- Role lookup chỉ hiện khi Administration API đã được cấu hình trong host profile thích hợp; không mở `Role` cho client chỉ có Warehouse scope.
+- Profile đóng không ánh xạ Role Lookup. Development proof và managed host áp chính sách Administration Read. Bearer chỉ có Warehouse scope nhận `403`.
 
 Chi tiết edge cases được chốt trong [contract](../contracts/lookup-api.md); nếu phát hiện giới hạn kỹ thuật trong source pin, ghi trade-off và điều chỉnh contract **trước** khi phát hành, không sửa tùy tiện Warehouse v1 để ép đồng nhất.
 
@@ -67,4 +67,11 @@ Chi tiết edge cases được chốt trong [contract](../contracts/lookup-api.m
 
 ## Hướng dẫn mở rộng sau SAPI-08
 
-Đối với một module có `Row` mới: khai báo ID/Text dựa trên Serenity metadata, chọn search fields/projection/permissions, cung cấp adapter đến read handler có scope, đăng ký explicit route + operationId + schema, sinh SDK và thêm A/B authorization/negative-field tests. **Không** chỉ gắn `[LookupScript]` rồi xem lookup đã public. Batch selected-ID resolution, tree/parent lookup, lookup đa điều kiện được để thành yêu cầu kế tiếp khi có client thật.
+Ví dụ thiết kế cho một increment sau này là `Administration/Language/Lookup` dựa trên [LanguageRow](../../src/SerenityApi.Web/Modules/Administration/Language/LanguageRow.cs).
+
+1. Chọn `LanguageId` (string) và `LanguageName` (string) từ metadata ID/Name. Chiếu đúng hai trường, tìm trong `LanguageName` và sắp theo `LanguageName, LanguageId`.
+2. Đăng ký một `ILookupSource<AdminLanguageLookupItem>` trong DI. Adapter nhận `LookupQuery` và gọi cơ chế đọc Administration có scope, áp dụng lọc phía SQL, lấy tối đa `Take + 1` hàng để xác định `More`.
+3. Dùng route POST typed gọi `LookupExecutor`, áp chính sách bearer `AdministrationRead` và quyền `Administration:Translation` của Row. Khai báo `AdminLanguageLookup` và các prerequisite trong operation catalog, bổ sung schema rồi sinh SDK.
+4. Kiểm quyền bằng bearer đúng, thiếu scope, thiếu quyền và cookie-only. Thêm ca trường lạ, paging, exact JSON projection và kiểm cả GET/POST trên các đường DynamicData/DynJS. Xác nhận `AdminLanguageLookup` trong `/me` chỉ xuất hiện cho caller đủ điều kiện.
+
+Ví dụ này chỉ nằm trong hướng dẫn. `LanguageRow` có `[LookupScript]` với quyền Public cho cơ chế script của Serenity. Quyền JSON API trong ví dụ phải được review theo bearer policy và quyền đọc của Row.

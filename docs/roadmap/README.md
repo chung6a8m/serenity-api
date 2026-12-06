@@ -24,7 +24,7 @@ Thứ tự tích hợp là 05A → 05B → 06A → 07A → 07B → 07C → 07D �
 
 ## Reusable Lookup Infrastructure — SAPI-08
 
-**[SAPI-08](reusable-lookups.md)** là increment mới đã được chủ dự án đồng ý về **thiết kế**, chưa thực thi (`NOT_STARTED / NOT_VERIFIED`). Refactor Warehouse Lookup qua core dùng chung, proof thêm Administration Role Lookup, giữ DynamicData/DynJS đóng, nâng OpenAPI và TypeScript/.NET SDK trong một PR code độc lập. [ADR-004](../decisions/ADR-004-reusable-lookup-api.md) · [Contract](../contracts/lookup-api.md) · [Acceptance](../verification/reusable-lookups-acceptance.md) · [Codex plan](../superpowers/plans/2026-12-06-sapi-08-reusable-lookups.md).
+[SAPI-08](reusable-lookups.md) triển khai lookup core dùng chung cho Warehouse và Administration Role. OpenAPI và SDK 1.8.0 bổ sung Role Lookup. Trạng thái kiểm chứng được ghi theo SHA trong [closeout](../evidence/SAPI-08/closeout.md). [ADR-004](../decisions/ADR-004-reusable-lookup-api.md) · [Contract](../contracts/lookup-api.md) · [Acceptance](../verification/reusable-lookups-acceptance.md) · [Codex plan](../superpowers/plans/2026-12-06-sapi-08-reusable-lookups.md).
 
 
 ## Các increment

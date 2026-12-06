@@ -46,6 +46,13 @@ try
         UserId = created.UserId, Version = updated.Version, RoleIds = []
     }));
 
+    stage = "typed role lookup";
+    var roleLookup = await admin.AdminRoleLookupAsync(new() { Search = $" {username}-renamed ", Take = 1 });
+    var option = roleLookup.Entities.Single();
+    Require(option.RoleId == role.RoleId && option.RoleName == username + "-renamed" &&
+        roleLookup.Skip == 0 && roleLookup.Take == 1 && !roleLookup.More, "Role lookup did not match the renamed role.");
+    await Denied(HttpStatusCode.BadRequest, () => admin.AdminRoleLookupAsync(new() { Skip = int.MaxValue }));
+
     stage = "reader authorization";
     Console.WriteLine($"TARGET {created.UserId}");
     var token = await Console.In.ReadLineAsync() ?? throw new InvalidOperationException("Bearer input closed.");
@@ -53,6 +60,10 @@ try
     var target = new ApiClient(targetTransport);
     Require((await target.GetMeAsync()).Operations.Contains("WarehouseList"), "Inherited role capability was absent.");
     await target.WarehouseListAsync(new() { Take = 1 });
+    var warehouseLookup = await target.WarehouseLookupAsync(new() { Take = 1 });
+    Require(warehouseLookup.Take == 1 && warehouseLookup.Entities.Single().WarehouseId != Guid.Empty,
+        "Warehouse lookup did not return a typed option.");
+    await Denied(HttpStatusCode.Forbidden, () => target.AdminRoleLookupAsync(new()));
     await Denied(HttpStatusCode.Forbidden, () => target.AdminUserListAsync(new()));
 
     stage = "same-token deny and inherit";

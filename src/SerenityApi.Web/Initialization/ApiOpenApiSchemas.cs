@@ -1,4 +1,6 @@
-﻿using System.Text.Json.Nodes;
+﻿using SerenityApi.Administration;
+using SerenityApi.Lookups;
+using System.Text.Json.Nodes;
 
 namespace SerenityApi.Initialization;
 
@@ -84,6 +86,21 @@ internal static class ApiOpenApiSchemas
                 ("Entities", Describe(ArrayOf(Ref("WarehouseLookupItem"), maxItems: 200), "Ordered by Name, then WarehouseId.")),
                 ("Skip", Int32(minimum: 0)),
                 ("Take", Int32(minimum: 1, maximum: 200)),
+                ("More", Boolean())), "Entities", "Skip", "Take", "More"),
+            ["AdminRoleLookupRequest"] = Object(
+                ("Search", Describe(Nullable(Text(maxLength: LookupQuery.MaxSearchLength)),
+                    $"Searches RoleName after trimming. The server checks {LookupQuery.MaxSearchLength} Unicode scalar values before trimming.")),
+                ("Skip", Describe(Nullable(Int32(minimum: 0, maximum: AdminRequestLimits.MaximumPageSkip)),
+                    "Omitted or null uses zero.")),
+                ("Take", PageTake())),
+            ["AdminRoleLookupItem"] = Require(Object(
+                ("RoleId", Int32(minimum: 1)),
+                ("RoleName", Text(maxLength: 100))), "RoleId", "RoleName"),
+            ["AdminRoleLookupResponse"] = Require(Object(
+                ("Entities", Describe(ArrayOf(Ref("AdminRoleLookupItem"), maxItems: LookupQuery.MaxTake),
+                    "Ordered by RoleName, then RoleId.")),
+                ("Skip", Int32(minimum: 0, maximum: AdminRequestLimits.MaximumPageSkip)),
+                ("Take", Int32(minimum: 1, maximum: LookupQuery.MaxTake)),
                 ("More", Boolean())), "Entities", "Skip", "Take", "More"),
             ["AdminPermissionOverride"] = Require(Object(("PermissionKey", Text(maxLength: 100)), ("Granted", Boolean())),
                 "PermissionKey", "Granted"),

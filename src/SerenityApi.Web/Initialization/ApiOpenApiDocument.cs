@@ -63,6 +63,9 @@ internal static class ApiOpenApiDocument
             new("AdminUserRetrieve", "AdminUserRetrieveResponse", true, "AdminUserIdRequest", BodyType: typeof(AdminUserIdRequest), Administration: true, CanReturnNotFound: true),
         [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.ListRoles))] =
             new("AdminRoleList", "AdminRolePage", true, "AdminPageRequest", BodyType: typeof(AdminPageRequest), Administration: true),
+        [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.LookupRoles))] =
+            new("AdminRoleLookup", "AdminRoleLookupResponse", true, "AdminRoleLookupRequest",
+                BodyType: typeof(AdminRoleLookupRequest), Administration: true),
         [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.RetrieveRole))] =
             new("AdminRoleRetrieve", "AdminRoleRetrieveResponse", true, "AdminRoleIdRequest", BodyType: typeof(AdminRoleIdRequest), Administration: true, CanReturnNotFound: true),
         [(typeof(AdministrationReadEndpoint), nameof(AdministrationReadEndpoint.ListUserRoles))] =
@@ -175,7 +178,7 @@ internal static class ApiOpenApiDocument
             ["info"] = new JsonObject
             {
                 ["title"] = "Serenity API",
-                ["version"] = "1.7.0",
+                ["version"] = "1.8.0",
                 ["description"] = "Development v1 HTTP contract. Warehouse JSON requests have a configurable body size limit (16 KiB by default). " +
                     "A method unsupported by a published route receives 405 with Allow. OAuth/OIDC has its own protocol contract."
             },

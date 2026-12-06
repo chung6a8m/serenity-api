@@ -483,6 +483,7 @@ async function runProof() {
         }));
       const profile = await caller.getMe();
       assert.equal(profile.Operations.includes('AdminUserList'), true);
+      assert.equal(profile.Operations.includes('AdminRoleLookup'), true);
       assert.equal(profile.Operations.includes('WarehouseList'), false);
       const users = await caller.adminUserList({ Search: 'admin' });
       assert.equal(users.Entities.some(user => user.Username === 'admin' && user.IsActive), true);
@@ -500,6 +501,12 @@ async function runProof() {
           SELECT owner.UserId, role.RoleId FROM dbo.Users owner CROSS JOIN dbo.Roles role
           WHERE owner.Username = 'admin' AND role.RoleName LIKE 'Typed membership fixture %';
         `);
+        const lookup = await caller.adminRoleLookup({ Search: ' Typed membership fixture ', Take: 1 });
+        assert.equal(lookup.More, true);
+        assert.equal(lookup.Entities.length, 1);
+        assert.equal(Number.isInteger(lookup.Entities[0].RoleId), true);
+        assert.match(lookup.Entities[0].RoleName, /^Typed membership fixture /);
+        console.log('Managed TypeScript SDK passed Role Lookup with a refreshed admin bearer.');
         const root = users.Entities.find(user => user.Username === 'admin');
         const source = await caller.adminUserRoleList({ UserId: root.UserId });
         assert.equal(source.RoleIds.length, 1000);

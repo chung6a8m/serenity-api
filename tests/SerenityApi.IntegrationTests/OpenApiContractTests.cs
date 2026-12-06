@@ -34,6 +34,7 @@ public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClass
                 "/api/v1/Administration/Role/Create",
                 "/api/v1/Administration/Role/Delete",
                 "/api/v1/Administration/Role/List",
+                "/api/v1/Administration/Role/Lookup",
                 "/api/v1/Administration/Role/Retrieve",
                 "/api/v1/Administration/Role/Update",
                 "/api/v1/Administration/RolePermission/List",
@@ -86,6 +87,21 @@ public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClass
         var oversized = await CheckAsync("WarehouseLookup", "/api/v1/Warehouse/Lookup", HttpMethod.Post, token,
             "{}" + new string(' ', 16384), HttpStatusCode.RequestEntityTooLarge);
         Assert.Equal("RequestTooLarge", oversized["Error"]!["Code"]!.GetValue<string>());
+
+        var rolePath = AuthenticationProofTests.AdminRoleLookup;
+        var roleLookup = paths[rolePath]!["post"]!;
+        Assert.Equal("AdminRoleLookup", roleLookup["operationId"]!.GetValue<string>());
+        Assert.Equal("administration.read", Assert.Single(roleLookup["x-required-scopes"]!.AsArray())!.GetValue<string>());
+        Assert.Equal("Administration:Security", Assert.Single(roleLookup["x-required-permissions"]!.AsArray())!.GetValue<string>());
+        var roleInput = roleLookup["requestBody"]!["content"]!["application/json"]!["schema"]!;
+        Assert.True(SchemaAllows(roleInput, JsonSerializer.SerializeToElement(new { Skip = int.MaxValue - 201, Take = 501 })));
+        Assert.False(SchemaAllows(roleInput, JsonSerializer.SerializeToElement(new { Skip = int.MaxValue - 200 })));
+        var unicodeRoleSearch = "x" + string.Concat(Enumerable.Repeat("😀", 99));
+        Assert.True(SchemaAllows(roleInput, JsonSerializer.SerializeToElement(new { Search = unicodeRoleSearch })));
+        Assert.False(SchemaAllows(roleInput, JsonSerializer.SerializeToElement(new { Search = unicodeRoleSearch + "😀" })));
+        var roleId = openApi["components"]!["schemas"]!["AdminRoleLookupItem"]!["properties"]!["RoleId"]!;
+        Assert.Equal("int32", roleId["format"]!.GetValue<string>());
+        await CheckAsync("AdminRoleLookup", rolePath, HttpMethod.Post, token, "{}", HttpStatusCode.Forbidden);
 
         var retrieve = await CheckAsync("WarehouseRetrieve", "/api/v1/Warehouse/Retrieve", HttpMethod.Post, token,
             $$"""{"EntityId":"{{id}}","ExcludeColumns":["Note"]}""");

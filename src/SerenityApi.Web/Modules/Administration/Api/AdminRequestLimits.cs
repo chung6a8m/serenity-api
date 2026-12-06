@@ -9,13 +9,14 @@ internal sealed class AdminJsonRequestAttribute(bool association = false) : Boun
 
 internal static class AdminRequestLimits
 {
+    internal const int MaximumPageSkip = int.MaxValue - 201;
     internal const int MaximumAssociationCount = 1000;
 
     internal static (int Skip, int Take, string? Search) Page(int? skip, int? take, string? search)
     {
         var offset = skip ?? 0;
         var size = take ?? 50;
-        if (offset < 0 || offset > int.MaxValue - 201 || size is < 1 or > 200 || search?.Length > 100)
+        if (offset < 0 || offset > MaximumPageSkip || size is < 1 or > 200 || search?.Length > 100)
             throw InvalidRequest();
         return (offset, size, string.IsNullOrWhiteSpace(search) ? null : search.Trim());
     }
