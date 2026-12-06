@@ -27,7 +27,7 @@ Dùng existing `AdministrationReadEndpoint`, `[AdminJsonRequest]`, `[ApiServiceE
 | `Key` | string | Group: virtual prefix kết thúc `:`; leaf: permission key gốc |
 | `Title` | string | Leaf giống `Permission/List.Title` cùng culture, group localized/fallback segment |
 | `IsGroup` | bool | `true` cho virtual container; `false` cho permission thực |
-| `CanGrant` | bool | Group luôn `false`; leaf gọi current `IPermissionGrantValidator` |
+| `CanGrant` | bool | Group luôn `false`; leaf dùng `IPermissionGrantValidator.GetDenial(key) is null`. Không hàm ý đủ step-up/elevation, write scope, quyền target hay `Version`. |
 | `Implies` | string[] | Group `[]`; leaf direct implications như `Permission/List`, sorted ordinal |
 | `Children` | AdminPermissionTreeNode[] | Child nodes, leaf có `[]`, không null |
 
@@ -76,7 +76,7 @@ Dùng existing `AdministrationReadEndpoint`, `[AdminJsonRequest]`, `[ApiServiceE
 
 ## Dùng cho User/Role editor tương lai
 
-Client lấy Tree (catalog) rồi kết hợp `UserPermission/List` (true=Grant, false=Deny, vắng=Inherit), `UserPermission/ListRolePermissions` (raw inherited), `UserPermission/Effective` (evaluator thực), hoặc `RolePermission/List` (grant-only). Group checked/partial là **derived UI state** từ descendant leaf; khi lưu chỉ gửi leaf permission keys có thật đến `UserPermission/Update` hoặc `RolePermission/Update` với Version hiện tại. `CanGrant` chỉ hint cho khả năng thay đổi của **caller**, không chứng minh quyền target hoặc bypass writer validation. Legacy keys chưa đăng ký nên hiển thị riêng bằng association reads nếu cần.
+Client lấy Tree (catalog) rồi kết hợp `UserPermission/List` (true=Grant, false=Deny, vắng=Inherit), `UserPermission/ListRolePermissions` (raw inherited), `UserPermission/Effective` (evaluator thực), hoặc `RolePermission/List` (grant-only). Group checked/partial là **derived UI state** từ descendant leaf; khi lưu chỉ gửi leaf permission keys có thật đến `UserPermission/Update` hoặc `RolePermission/Update` với Version hiện tại. `CanGrant` chỉ hint cho khả năng thay đổi của **caller**, không chứng minh quyền target hoặc bypass writer validation. **Cảnh báo full replacement:** `UserPermission/Update` và `RolePermission/Update` thay thế toàn bộ tập quyền. Client phải đối chiếu **complete association read** (gồm cả key legacy/retired vắng trong Tree) với Tree trước khi ghi. Không tạo replace payload chỉ từ các leaf của Tree, vì như vậy sẽ vô tình gỡ các assignment không hiển thị. Giữ nguyên key retired đang có nếu người dùng chưa chủ ý thay đổi; nếu muốn gỡ, hiển thị rõ và áp dụng write guard cùng `Version` hiện tại. Writer chỉ kiểm `ValidateListed` với key *mới thêm*, nên việc giữ một key cũ không đồng nghĩa được cấp mới key đó. Virtual group hoặc key retired chưa tồn tại không được thêm như permission mới.
 
 ## OpenAPI/SDK
 

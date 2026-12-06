@@ -11,7 +11,8 @@
 - Không thay `WarehousePermissionKeys` để giả lập cây; không sửa core/Serene source, không Pro, migration, permission DB mới hoặc generic query/DSL.
 - `Permission/List`, User/Role reads/writes, `UserPermission/Effective`, `/me` hiện có, SQL generation, JWT/refresh/revocation giữ semantics; chỉ additive operation mới.
 - Không bật `AddDynamicScripts`/`UseDynamicScripts`, không mở `/DynamicData`/`/DynJS.axd`. Không dùng `@serenity-is/corelib` trong SDK.
-- Group là presentation-only, không là grant; `Implies` không là hierarchy, `CanGrant` chỉ actor-specific hint; server vẫn quyết định mọi write.
+- Group là presentation-only, không là grant; `Implies` không là hierarchy, `CanGrant` chỉ actor-specific `GetDenial` hint (không bao gồm elevation/write scope/target/version); server vẫn quyết định mọi write.
+- `UserPermission/Update` và `RolePermission/Update` là **full replacement**: phải reconcile Tree với complete association set; giữ key retired nếu không có yêu cầu gỡ rõ ràng, không vô tình revoke vì Tree không hiển thị key.
 - JSON PascalCase/strict, no-store, bearer + `administration.read` + `Administration:Security`, existing CSRF/CORS/error behavior. Không cache response theo caller/culture.
 - Viết tests trước code, giữ oracle cũ, không ghi secret/bearer/raw user production data vào evidence.
 
@@ -46,7 +47,7 @@
 - [ ] Cross-check **tất cả trang** `Permission/List` với Tree leaves: key/title/impllies/canGrant nhất quán cùng actor/culture; test synthetic multi-depth, missing text resource, implication chain (không transitive) và group markers.
 - [ ] Với hai admin A/B cùng quyền đọc nhưng khác grant tier, A→B→A cho cùng request: `CanGrant` không rò cache. Sau commit thay role/permission, request mới cùng token thấy policy mới.
 - [ ] Test `UserPermission/List` (Grant/Deny/Inherit), `ListRolePermissions`, `Effective`, `RolePermission/List` vẫn đúng; Tree không lấy grants của target và không biến group thành write key.
-- [ ] Test historical retired key (association read/write logic hiện có) không tự thành leaf.
+- [ ] Test historical retired key không tự thành leaf. Với cả User/Role, read complete associations + `Version` rồi full-replace không đổi; assert retired key được giữ, không phát audit mutation/không đổi Version. Tiếp đó chứng minh explicit removal cần grant/role-source guard + Version; thử add mới key retired và virtual group `Warehouse:` nhận `PermissionNotListed`, không đổi SQL. Không để client/SDK vô tình build replace payload chỉ từ Tree.
 
 ## Task 4 — /me, OpenAPI, SDK
 
