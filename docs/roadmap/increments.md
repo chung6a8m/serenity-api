@@ -283,3 +283,15 @@ Các cards mới nằm trong [implementation plan](../superpowers/plans/2026-12-
 | 07E | SDK consumers độc lập, combined HTTP/SQL proof, upgrade/handoff. [Bằng chứng local](../evidence/SAPI-07/closeout.md#sdk-đóng-gói-và-vận-hành) | 05B, 07D |
 
 Chỉ triển khai Web API/SDK cùng provisioning/proof cần thiết. Không có admin frontend, StartSharp/Pro parity tổng quát hoặc production deployment trong các cards này. Mỗi card phải cập nhật generated SDK và evidence của mình; 07E không bù những guard chưa có ở card trước.
+
+## SAPI-08 — Reusable Lookup Infrastructure
+
+**Trạng thái:** NOT_STARTED / NOT_VERIFIED; [ADR-004](../decisions/ADR-004-reusable-lookup-api.md) đã được chủ dự án đồng ý về hướng; [roadmap riêng](reusable-lookups.md) là spec của increment. **Phụ thuộc:** các capability Warehouse 02C, SDK 03B, /me 06A và Administration Role read 07A đã triển khai.
+
+**Mục tiêu:** một lookup core nhỏ tái sử dụng validation, paging và adapter query dựa trên Serenity metadata/handlers, không mở DynamicData/DynJS và không patch Serenity. Bảo toàn Wire Warehouse Lookup; thêm Administration Role Lookup có bearer, permission, typed DTO và operation capabilities.
+
+**Phạm vi:** refactor Warehouse qua native handler, proof Role qua Administration reader, typed OpenAPI/SDK, A/B/A SQL scope/security tests, endpoint inventory/negative tests, compatibility và evidence final HEAD. Không có generic public router, User lookup, UI product, cache chung hay batch selected IDs.
+
+**Đầu ra:** source và tests, OpenAPI/transition generated từ runtime, TypeScript/.NET SDK, ít nhất một consumer probe, [acceptance ACC-RLOOK-001..013](../verification/reusable-lookups-acceptance.md) và closeout có observed evidence; [chi tiết contract](../contracts/lookup-api.md) · [kế hoạch giao Codex](../superpowers/plans/2026-12-06-sapi-08-reusable-lookups.md).
+
+**Hoàn thành khi:** Warehouse không breaking, hai lookup cùng core, role typed + auth đúng, DynamicData/DynJS 404, SDK/contract/profiles kiểm chứng và 0 core patch; CI/SQL evidence đúng source HEAD. Một PR code độc lập sau merge tài liệu, không tự merge.
