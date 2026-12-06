@@ -11,14 +11,16 @@ public sealed class AdministrationRoleWriter
     private readonly AdministrationUserWriter userWriter;
     private readonly ITwoLevelCache cache;
     private readonly ITypeSource types;
+    private readonly AdminRoleReference reference;
 
     internal AdministrationRoleWriter(AdministrationWriteGuard guard, AdministrationUserWriter userWriter,
-        ITwoLevelCache cache, ITypeSource types)
+        ITwoLevelCache cache, ITypeSource types, AdminRoleReference reference)
     {
         this.guard = guard;
         this.userWriter = userWriter;
         this.cache = cache;
         this.types = types;
+        this.reference = reference;
     }
 
     internal async Task<AdminRoleVersionResponse> CreateAsync(IUnitOfWork unit, ClaimsPrincipal caller,
@@ -41,6 +43,7 @@ public sealed class AdministrationRoleWriter
         }
 
         await AdministrationAudit.RecordAsync(unit.Connection, actor.Id, id, "RoleCreate", correlation, ["RoleName"], cancellationToken);
+        unit.OnCommit += reference.Invalidate;
         return await ReadVersionAsync(unit.Connection, id, cancellationToken);
     }
 
@@ -70,6 +73,7 @@ public sealed class AdministrationRoleWriter
 
         await AdministrationAudit.RecordAsync(unit.Connection, actor.Id, request.RoleId, "RoleUpdate", correlation,
             ["RoleName"], cancellationToken);
+        unit.OnCommit += reference.Invalidate;
         return await ReadVersionAsync(unit.Connection, request.RoleId, cancellationToken);
     }
 
@@ -93,6 +97,7 @@ public sealed class AdministrationRoleWriter
         }
 
         await AdministrationAudit.RecordAsync(unit.Connection, actor.Id, request.RoleId, "RoleDelete", correlation, [], cancellationToken);
+        unit.OnCommit += reference.Invalidate;
         return new ServiceResponse();
     }
 

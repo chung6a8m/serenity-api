@@ -304,9 +304,9 @@ Chỉ triển khai Web API/SDK cùng provisioning/proof cần thiết. Không c�
 
 **Đầu ra/hoàn thành:** [ADR-005](../decisions/ADR-005-permission-tree-catalog.md), [Roadmap](permission-tree.md), [Contract](../contracts/permission-tree-api.md), [ACC-PTREE-001..014](../verification/permission-tree-acceptance.md), [Codex plan](../superpowers/plans/2026-12-06-sapi-09-permission-tree.md). Chỉ CLOSED khi có evidence theo final code SHA và đúng acceptance policy.
 
-## SAPI-10 — Cached Reference Lookup (planned)
+## SAPI-10 — Cached Reference Lookup
 
-**Trạng thái:** NOT_STARTED, chỉ có bộ tài liệu handoff, chưa có runtime/SDK mới được phát hành. **Phụ thuộc:** SAPI-07/08/09 đã merge, contract thực tại planning base là 1.9.0.
+**Trạng thái:** IMPLEMENTED trên code PR với SDK candidate 1.10.0. Xem [closeout](../evidence/SAPI-10/closeout.md) để đối chiếu trạng thái từng acceptance ID. **Phụ thuộc:** SAPI-07/08/09 đã merge.
 
 **Mục tiêu:** bổ sung cached Reference Snapshot theo allowlist cho danh mục nhỏ, RoleId/RoleName admin-only là proof; tối đa 500 rows/TTL server 60s, revision theo nội dung và invalidation commit-aware, SDK opt-in app-memory 30s. Không cache quyền, User, owner-scoped Warehouse, không bật DynamicData/DynJS.
 

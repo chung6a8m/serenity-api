@@ -192,7 +192,7 @@ public sealed partial class AuthenticationProofTests
         }
     }
 
-    private sealed class LookupCommandObserver : IDisposable, IObserver<DiagnosticListener>,
+    internal sealed class LookupCommandObserver : IDisposable, IObserver<DiagnosticListener>,
         IObserver<KeyValuePair<string, object?>>
     {
         private readonly string databaseName;

@@ -36,6 +36,7 @@ public sealed class OpenApiContractTests(AdministrationTwoRootsFixture fixture) 
                 "/api/v1/Administration/Role/Delete",
                 "/api/v1/Administration/Role/List",
                 "/api/v1/Administration/Role/Lookup",
+                "/api/v1/Administration/Role/Reference",
                 "/api/v1/Administration/Role/Retrieve",
                 "/api/v1/Administration/Role/Update",
                 "/api/v1/Administration/RolePermission/List",
@@ -120,6 +121,23 @@ public sealed class OpenApiContractTests(AdministrationTwoRootsFixture fixture) 
         await CheckAsync("AdminPermissionTree", treePath, HttpMethod.Post, token, "{}", HttpStatusCode.Forbidden);
         await CheckAsync("AdminPermissionTree", treePath, HttpMethod.Post, null, "{}", HttpStatusCode.Unauthorized);
         Assert.Equal("POST", paths[treePath]!["post"]!["responses"]!["405"]!["headers"]!["Allow"]!["schema"]!["const"]!.GetValue<string>());
+
+        const string referencePath = AuthenticationProofTests.RoleReferencePath;
+        var referenceOperation = paths[referencePath]!["post"]!;
+        Assert.Equal("administration.read", Assert.Single(referenceOperation["x-required-scopes"]!.AsArray())!.GetValue<string>());
+        Assert.Equal("Administration:Security", Assert.Single(referenceOperation["x-required-permissions"]!.AsArray())!.GetValue<string>());
+        Assert.Equal(new[] { "200", "400", "401", "403", "405", "409", "413", "415", "500", "503" },
+            referenceOperation["responses"]!.AsObject().Select(x => x.Key));
+        var reference = await CheckAsync("AdminRoleReference", referencePath, HttpMethod.Post, treeBearer,
+            """{"KnownRevision":"future.revision"}""");
+        Assert.False(reference["Unchanged"]!.GetValue<bool>());
+        var unchanged = await CheckAsync("AdminRoleReference", referencePath, HttpMethod.Post, treeBearer,
+            JsonSerializer.Serialize(new { KnownRevision = reference["Revision"]!.GetValue<string>() }));
+        Assert.True(unchanged["Unchanged"]!.GetValue<bool>());
+        Assert.Empty(unchanged["Entities"]!.AsArray());
+        await CheckAsync("AdminRoleReference", referencePath, HttpMethod.Post, treeBearer,
+            """{"KnownRevision":"x\n"}""", HttpStatusCode.BadRequest, requestMatchesSchema: false);
+        await CheckAsync("AdminRoleReference", referencePath, HttpMethod.Post, token, "{}", HttpStatusCode.Forbidden);
 
         var retrieve = await CheckAsync("WarehouseRetrieve", "/api/v1/Warehouse/Retrieve", HttpMethod.Post, token,
             $$"""{"EntityId":"{{id}}","ExcludeColumns":["Note"]}""");

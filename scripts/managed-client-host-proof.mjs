@@ -559,6 +559,20 @@ async function runProof() {
         console.log('TypeScript SDK round-tripped both complete 1000-key Unicode permission sets.');
       }
       if (packedConsumers) {
+        stage = 'role reference overflow and paged fallback';
+        await assert.rejects(caller.adminRoleReference({}), error =>
+          error instanceof ApiError && error.status === 409 && error.serviceError?.Code === 'ReferenceCatalogTooLarge');
+        const fallback = await caller.adminRoleLookup({ Search: 'Typed membership fixture', Take: 1 });
+        assert.equal(fallback.Entities.length, 1);
+        assert.equal(fallback.More, true);
+        sql(database, `
+          BEGIN TRANSACTION;
+          DELETE m FROM dbo.UserRoles m JOIN dbo.Roles r ON m.RoleId = r.RoleId
+            WHERE r.RoleName LIKE 'Typed membership fixture %';
+          DELETE dbo.Roles WHERE RoleName LIKE 'Typed membership fixture %';
+          COMMIT;
+        `);
+        console.log('Role Reference rejected overflow; paged Role Lookup returned the fallback page.');
         stage = 'independent packed consumers';
         const root = process.env.SAPI_PACKED_CONSUMER_ROOT;
         assert.equal(typeof root, 'string');

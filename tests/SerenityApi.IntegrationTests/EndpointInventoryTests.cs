@@ -28,6 +28,7 @@ public class EndpointInventoryTests(AuthenticationFixture fixture) : IClassFixtu
             "POST /api/v1/Administration/Role/Delete",
             "POST /api/v1/Administration/Role/List",
             "POST /api/v1/Administration/Role/Lookup",
+            "POST /api/v1/Administration/Role/Reference",
             "POST /api/v1/Administration/Role/Retrieve",
             "POST /api/v1/Administration/Role/Update",
             "POST /api/v1/Administration/RolePermission/List",
@@ -78,6 +79,9 @@ public class EndpointInventoryTests(AuthenticationFixture fixture) : IClassFixtu
     [InlineData("/DynamicData/Lookup.Administration.User")]
     [InlineData("/api/v1/Lookups/Administration.Role")]
     [InlineData("/api/v1/Administration/User/Lookup")]
+    [InlineData("/api/v1/Warehouse/Reference")]
+    [InlineData("/api/v1/Administration/User/Reference")]
+    [InlineData("/api/v1/Administration/Permission/Reference")]
     [InlineData("/DynamicData/UserData")]
     [InlineData("/File/Upload")]
     [InlineData("/File/TemporaryUpload")]
@@ -146,6 +150,8 @@ public class EndpointInventoryTests(AuthenticationFixture fixture) : IClassFixtu
         }
         using var roleLookup = await client.PostAsync(AuthenticationProofTests.AdminRoleLookup, null, cancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, roleLookup.StatusCode);
+        using var reference = await client.PostAsync(AuthenticationProofTests.RoleReferencePath, null, cancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, reference.StatusCode);
     }
 
     private static string[] Routes(IServiceProvider services) =>

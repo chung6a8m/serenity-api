@@ -1,6 +1,6 @@
-﻿# SAPI-10 — Acceptance matrix cho Cached Reference Lookup (PLANNED)
+﻿# SAPI-10 — Acceptance matrix cho Cached Reference Lookup
 
-18 ID dưới đây là **expected oracle**, KHÔNG phải test PASS hay evidence đã chạy. Sau PR code, ghi observed result/commit full SHA/CI run/SQL raw receipts tại docs/evidence/SAPI-10/closeout.md theo [evidence policy](evidence-policy.md). [ADR-006](../decisions/ADR-006-cached-reference-lookups.md) · [Contract](../contracts/cached-reference-lookup-api.md).
+18 ID dưới đây mô tả điều kiện nghiệm thu. Đối chiếu kết quả quan sát, SHA và môi trường tại [closeout](../evidence/SAPI-10/closeout.md) theo [evidence policy](evidence-policy.md). [ADR-006](../decisions/ADR-006-cached-reference-lookups.md) · [Contract](../contracts/cached-reference-lookup-api.md).
 
 | ID | Case bắt buộc | Expected / Oracle | Evidence tối thiểu |
 | --- | --- | --- | --- |

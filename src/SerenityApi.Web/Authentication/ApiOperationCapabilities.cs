@@ -31,6 +31,7 @@ internal static class ApiOperationCapabilities
         ["AdminUserRoleUpdate"] = AdministrationWrite,
         ["AdminRoleList"] = AdministrationRead,
         ["AdminRoleLookup"] = AdministrationRead,
+        ["AdminRoleReference"] = AdministrationRead,
         ["AdminRoleRetrieve"] = AdministrationRead,
         ["AdminUserRoleList"] = AdministrationRead,
         ["AdminUserPermissionEffective"] = AdministrationRead,

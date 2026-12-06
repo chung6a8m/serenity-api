@@ -1,10 +1,10 @@
-﻿# Cached Reference Lookup API — SAPI-10 (PLANNED, chưa triển khai)
+﻿# Cached Reference Lookup API — SAPI-10
 
-Contract **dự kiến**, không phải HTTP/OpenAPI đã xuất từ runtime. Hợp đồng [lookup SAPI-08](lookup-api.md) và [Permission Tree SAPI-09](permission-tree-api.md) tiếp tục giữ nguyên. [ADR-006](../decisions/ADR-006-cached-reference-lookups.md) · [Acceptance](../verification/cached-reference-lookups-acceptance.md).
+Contract của API candidate 1.10.0. [OpenAPI xuất từ host](api-v1.openapi.json) · [Kết quả kiểm chứng](../evidence/SAPI-10/closeout.md). Hợp đồng [lookup SAPI-08](lookup-api.md) và [Permission Tree SAPI-09](permission-tree-api.md) tiếp tục giữ nguyên. [ADR-006](../decisions/ADR-006-cached-reference-lookups.md) · [Acceptance](../verification/cached-reference-lookups-acceptance.md).
 
 ## Operation và quyền
 
-| Thuộc tính | Dự kiến |
+| Thuộc tính | Giá trị |
 | --- | --- |
 | Method/route | POST /api/v1/Administration/Role/Reference |
 | Operation ID | AdminRoleReference |
@@ -12,7 +12,7 @@ Contract **dự kiến**, không phải HTTP/OpenAPI đã xuất từ runtime. H
 | Authorization | OpenIddict bearer + administration.read + Serenity Administration:Security, kiểm tra **trên mỗi request** |
 | JSON | PascalCase, strict unknown fields, AdminJsonRequest 64 KiB |
 | HTTP Cache | Cache-Control: no-store trên success/error; không ETag/304 cho POST |
-| Version | Candidate API/TS/.NET SDK 1.10.0, chỉ nâng sau proof export/comparator |
+| Version | Candidate API/TS/.NET SDK 1.10.0 |
 
 Request cold:
 
@@ -96,4 +96,4 @@ Vì HTTP no-store, browser/proxy không lưu response. SDK helper opt-in giữ *
 
 ## SDK / OpenAPI
 
-Thêm typed generated TS adminRoleReference(body) và .NET AdminRoleReferenceAsync(body), plus TS/.NET hand-owned helper session-memory (không chỉnh generated code bằng tay, không yêu cầu @serenity-is/corelib). Client lựa chọn helper, không mặc định bật persistent cache. /me.Operations có AdminRoleReference đúng AdministrationRead requirements. Host export OpenAPI 3.1, API operation capabilities, SDK, transition manifest 1.9.0→1.10.0 và packed consumer proof phải khớp actual HTTP. Existing WarehouseLookup, AdminRoleLookup, AdminPermissionTree không được breaking.
+SDK sinh từ OpenAPI cung cấp `adminRoleReference(body)` cho TypeScript và `AdminRoleReferenceAsync(body)` cho .NET. Helper `RoleReferenceCache` thuộc mã SDK viết tay, độc lập với `@serenity-is/corelib`. Tạo helper với `ApiClient` của phiên hiện tại. Dùng `get()` hoặc `GetAsync()` để đọc. Gọi `setClient(client)` hoặc `SetClient(client)` khi đổi user hoặc OAuth client, kể cả khi dùng lại cùng đối tượng client với provider đã đổi. Truyền `undefined` (TS) hoặc `null` (.NET) khi logout. `invalidate()` hoặc `Invalidate()` xóa dữ liệu và hủy lần tải của phiên hiện tại. Refresh token trong cùng phiên có thể tiếp tục dùng cùng client. /me.Operations có AdminRoleReference đúng AdministrationRead requirements. Host export OpenAPI 3.1, API operation capabilities, SDK, transition manifest 1.9.0→1.10.0 và packed consumer proof phải khớp actual HTTP. Existing WarehouseLookup, AdminRoleLookup, AdminPermissionTree không được breaking.

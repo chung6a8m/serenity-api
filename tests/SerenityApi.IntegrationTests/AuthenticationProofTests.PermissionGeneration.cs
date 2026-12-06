@@ -98,7 +98,7 @@ public sealed partial class AuthenticationProofTests
         return Assert.IsType<int>(await command.ExecuteScalarAsync(Cancellation));
     }
 
-    private static async Task ChangePermission(SqlConnection sql, string statement, int userId, int roleId,
+    internal static async Task ChangePermission(SqlConnection sql, string statement, int userId, int roleId,
         SqlTransaction? transaction = null)
     {
         using var command = sql.CreateCommand();

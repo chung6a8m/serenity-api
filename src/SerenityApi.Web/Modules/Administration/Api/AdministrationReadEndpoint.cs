@@ -45,6 +45,11 @@ public sealed class AdministrationReadEndpoint : ServiceEndpoint
         return new Result<AdminRoleLookupResponse>(new(page.Entities, page.Skip, page.Take, page.More));
     }
 
+    [HttpPost("Role/Reference"), AdminJsonRequest]
+    public async Task<ActionResult<AdminRoleReferenceResponse>> ReferenceRoles(IDbConnection connection,
+        AdminRoleReferenceRequest request, [FromServices] AdminRoleReference reference, CancellationToken cancellationToken) =>
+        new Result<AdminRoleReferenceResponse>(await reference.ReadAsync(connection, request.KnownRevision, cancellationToken));
+
     [HttpPost("Role/Retrieve"), AdminJsonRequest]
     public async Task<ActionResult<AdminRoleRetrieveResponse>> RetrieveRole(IDbConnection connection, AdminRoleIdRequest request,
         [FromServices] AdministrationReader reader, CancellationToken cancellationToken) =>

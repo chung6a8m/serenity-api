@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Caching.Memory;
 using Serenity.Extensions;
 using SerenityApi.AppServices;
+using SerenityApi.Authentication;
 using SerenityApi.Lookups;
 using System.Data;
 
@@ -59,6 +60,23 @@ public sealed class AdministrationReader(IPermissionKeyLister permissionKeys, IP
             new { skip, takePlusOne = take + 1, search }, cancellationToken);
         return new(rows.Take(take).ToArray(), skip, take, rows.Length > take);
     }
+
+    internal static Task<AdminRoleLookupItem[]> ReadRoleReferenceAsync(IDbConnection connection,
+        CancellationToken cancellationToken) =>
+        SecurityAuthorityUnavailableException.ReadAsync(async () =>
+        {
+            // A statement-scoped shared table lock prevents mixed versions and phantoms
+            // even when the database has neither snapshot isolation nor RCSI enabled.
+            connection.SetCommandTimeout(5);
+            var rows = (await SqlMapper.QueryAsync<AdminRoleLookupItem>(connection, $"""
+                SELECT TOP ({AdminRoleReference.MaximumRows + 1}) {RoleLookupProjection}
+                FROM dbo.Roles r WITH (TABLOCK, HOLDLOCK)
+                ORDER BY r.RoleName ASC, r.RoleId ASC;
+                """, cancellationToken: cancellationToken)).ToArray();
+            if (rows.Any(row => row.RoleId <= 0))
+                throw new InvalidOperationException("The role reference catalog contains an invalid identifier.");
+            return rows;
+        });
 
     internal async Task<AdminRoleRetrieveResponse> RetrieveRoleAsync(IDbConnection connection, int id, CancellationToken cancellationToken)
     {
