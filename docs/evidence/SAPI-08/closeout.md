@@ -63,3 +63,10 @@ node scripts/administration-client-proof.mjs clients/web-probe/node_modules/play
 - Case restore snapshot `RestoredSnapshotRequiresOfflineInvalidationBeforeReopeningTraffic` có `Fact(Explicit = true)` và nằm ngoài suite mặc định. Kết quả skip được giữ riêng. Production rollout và chứng nhận topology production nằm ngoài phạm vi SAPI-08.
 
 Evidence runtime gắn với commit source đã nêu. Commit closeout chỉ bổ sung tài liệu/receipt. Trạng thái branch và checks của PR được theo dõi tại [PR #35](https://github.com/chung6a8m/serenity-api/pull/35/checks).
+
+## Xử lý review PR #35
+
+- Role Lookup dùng quy tắc 100 Unicode scalar values trước khi trim, đồng nhất với `maxLength`. Kiểm chứng trước bản sửa cho thấy OpenAPI chấp nhận chuỗi supplementary Unicode có 100 scalar values còn HTTP trả 400. Sau bản sửa HTTP trả 200 ở 100 scalar values và 400 ở 101. `AdminRoleList` vẫn áp giới hạn UTF-16 hiện hữu. [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/json-schema-validation.html#name-maxlength) · [Finding P2](https://github.com/chung6a8m/serenity-api/pull/35#discussion_r4814412900)
+- Đã regenerate OpenAPI và cả hai SDK. Export mới có SHA-256 `2fddb6cffb2df813da373071bc1a9d491e83071f58cf439d7ec8cba4b5512f38`. Comparator với main vẫn báo một path và ba schema bổ sung. [Artifact OpenAPI](../../contracts/api-v1.openapi.json)
+- Đọc `.nuspec` từ `SerenityApi.Sdk.1.8.0.nupkg` xác nhận cả version lẫn description là 1.8.0. SHA-256 của package kiểm tra là `29e09edd0ca3957ecb6289327d28b88cada34de25af0db6723df2dcef28b73d5`. [Finding P3](https://github.com/chung6a8m/serenity-api/pull/35#discussion_r4814412903)
+- SQL Server synthetic đã chạy 7/7 test cho Role Lookup, Warehouse Lookup, paging và OpenAPI. Sáu test contract, generator check và SDK fixture check đã pass. Manifest ghi thêm log tái hiện, lượt pass và metadata gói. [Checks của PR](https://github.com/chung6a8m/serenity-api/pull/35/checks)

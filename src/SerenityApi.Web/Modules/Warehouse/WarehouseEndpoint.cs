@@ -48,8 +48,7 @@ public sealed class WarehouseEndpoint : ServiceEndpoint
         WarehouseLookupRequest request, [FromServices] WarehouseLookupSource source, CancellationToken cancellationToken)
     {
         var page = await LookupExecutor.ReadAsync<WarehouseLookupItem>(source, connection, request.Search, request.Skip,
-            request.Take, int.MaxValue, WarehouseRequestFields.IsWithinTextLimit, WarehouseRequestFields.InvalidRequest,
-            cancellationToken);
+            request.Take, int.MaxValue, WarehouseRequestFields.InvalidRequest, cancellationToken);
         return new Result<WarehouseLookupResponse>(new(page.Entities, page.Skip, page.Take, page.More));
     }
 

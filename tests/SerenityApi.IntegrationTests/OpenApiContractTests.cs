@@ -96,6 +96,9 @@ public sealed class OpenApiContractTests(AuthenticationFixture fixture) : IClass
         var roleInput = roleLookup["requestBody"]!["content"]!["application/json"]!["schema"]!;
         Assert.True(SchemaAllows(roleInput, JsonSerializer.SerializeToElement(new { Skip = int.MaxValue - 201, Take = 501 })));
         Assert.False(SchemaAllows(roleInput, JsonSerializer.SerializeToElement(new { Skip = int.MaxValue - 200 })));
+        var unicodeRoleSearch = "x" + string.Concat(Enumerable.Repeat("😀", 99));
+        Assert.True(SchemaAllows(roleInput, JsonSerializer.SerializeToElement(new { Search = unicodeRoleSearch })));
+        Assert.False(SchemaAllows(roleInput, JsonSerializer.SerializeToElement(new { Search = unicodeRoleSearch + "😀" })));
         var roleId = openApi["components"]!["schemas"]!["AdminRoleLookupItem"]!["properties"]!["RoleId"]!;
         Assert.Equal("int32", roleId["format"]!.GetValue<string>());
         await CheckAsync("AdminRoleLookup", rolePath, HttpMethod.Post, token, "{}", HttpStatusCode.Forbidden);

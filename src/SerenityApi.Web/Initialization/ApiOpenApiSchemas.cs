@@ -89,7 +89,7 @@ internal static class ApiOpenApiSchemas
                 ("More", Boolean())), "Entities", "Skip", "Take", "More"),
             ["AdminRoleLookupRequest"] = Object(
                 ("Search", Describe(Nullable(Text(maxLength: LookupQuery.MaxSearchLength)),
-                    "Searches RoleName after trimming. The server checks 100 UTF-16 code units before trimming.")),
+                    $"Searches RoleName after trimming. The server checks {LookupQuery.MaxSearchLength} Unicode scalar values before trimming.")),
                 ("Skip", Describe(Nullable(Int32(minimum: 0, maximum: AdminRequestLimits.MaximumPageSkip)),
                     "Omitted or null uses zero.")),
                 ("Take", PageTake())),

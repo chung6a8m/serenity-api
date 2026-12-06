@@ -7310,7 +7310,7 @@
               "null"
             ],
             "maxLength": 100,
-            "description": "Searches RoleName after trimming. The server checks 100 UTF-16 code units before trimming."
+            "description": "Searches RoleName after trimming. The server checks 100 Unicode scalar values before trimming."
           },
           "Skip": {
             "type": [

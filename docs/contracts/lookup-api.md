@@ -25,7 +25,7 @@ Warehouse binding hiện hữu được bảo toàn; không đổi schema hay op
 
 | Field | Contract |
 | --- | --- |
-| `Search` | Optional nullable string; trim trước khi search; không có, null hoặc whitespace => không giới hạn theo chuỗi. Độ dài được kiểm trước khi trim. Warehouse giữ trần 100 Unicode scalar values. Role dùng trần 100 UTF-16 code units. Vượt giới hạn trả `400`. Warehouse tìm Code hoặc Name, Role tìm RoleName; so khớp theo SQL collation đã cấu hình. |
+| `Search` | Optional nullable string; trim trước khi search; không có, null hoặc whitespace => không giới hạn theo chuỗi. Độ dài được kiểm trước khi trim. Cả Warehouse Lookup và Role Lookup dùng trần 100 Unicode scalar values, theo cách đếm của `maxLength` trong OpenAPI. Vượt giới hạn trả `400`. Warehouse tìm Code hoặc Name, Role tìm RoleName; so khớp theo SQL collation đã cấu hình. |
 | `Skip` | Optional int32, mặc định 0; âm => `400`. **Warehouse** giữ hành vi hiện có: `int.MaxValue` trả trang rỗng hữu hạn. **Role mới** dùng guard của `AdministrationReader`: `Skip > int.MaxValue - 201` trả `400 InvalidRequest` *trước khi query*, không âm thầm ép về offset khác. Giới hạn Role này phải được ghi trong OpenAPI và kiểm bằng HTTP. |
 | `Take` | Optional int32, mặc định 50 khi thiếu/null/0; tối đa thực thi 200; giá trị >200 bị giới hạn còn 200; âm => `400`. Role Lookup **phải normalize trước khi** chuyển đến `AdministrationReader.ListRolesAsync`: `AdminRequestLimits.Page` của AdminRoleList hiện từ chối `Take = 0` hoặc `Take > 200`. Không thay đổi contract của AdminRoleList. |
 

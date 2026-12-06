@@ -37,8 +37,7 @@ public sealed class AdministrationReadEndpoint : ServiceEndpoint
         AdminRoleLookupRequest request, [FromServices] AdminRoleLookupSource source, CancellationToken cancellationToken)
     {
         var page = await LookupExecutor.ReadAsync<AdminRoleLookupItem>(source, connection, request.Search, request.Skip,
-            request.Take, AdminRequestLimits.MaximumPageSkip, static (text, limit) => text.Length <= limit,
-            AdminRequestLimits.InvalidRequest, cancellationToken);
+            request.Take, AdminRequestLimits.MaximumPageSkip, AdminRequestLimits.InvalidRequest, cancellationToken);
         return new Result<AdminRoleLookupResponse>(new(page.Entities, page.Skip, page.Take, page.More));
     }
 

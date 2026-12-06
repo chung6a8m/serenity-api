@@ -1,4 +1,5 @@
 ﻿using System.Data;
+using System.Text;
 
 namespace SerenityApi.Lookups;
 
@@ -9,11 +10,12 @@ internal readonly record struct LookupQuery(string? Search, int Skip, int Take)
     internal const int MaxTake = 200;
 
     internal static LookupQuery Normalize(string? search, int? skip, int? take, int maxSkip,
-        Func<string, int, bool> isWithinTextLimit, Func<ValidationError> invalidRequest)
+        Func<ValidationError> invalidRequest)
     {
         var offset = skip ?? 0;
         if (offset < 0 || offset > maxSkip || take is < 0 ||
-            search is not null && !isWithinTextLimit(search, MaxSearchLength))
+            search is { Length: > MaxSearchLength } &&
+            search.EnumerateRunes().Take(MaxSearchLength + 1).Count() > MaxSearchLength)
             throw invalidRequest();
 
         return new(string.IsNullOrWhiteSpace(search) ? null : search.Trim(), offset,
@@ -31,10 +33,10 @@ internal interface ILookupSource<T>
 internal static class LookupExecutor
 {
     internal static Task<LookupPage<T>> ReadAsync<T>(ILookupSource<T> source, IDbConnection connection,
-        string? search, int? skip, int? take, int maxSkip, Func<string, int, bool> isWithinTextLimit,
+        string? search, int? skip, int? take, int maxSkip,
         Func<ValidationError> invalidRequest, CancellationToken cancellationToken)
     {
-        var query = LookupQuery.Normalize(search, skip, take, maxSkip, isWithinTextLimit, invalidRequest);
+        var query = LookupQuery.Normalize(search, skip, take, maxSkip, invalidRequest);
         return source.ReadAsync(connection, query, cancellationToken);
     }
 }

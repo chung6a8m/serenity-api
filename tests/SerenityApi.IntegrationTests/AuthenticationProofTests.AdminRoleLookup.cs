@@ -104,13 +104,17 @@ public sealed partial class AuthenticationProofTests
             await AssertPage(JsonSerializer.Serialize(new { Search = prefix + " absent", Take = (int?)null }), 0, 50, false, []);
             await AssertPage(JsonSerializer.Serialize(new { Search = new string('x', 100) }), 0, 50, false, []);
 
+            // Start with a nonmatching letter because SQL collation can ignore emoji.
+            var unicodeSearch = "x" + string.Concat(Enumerable.Repeat("😀", 99));
+            await AssertPage(JsonSerializer.Serialize(new { Search = unicodeSearch }), 0, 50, false, []);
+
             var validCommandCount = commands.Count;
             foreach (var body in new[]
             {
                 """{"Skip":2147483647}""", """{"Skip":-1}""", """{"Take":-1}""", """{"Sort":["RoleId"]}""",
                 """{"IncludeColumns":["Version"]}""", """{"Criteria":[]}""", """{"Skip":""",
                 JsonSerializer.Serialize(new { Search = new string('x', 101) }),
-                JsonSerializer.Serialize(new { Search = string.Concat(Enumerable.Repeat("😀", 51)) })
+                JsonSerializer.Serialize(new { Search = unicodeSearch + "😀" })
             })
             {
                 using var response = await SendWarehouseRead(api, AdminRoleLookup, body, token);
@@ -127,6 +131,10 @@ public sealed partial class AuthenticationProofTests
             Assert.Equal(3, legacyBody.RootElement.GetProperty("TotalCount").GetInt32());
             Assert.Equal(validCommandCount + 2, commands.Count);
             Assert.Equal(30, commands.LastTimeout);
+            using var legacyUnicode = await SendWarehouseRead(api, "/api/v1/Administration/Role/List",
+                JsonSerializer.Serialize(new { Search = unicodeSearch }), token);
+            await AssertBoundaryError(legacyUnicode, HttpStatusCode.BadRequest, "InvalidRequest");
+            Assert.Equal(validCommandCount + 2, commands.Count);
             using var legacyZero = await SendWarehouseRead(api, "/api/v1/Administration/Role/List", """{"Take":0}""", token);
             await AssertBoundaryError(legacyZero, HttpStatusCode.BadRequest, "InvalidRequest");
         }

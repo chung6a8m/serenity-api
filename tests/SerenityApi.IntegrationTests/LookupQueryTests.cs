@@ -14,7 +14,7 @@ public sealed class LookupQueryTests
         int expectedSkip, int expectedTake)
     {
         Assert.Equal(new LookupQuery(expectedSearch, expectedSkip, expectedTake),
-            LookupQuery.Normalize(search, skip, take, int.MaxValue, CountCodeUnits, InvalidRequest));
+            LookupQuery.Normalize(search, skip, take, int.MaxValue, InvalidRequest));
     }
 
     [Theory]
@@ -24,16 +24,15 @@ public sealed class LookupQueryTests
     public void RejectsPagingOutsideTheSourceRange(int skip, int take)
     {
         Assert.Throws<Serenity.Services.ValidationError>(() =>
-            LookupQuery.Normalize(null, skip, take, int.MaxValue - 201, CountCodeUnits, InvalidRequest));
+            LookupQuery.Normalize(null, skip, take, int.MaxValue - 201, InvalidRequest));
     }
 
     [Fact]
     public void AppliesTheSearchLimitBeforeTrimming()
     {
         Assert.Throws<Serenity.Services.ValidationError>(() =>
-            LookupQuery.Normalize(new string(' ', 101), 0, 50, int.MaxValue, CountCodeUnits, InvalidRequest));
+            LookupQuery.Normalize(new string(' ', 101), 0, 50, int.MaxValue, InvalidRequest));
     }
 
-    private static bool CountCodeUnits(string value, int limit) => value.Length <= limit;
     private static Serenity.Services.ValidationError InvalidRequest() => new("InvalidRequest");
 }
