@@ -1,5 +1,6 @@
 import { ApiClient } from 'serenity-api-sdk/generated';
 import { createClientProfile } from 'serenity-api-sdk/client-profile';
+import { RoleReferenceCache } from 'serenity-api-sdk/role-reference-cache';
 import { ApiError, ApiTransport } from 'serenity-api-sdk/transport';
 
 declare const process: {
@@ -101,6 +102,16 @@ async function run() {
     roleLookup.Take === 1 && !roleLookup.More);
   await denied(400, () => admin.adminRoleLookup({ Skip: 2147483647 }));
 
+  stage = 'role reference revalidation';
+  requireResult((await admin.getMe()).Operations.includes('AdminRoleReference'));
+  const reference = await admin.adminRoleReference({});
+  requireResult(!reference.Unchanged && reference.Entities.some(row =>
+    row.RoleId === role.RoleId && row.RoleName === username + '-renamed'));
+  const matching = await admin.adminRoleReference({ KnownRevision: reference.Revision });
+  requireResult(matching.Unchanged && matching.Revision === reference.Revision && matching.Entities.length === 0);
+  const referenceCache = new RoleReferenceCache(admin);
+  requireResult((await referenceCache.get()).some(row => row.RoleId === role.RoleId));
+
   stage = 'permission catalog and role association';
   const catalog = await admin.adminPermissionTree({});
   const warehouse = catalog.Roots.find(node => node.Key === 'Warehouse:');
@@ -119,6 +130,7 @@ async function run() {
   const warehouseLookup = await target.warehouseLookup({ Take: 1 });
   requireResult(warehouseLookup.Take === 1 && typeof warehouseLookup.Entities[0]?.WarehouseId === 'string');
   await denied(403, () => target.adminRoleLookup({}));
+  await denied(403, () => target.adminRoleReference({ KnownRevision: reference.Revision }));
   await denied(403, () => target.adminPermissionTree({}));
   await denied(403, () => target.adminUserList({}));
   const overrides = await admin.adminUserPermissionList({ UserId: user.UserId });

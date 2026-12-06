@@ -53,7 +53,8 @@ internal static class BootstrapServices
         services.AddSingleton<AdministrationBootstrap>();
         services.AddScoped(provider => new AdministrationRoleWriter(provider.GetRequiredService<AdministrationWriteGuard>(),
             provider.GetRequiredService<AdministrationUserWriter>(), provider.GetRequiredService<ITwoLevelCache>(),
-            provider.GetRequiredService<ITypeSource>()));
+            provider.GetRequiredService<ITypeSource>(), provider.GetRequiredService<AdminRoleReference>()));
+        services.AddSingleton<AdminRoleReference>();
         services.AddScoped(provider => new AdministrationPermissionWriter(provider.GetRequiredService<AdministrationWriteGuard>(),
             provider.GetRequiredService<AdministrationUserWriter>(), provider.GetRequiredService<AdministrationRoleWriter>()));
         services.AddSingleton<TargetPermissionEvaluator>();

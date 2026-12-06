@@ -7,6 +7,6 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="SerenityApi.Sdk" Version="1.9.0" />
+    <PackageReference Include="SerenityApi.Sdk" Version="1.10.0" />
   </ItemGroup>
 </Project>

@@ -53,6 +53,17 @@ try
         roleLookup.Skip == 0 && roleLookup.Take == 1 && !roleLookup.More, "Role lookup did not match the renamed role.");
     await Denied(HttpStatusCode.BadRequest, () => admin.AdminRoleLookupAsync(new() { Skip = int.MaxValue }));
 
+    stage = "role reference revalidation";
+    Require((await admin.GetMeAsync()).Operations.Contains("AdminRoleReference"), "Role reference capability was absent.");
+    var reference = await admin.AdminRoleReferenceAsync(new());
+    Require(!reference.Unchanged && reference.Entities.Any(row => row.RoleId == role.RoleId &&
+        row.RoleName == username + "-renamed"), "Role reference did not return the renamed role.");
+    var matching = await admin.AdminRoleReferenceAsync(new() { KnownRevision = reference.Revision });
+    Require(matching.Unchanged && matching.Revision == reference.Revision && matching.Entities.Length == 0,
+        "Role reference revalidation did not match.");
+    var referenceCache = new RoleReferenceCache(admin);
+    Require((await referenceCache.GetAsync()).Any(row => row.RoleId == role.RoleId), "Packaged role reference helper failed.");
+
     stage = "permission catalog and role association";
     var catalog = await admin.AdminPermissionTreeAsync(new());
     var warehouse = catalog.Roots.Single(node => node.Key == "Warehouse:");
@@ -74,6 +85,7 @@ try
     Require(warehouseLookup.Take == 1 && warehouseLookup.Entities.Single().WarehouseId != Guid.Empty,
         "Warehouse lookup did not return a typed option.");
     await Denied(HttpStatusCode.Forbidden, () => target.AdminRoleLookupAsync(new()));
+    await Denied(HttpStatusCode.Forbidden, () => target.AdminRoleReferenceAsync(new() { KnownRevision = reference.Revision }));
     await Denied(HttpStatusCode.Forbidden, () => target.AdminPermissionTreeAsync(new()));
     await Denied(HttpStatusCode.Forbidden, () => target.AdminUserListAsync(new()));
 

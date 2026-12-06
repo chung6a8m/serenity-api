@@ -12,7 +12,7 @@
   "devDependencies": {
     "typescript": "6.0.3"
   },
-  "version": "1.9.0",
+  "version": "1.10.0",
   "files": [
     "dist"
   ],
@@ -20,6 +20,7 @@
     "./generated": "./dist/generated.js",
     "./transport": "./dist/transport.js",
     "./client-profile": "./dist/client-profile.js",
-    "./refresh-session": "./dist/refresh-session.js"
+    "./refresh-session": "./dist/refresh-session.js",
+    "./role-reference-cache": "./dist/role-reference-cache.js"
   }
 }

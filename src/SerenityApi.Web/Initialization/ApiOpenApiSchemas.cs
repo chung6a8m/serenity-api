@@ -102,6 +102,13 @@ internal static class ApiOpenApiSchemas
                 ("Skip", Int32(minimum: 0, maximum: AdminRequestLimits.MaximumPageSkip)),
                 ("Take", Int32(minimum: 1, maximum: LookupQuery.MaxTake)),
                 ("More", Boolean())), "Entities", "Skip", "Take", "More"),
+            ["AdminRoleReferenceRequest"] = Object(
+                ("KnownRevision", Describe(Nullable(ReferenceRevision()), "Opaque revision. Omitted, null or empty requests the full catalog."))),
+            ["AdminRoleReferenceResponse"] = Require(Object(
+                ("Revision", Describe(ReferenceRevision(isResponse: true), "Opaque content revision.")),
+                ("Unchanged", Boolean()),
+                ("Entities", Describe(ArrayOf(Ref("AdminRoleLookupItem"), maxItems: AdminRoleReference.MaximumRows),
+                    "Ordered by RoleName, then RoleId. Empty when Unchanged is true."))), "Revision", "Unchanged", "Entities"),
             ["AdminPermissionOverride"] = Require(Object(("PermissionKey", Text(maxLength: 100)), ("Granted", Boolean())),
                 "PermissionKey", "Granted"),
             ["AdminUserPermissionUpdateRequest"] = AdminAssociation("UserId", "Permissions",
@@ -307,6 +314,13 @@ internal static class ApiOpenApiSchemas
     {
         ["type"] = "integer", ["format"] = "int32", ["minimum"] = minimum, ["maximum"] = maximum
     };
+
+    private static JsonObject ReferenceRevision(bool isResponse = false)
+    {
+        var schema = Text(maxLength: isResponse ? 67 : 128);
+        schema["pattern"] = isResponse ? "^v1\\.[0-9a-f]{64}$" : "^[!-~]*(?![\\s\\S])";
+        return schema;
+    }
 
     private static JsonObject Text(string? format = null, int? maxLength = null)
     {
