@@ -1,6 +1,6 @@
 ﻿# Administration API
 
-Contract 1.8.0 cung cấp các POST JSON ở `/api/v1/Administration`. Caller cần bearer có `administration.read` và quyền Serenity `Administration:Security`. Administration scope cấp cùng API audience hiện tại. Warehouse tiếp tục yêu cầu scope Warehouse. Từ 1.8.0, `POST /api/v1/Administration/Role/Lookup` cung cấp tùy chọn `RoleId` và `RoleName` với phân trang. Xem [Lookup API](lookup-api.md).
+Contract 1.9.0 cung cấp các POST JSON ở `/api/v1/Administration`. Caller cần bearer có `administration.read` và quyền Serenity `Administration:Security`. Administration scope cấp cùng API audience hiện tại. Warehouse tiếp tục yêu cầu scope Warehouse. Từ 1.8.0, `POST /api/v1/Administration/Role/Lookup` cung cấp tùy chọn `RoleId` và `RoleName` với phân trang. Xem [Lookup API](lookup-api.md).
 
 | Route | Operation ID | Payload |
 | --- | --- | --- |
@@ -62,6 +62,6 @@ Permission replacement kiểm Version, target authority và tier của key sau k
 
 Audit nội bộ của hai lệnh replacement chỉ ghi thay đổi. Mỗi phần tử lưu PermissionKey, Before và After. Direct permission dùng `Inherit`, `Grant` hoặc `Deny` và role permissions dùng `Absent` hoặc `Grant`. Audit giữ actor, target, operation, correlation ID và thời điểm từ database. [Vận hành audit](../operations/sapi-04b-handoff.md#nâng-cấp-audit-quyền-quản-trị)
 
-## Permission Tree (SAPI-09: planned, chưa có trong contract 1.8.0)
+## Permission Tree (SAPI-09)
 
-Dự kiến bổ sung `POST /api/v1/Administration/Permission/Tree` (`AdminPermissionTree`): request `{}`, response `Roots` với recursive group/leaf metadata từ `IPermissionKeyLister`/Serenity, bảo vệ bởi `administration.read` + `Administration:Security`, no-store. `Permission/List`, `UserPermission/List/Update/Effective` và `RolePermission/List/Update` vẫn giữ nguyên. Candidate minor contract `1.9.0` chỉ được công bố sau code, host OpenAPI export/SDK/test đầy đủ. [Spec dự kiến](permission-tree-api.md) · [Acceptance](../verification/permission-tree-acceptance.md).
+`POST /api/v1/Administration/Permission/Tree` (`AdminPermissionTree`) nhận `{}` và trả `Roots` gồm các node đệ quy từ Serenity `IPermissionKeyLister`. Yêu cầu `administration.read` và `Administration:Security`. Response dùng `Cache-Control: no-store`. Khi ghi full replacement cho User hoặc Role, lấy tập association đầy đủ cùng `Version` từ API tương ứng để giữ các key cũ vắng trong catalog. [Contract Permission Tree](permission-tree-api.md) · [Acceptance](../verification/permission-tree-acceptance.md).

@@ -2,7 +2,7 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
-**[SAPI-09 — Permission Tree Catalog API/SDK](docs/roadmap/permission-tree.md)**: quyết định đã được chấp thuận, **chưa triển khai runtime**. Tận dụng `NestedPermissionKeys` và Serenity permission services, thêm `Permission/Tree` cho các client UI về sau. [ADR-005](docs/decisions/ADR-005-permission-tree-catalog.md) · [Codex plan](docs/superpowers/plans/2026-12-06-sapi-09-permission-tree.md) · [Acceptance](docs/verification/permission-tree-acceptance.md).
+**[SAPI-09 — Permission Tree Catalog API/SDK](docs/roadmap/permission-tree.md)** bổ sung `Permission/Tree` từ Serenity permission catalog và SDK 1.9.0. Kết quả theo acceptance ID nằm trong [closeout](docs/evidence/SAPI-09/closeout.md). [ADR-005](docs/decisions/ADR-005-permission-tree-catalog.md) · [Contract](docs/contracts/permission-tree-api.md).
 
 **[SAPI-08 — Reusable Lookup Infrastructure](docs/roadmap/reusable-lookups.md)** đã merge vào main qua PR #35, thêm Role Lookup và giữ Warehouse Lookup. Xem [closeout](docs/evidence/SAPI-08/closeout.md) để biết evidence thực tế; merge không tương đương production acceptance. [ADR-004](docs/decisions/ADR-004-reusable-lookup-api.md).
 
