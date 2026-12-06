@@ -13,7 +13,7 @@ const packages = join(scratch, 'packages');
 const web = join(scratch, 'typescript');
 const net = join(scratch, 'dotnet');
 const npmCli = process.env.npm_execpath ?? join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
-const version = '1.8.0';
+const version = JSON.parse(await readFile(join(root, 'clients/typescript-sdk/package.json'), 'utf8')).version;
 const baseline = 'd6777f65fff3ae0509e074bcf70928e5affda572';
 
 function run(name, command, arguments_) {

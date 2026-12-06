@@ -40,6 +40,7 @@ internal static class ApiOperationCapabilities
         ["AdminUserPermissionListRolePermissions"] = AdministrationRead,
         ["AdminRolePermissionList"] = AdministrationRead,
         ["AdminPermissionList"] = AdministrationRead,
+        ["AdminPermissionTree"] = AdministrationRead,
         ["GetMe"] = BearerOnly,
         ["ListSessions"] = BearerOnly,
         ["RevokeAllSessions"] = BearerOnly,

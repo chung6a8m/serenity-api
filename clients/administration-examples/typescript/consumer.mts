@@ -101,6 +101,15 @@ async function run() {
     roleLookup.Take === 1 && !roleLookup.More);
   await denied(400, () => admin.adminRoleLookup({ Skip: 2147483647 }));
 
+  stage = 'permission catalog and role association';
+  const catalog = await admin.adminPermissionTree({});
+  const warehouse = catalog.Roots.find(node => node.Key === 'Warehouse:');
+  requireResult(warehouse?.IsGroup && !warehouse.CanGrant && warehouse.Children.some(node =>
+    node.Key === 'Warehouse:Read' && !node.IsGroup && node.Children.length === 0));
+  const rolePermissions = await admin.adminRolePermissionList({ RoleId: role.RoleId });
+  requireResult(rolePermissions.Version === grant.Version && rolePermissions.PermissionKeys.length === 1 &&
+    rolePermissions.PermissionKeys[0] === 'Warehouse:Read');
+
   stage = 'reader authorization';
   process.stdout.write('TARGET ' + user.UserId + '\n');
   const bearer = await receiveBearer();
@@ -110,6 +119,7 @@ async function run() {
   const warehouseLookup = await target.warehouseLookup({ Take: 1 });
   requireResult(warehouseLookup.Take === 1 && typeof warehouseLookup.Entities[0]?.WarehouseId === 'string');
   await denied(403, () => target.adminRoleLookup({}));
+  await denied(403, () => target.adminPermissionTree({}));
   await denied(403, () => target.adminUserList({}));
   const overrides = await admin.adminUserPermissionList({ UserId: user.UserId });
 

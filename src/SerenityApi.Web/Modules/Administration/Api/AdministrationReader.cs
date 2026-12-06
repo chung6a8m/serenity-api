@@ -141,18 +141,31 @@ public sealed class AdministrationReader(IPermissionKeyLister permissionKeys, IP
         var (skip, take, search) = AdminRequestLimits.Page(request.Skip, request.Take, request.Search);
         var implied = BasePermissionService.GetImplicitPermissions(memoryCache, types);
         var keys = permissionKeys.ListPermissionKeys(includeRoles: false)
-            .Select(key => (Key: key, Title: localizer.TryGet("Permission." + key) ?? key))
+            .Select(key => (Key: key, Title: FindPermissionTitle(key) ?? key))
             .Where(item => search is null || item.Key.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 item.Title.Contains(search, StringComparison.OrdinalIgnoreCase))
             .OrderBy(item => item.Key, StringComparer.Ordinal).ToArray();
-        var entities = keys.Skip(skip).Take(take).Select(item =>
-        {
-            var split = item.Key.LastIndexOf(':');
-            return new AdminPermissionInfo(item.Key, item.Title, split < 0 ? "" : item.Key[..split],
-                implied.TryGetValue(item.Key, out var children) ? children.Order(StringComparer.Ordinal).ToArray() : [],
-                grants.GetDenial(item.Key) is null);
-        }).ToArray();
+        var entities = keys.Skip(skip).Take(take)
+            .Select(item => DescribePermission(item.Key, item.Title, implied)).ToArray();
         return new(entities, skip, take, skip + entities.Length < keys.Length, keys.Length);
+    }
+
+    internal AdminPermissionTreeResponse ReadPermissionTree()
+    {
+        var implied = BasePermissionService.GetImplicitPermissions(memoryCache, types);
+        var roots = AdministrationPermissionTreeBuilder.Build(permissionKeys.ListPermissionKeys(includeRoles: false),
+            FindPermissionTitle, (key, title) => DescribePermission(key, title, implied));
+        return new(roots);
+    }
+
+    private string? FindPermissionTitle(string key) => localizer.TryGet("Permission." + key);
+
+    private AdminPermissionInfo DescribePermission(string key, string title, IDictionary<string, HashSet<string>> implied)
+    {
+        var split = key.LastIndexOf(':');
+        return new(key, title, split < 0 ? "" : key[..split],
+            implied.TryGetValue(key, out var children) ? children.Order(StringComparer.Ordinal).ToArray() : [],
+            grants.GetDenial(key) is null);
     }
 
     private static async Task<AdminPage<T>> ReadPageAsync<T>(IDbConnection connection, string projection, string source,

@@ -47,7 +47,7 @@ public sealed partial class OperationCapabilityMatrixTests
                 var operations = await ReadOperations(api);
                 var expectedIds = BearerOperations.ToList();
                 var cases = await PrepareAdministrationCases();
-                Assert.Equal(21, cases.Length);
+                Assert.Equal(22, cases.Length);
                 foreach (var test in cases)
                 {
                     var allowed = profile.Security && profile.Read &&
@@ -154,6 +154,7 @@ public sealed partial class OperationCapabilityMatrixTests
             new("AdminRolePermissionList", "RolePermission/List", AdminTier.Read, new { role.RoleId }),
             new("AdminUserPermissionEffective", "UserPermission/Effective", AdminTier.Read, new { target.UserId }),
             new("AdminPermissionList", "Permission/List", AdminTier.Read, new { }),
+            new("AdminPermissionTree", "Permission/Tree", AdminTier.Read, new { }),
             new("AdminUserCreate", "User/Create", AdminTier.Credentials,
                 new { Username = "matrix-" + Guid.NewGuid().ToString("N"), DisplayName = "Matrix create", InitialPassword = SyntheticPassword() }),
             new("AdminUserUpdate", "User/Update", AdminTier.Write,

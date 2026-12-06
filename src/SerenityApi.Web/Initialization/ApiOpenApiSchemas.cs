@@ -160,6 +160,11 @@ internal static class ApiOpenApiSchemas
             ["AdminPermissionInfo"] = Require(Object(("PermissionKey", Text(maxLength: 100)),
                 ("Title", Text()), ("Group", Text()), ("Implies", ArrayOf(Text())),
                 ("CanGrant", Boolean())), "PermissionKey", "Title", "Group", "Implies", "CanGrant"),
+            ["AdminPermissionTreeRequest"] = Object(),
+            ["AdminPermissionTreeNode"] = Require(Object(("Key", Text()), ("Title", Text()),
+                ("IsGroup", Boolean()), ("CanGrant", Boolean()), ("Implies", ArrayOf(Text())),
+                ("Children", ArrayOf(Ref("AdminPermissionTreeNode")))), "Key", "Title", "IsGroup", "CanGrant", "Implies", "Children"),
+            ["AdminPermissionTreeResponse"] = Require(Object(("Roots", ArrayOf(Ref("AdminPermissionTreeNode")))), "Roots"),
             ["MeResponse"] = Require(Object(
                 ("Subject", Describe(Text(), "Stable account subject.")),
                 ("DisplayName", Text()),
