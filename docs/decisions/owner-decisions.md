@@ -68,3 +68,9 @@ Cập nhật ADR và bảng này khi cần thay đổi ranh giới kiến trúc,
 Chủ dự án đồng ý đề xuất triển khai một increment **Reusable Lookup Infrastructure** cho Web API và Client SDK, bảo toàn Warehouse Lookup đã có, mục tiêu 0 patch Serenity core. [ADR-004](ADR-004-reusable-lookup-api.md) ghi quyết định thiết kế; [SAPI-08 roadmap](../roadmap/reusable-lookups.md) và [implementation plan](../superpowers/plans/2026-12-06-sapi-08-reusable-lookups.md) cụ thể hóa điều kiện triển khai.
 
 Đồng ý **hướng và commit tài liệu để giao Codex**, không phải chấp thuận bật lại `/DynamicData`/`/DynJS.axd`, phát hành một generic lookup router, tự động merge code hoặc xác nhận production/runtime. Những lựa chọn implementation (proof Role, typed endpoints, explicit registration, không shared cache) thuộc ADR-004; nếu phạm vi khác phải cập nhật ADR và kiểm chứng.
+
+## Mở rộng ngày 06/12/2026 — Permission Tree Catalog
+
+Chủ dự án đã đồng ý **giữ `NestedPermissionKeys` và Serenity permission services hiện hữu, bổ sung `Permission/Tree` để cung cấp dữ liệu cây cho Web API và independent Client SDK**. [ADR-005](ADR-005-permission-tree-catalog.md) ghi quyết định; [roadmap SAPI-09](../roadmap/permission-tree.md), [contract](../contracts/permission-tree-api.md) và [Codex plan](../superpowers/plans/2026-12-06-sapi-09-permission-tree.md) là hồ sơ bàn giao.
+
+Chấp thuận tạo/commit hồ sơ **không** đồng nghĩa triển khai runtime/UI, mở DynamicData, thay policy Grant/Deny, tự merge PR code hoặc xác nhận tests PASS. Implementation `NOT_STARTED` cho đến khi code PR có evidence.

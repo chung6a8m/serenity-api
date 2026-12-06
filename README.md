@@ -2,7 +2,9 @@
 
 Web API trên .NET 10, tái sử dụng Serenity và Serene, phục vụ các client phát triển độc lập.
 
-**[SAPI-08 — Reusable Lookup Infrastructure](docs/roadmap/reusable-lookups.md)**: thiết kế đã được duyệt, **chưa triển khai**. Giữ contract Warehouse Lookup và DynamicData/DynJS đóng; kế hoạch thêm lookup Role dùng chung core và sinh TypeScript/.NET SDK. [ADR-004](docs/decisions/ADR-004-reusable-lookup-api.md) · [Codex implementation plan](docs/superpowers/plans/2026-12-06-sapi-08-reusable-lookups.md) · [Acceptance matrix](docs/verification/reusable-lookups-acceptance.md).
+**[SAPI-09 — Permission Tree Catalog API/SDK](docs/roadmap/permission-tree.md)**: quyết định đã được chấp thuận, **chưa triển khai runtime**. Tận dụng `NestedPermissionKeys` và Serenity permission services, thêm `Permission/Tree` cho các client UI về sau. [ADR-005](docs/decisions/ADR-005-permission-tree-catalog.md) · [Codex plan](docs/superpowers/plans/2026-12-06-sapi-09-permission-tree.md) · [Acceptance](docs/verification/permission-tree-acceptance.md).
+
+**[SAPI-08 — Reusable Lookup Infrastructure](docs/roadmap/reusable-lookups.md)** đã merge vào main qua PR #35, thêm Role Lookup và giữ Warehouse Lookup. Xem [closeout](docs/evidence/SAPI-08/closeout.md) để biết evidence thực tế; merge không tương đương production acceptance. [ADR-004](docs/decisions/ADR-004-reusable-lookup-api.md).
 
 **[SAPI-05–07 — Managed clients và Administration API/SDK](docs/roadmap/managed-clients-and-administration.md)** đã merge vào `main` qua PR #21–#28, kết thúc tại [`5ad38d3`](https://github.com/chung6a8m/serenity-api/commit/5ad38d3239f0c0c0a2824b79e56c874d84c8fc95). Bằng chứng cho tám increment giữ mức `LOCAL_VERIFIED`. SAPI-07F đã merge qua PR #31. SQL CI đã phục hồi; PR #32 và [Main CI #47545388352](https://github.com/chung6a8m/serenity-api/actions/runs/47545388352) tại `74ac9e67` đều đạt `CI_VERIFIED` ở phạm vi regression (281 PASS, 0 FAIL, 1 explicit skip). [Hồ sơ phục hồi CI](docs/evidence/SAPI-05-07/ci-recovery.md). [Closeout và phạm vi kiểm chứng của 46 acceptance ID](docs/evidence/SAPI-05-07/closeout.md).
 
