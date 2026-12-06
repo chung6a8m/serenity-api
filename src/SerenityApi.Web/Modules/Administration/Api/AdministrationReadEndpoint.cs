@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Cors;
 using SerenityApi.Authentication;
 using SerenityApi.Initialization;
+using SerenityApi.Lookups;
 using System.Data;
 
 namespace SerenityApi.Administration;
@@ -30,6 +31,16 @@ public sealed class AdministrationReadEndpoint : ServiceEndpoint
     public async Task<ActionResult<AdminPage<AdminRole>>> ListRoles(IDbConnection connection, AdminPageRequest request,
         [FromServices] AdministrationReader reader, CancellationToken cancellationToken) =>
         new Result<AdminPage<AdminRole>>(await reader.ListRolesAsync(connection, request, cancellationToken));
+
+    [HttpPost("Role/Lookup"), AdminJsonRequest]
+    public async Task<ActionResult<AdminRoleLookupResponse>> LookupRoles(IDbConnection connection,
+        AdminRoleLookupRequest request, [FromServices] AdminRoleLookupSource source, CancellationToken cancellationToken)
+    {
+        var page = await LookupExecutor.ReadAsync<AdminRoleLookupItem>(source, connection, request.Search, request.Skip,
+            request.Take, AdminRequestLimits.MaximumPageSkip, static (text, limit) => text.Length <= limit,
+            AdminRequestLimits.InvalidRequest, cancellationToken);
+        return new Result<AdminRoleLookupResponse>(new(page.Entities, page.Skip, page.Take, page.More));
+    }
 
     [HttpPost("Role/Retrieve"), AdminJsonRequest]
     public async Task<ActionResult<AdminRoleRetrieveResponse>> RetrieveRole(IDbConnection connection, AdminRoleIdRequest request,

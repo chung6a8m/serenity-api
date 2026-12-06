@@ -91,6 +91,28 @@ test('Warehouse Update preserves null and false without replaying a lost respons
   assert.equal(calls, 1);
 });
 
+test('Role lookup uses the shared refresh provider and no-store transport', async () => {
+  let calls = 0;
+  const session = new RefreshSession(fixtureTokens(1), async previous => {
+    calls++;
+    assert.equal(previous, 'fixture-refresh');
+    return { accessToken: 'replacement', refreshToken: 'rotated', expiresInSeconds: 300 };
+  });
+  const request = { Search: ' Điều ', Skip: 1, Take: 0 };
+  const page = { Entities: [{ RoleId: 27, RoleName: 'Điều phối' }], Skip: 1, Take: 50, More: true };
+  const api = new ApiClient(new ApiTransport(authority, session.getAccessToken, async (url, options) => {
+    assert.equal(url.pathname, '/api/v1/Administration/Role/Lookup');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.cache, 'no-store');
+    assert.equal(new Headers(options.headers).get('authorization'), 'Bearer replacement');
+    assert.deepEqual(JSON.parse(options.body), request);
+    return json(page, 200, { 'Cache-Control': 'no-store' });
+  }));
+
+  assert.deepEqual(await api.adminRoleLookup(request), page);
+  assert.equal(calls, 1);
+});
+
 test('does not forward a bearer to another origin or send an already-cancelled request', async () => {
   let asks = 0;
   const transport = new ApiTransport(authority, () => { asks++; return getAccessToken(); }, async () => {

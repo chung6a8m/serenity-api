@@ -94,12 +94,22 @@ async function run() {
   const roles = await admin.adminUserRoleList({ UserId: user.UserId });
   requireResult(roles.RoleIds.length === 1 && roles.RoleIds[0] === role.RoleId);
 
+  stage = 'typed role lookup';
+  const roleLookup = await admin.adminRoleLookup({ Search: ' ' + username + '-renamed ', Take: 1 });
+  requireResult(roleLookup.Entities.length === 1 && roleLookup.Entities[0].RoleId === role.RoleId &&
+    roleLookup.Entities[0].RoleName === username + '-renamed' && roleLookup.Skip === 0 &&
+    roleLookup.Take === 1 && !roleLookup.More);
+  await denied(400, () => admin.adminRoleLookup({ Skip: 2147483647 }));
+
   stage = 'reader authorization';
   process.stdout.write('TARGET ' + user.UserId + '\n');
   const bearer = await receiveBearer();
   const target = new ApiClient(new ApiTransport(profile.authority, () => bearer));
   requireResult((await target.getMe()).Operations.includes('WarehouseList'));
   await target.warehouseList({ Take: 1 });
+  const warehouseLookup = await target.warehouseLookup({ Take: 1 });
+  requireResult(warehouseLookup.Take === 1 && typeof warehouseLookup.Entities[0]?.WarehouseId === 'string');
+  await denied(403, () => target.adminRoleLookup({}));
   await denied(403, () => target.adminUserList({}));
   const overrides = await admin.adminUserPermissionList({ UserId: user.UserId });
 

@@ -68,6 +68,8 @@ internal static class BootstrapServices
         });
         services.AddScoped<AdministrationWriteGuard>();
         services.AddScoped<AdministrationReader>();
+        services.AddScoped<AdminRoleLookupSource>();
+        services.AddScoped<WarehouseLookupSource>();
         services.AddScoped(provider => new AdministrationUserWriter(provider.GetRequiredService<AdministrationWriteGuard>(),
             provider.GetRequiredService<UserCredentials>(), provider.GetRequiredService<IOptions<PermissionServiceOptions>>()));
         services.AddSingleton<UserPasswordValidator>();

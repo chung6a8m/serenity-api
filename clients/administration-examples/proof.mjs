@@ -69,8 +69,8 @@ export async function verifyPackedConsumers({ root, authority, adminTokens, auth
       const counts = committedCounts(userId);
       assert.deepEqual(counts, { UserUpdate: 1, UserRoleUpdate: 2, UserSetPassword: kind === 'typescript' ? 1 : 0 });
       console.log(kind === 'typescript'
-        ? 'Packed TypeScript consumer passed with three SQL-committed lost acknowledgements.'
-        : 'Packed .NET consumer passed profile, CRUD, grants, deny, inherit and revoke.');
+        ? 'Packed TypeScript consumer passed both lookups and three SQL-committed lost acknowledgements.'
+        : 'Packed .NET consumer passed both lookups, profile, CRUD, grants, deny, inherit and revoke.');
     } finally {
       clearTimeout(timer);
       output.close();

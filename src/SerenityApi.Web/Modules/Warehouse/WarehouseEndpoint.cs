@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc.Filters;
 using SerenityApi.Authentication;
 using SerenityApi.Initialization;
+using SerenityApi.Lookups;
 using System.Data;
 
 namespace SerenityApi.Warehouse;
@@ -19,7 +20,7 @@ public sealed class WarehouseEndpoint : ServiceEndpoint
 {
     internal const string ReadPolicy = "WarehouseRead";
     internal const string WritePolicy = "WarehouseWrite";
-    private const int QueryTimeoutSeconds = 5;
+    internal const int QueryTimeoutSeconds = 5;
     private bool awaitingWriteCommit;
     private bool writeCommitted;
 
@@ -44,12 +45,12 @@ public sealed class WarehouseEndpoint : ServiceEndpoint
     [HttpPost]
     [WarehouseJsonRequest]
     public async Task<ActionResult<WarehouseLookupResponse>> Lookup(IDbConnection connection,
-        WarehouseLookupRequest request, [FromServices] WarehouseListHandler handler, CancellationToken cancellationToken)
+        WarehouseLookupRequest request, [FromServices] WarehouseLookupSource source, CancellationToken cancellationToken)
     {
-        connection.SetCommandTimeout(QueryTimeoutSeconds);
-        var page = await handler.ListAsync(connection, request.ToListRequest(), cancellationToken);
-        var items = page.Entities.Select(row => new WarehouseLookupItem(row.WarehouseId!.Value, row.Name!)).ToArray();
-        return new Result<WarehouseLookupResponse>(new(items, page.Skip, page.Take, page.More == true));
+        var page = await LookupExecutor.ReadAsync<WarehouseLookupItem>(source, connection, request.Search, request.Skip,
+            request.Take, int.MaxValue, WarehouseRequestFields.IsWithinTextLimit, WarehouseRequestFields.InvalidRequest,
+            cancellationToken);
+        return new Result<WarehouseLookupResponse>(new(page.Entities, page.Skip, page.Take, page.More));
     }
 
     [HttpPost, WarehouseJsonRequest, Authorize(Policy = WritePolicy), ServiceAuthorize(WarehousePermissionKeys.Create, Override = false)]

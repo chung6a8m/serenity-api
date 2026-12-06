@@ -38,6 +38,12 @@ public sealed partial class AuthenticationProofTests
         await seed.ExecuteNonQueryAsync(Cancellation);
         try
         {
+            var options = Enumerable.Range(1, 205)
+                .Select(number => (Guid.Parse($"11111111-0000-4000-8000-{number:D12}"), prefix)).ToArray();
+            await AssertLookupPage(api, token, $$"""{"Search":"{{prefix}}","Take":501}""",
+                0, 200, true, options[..200]);
+            await AssertLookupPage(api, token, $$"""{"Search":"{{prefix}}","Skip":200,"Take":200}""",
+                200, 200, false, options[200..]);
             foreach (var (paging, skip, take, entityCount, total, more) in new (string, int, int, int, int, bool?)[]
             {
                 ("", 0, 50, 50, 205, null),
@@ -86,7 +92,7 @@ public sealed partial class AuthenticationProofTests
         using var browser = fixture.CreateClient();
         using var api = fixture.CreateClient();
         var token = await GrantAccessToken(browser, user);
-        using var commands = new WarehouseCommandObserver(fixture.DatabaseName);
+        using var commands = new LookupCommandObserver(fixture.DatabaseName);
         using var allowed = await SendWarehouseJson(api, token, WarehouseList, "{}");
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
         Assert.True(commands.Count > 0, "The observer must see a real Warehouse query.");
@@ -186,18 +192,20 @@ public sealed partial class AuthenticationProofTests
         }
     }
 
-    private sealed class WarehouseCommandObserver : IDisposable, IObserver<DiagnosticListener>,
+    private sealed class LookupCommandObserver : IDisposable, IObserver<DiagnosticListener>,
         IObserver<KeyValuePair<string, object?>>
     {
         private readonly string databaseName;
+        private readonly string sqlFragment;
         private readonly IDisposable listeners;
         private IDisposable? commands;
         private int count;
         private int lastTimeout;
 
-        public WarehouseCommandObserver(string databaseName)
+        public LookupCommandObserver(string databaseName, string sqlFragment = "Warehouses")
         {
             this.databaseName = databaseName;
+            this.sqlFragment = sqlFragment;
             listeners = DiagnosticListener.AllListeners.Subscribe(this);
         }
 
@@ -214,7 +222,7 @@ public sealed partial class AuthenticationProofTests
         {
             if (entry.Value is SqlClientCommandBefore { Command: { } command } &&
                 command.Connection?.Database == databaseName &&
-                command.CommandText.Contains("Warehouses", StringComparison.OrdinalIgnoreCase))
+                command.CommandText.Contains(sqlFragment, StringComparison.OrdinalIgnoreCase))
             {
                 Volatile.Write(ref lastTimeout, command.CommandTimeout);
                 Interlocked.Increment(ref count);

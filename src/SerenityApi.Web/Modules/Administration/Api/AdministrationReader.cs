@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Caching.Memory;
 using Serenity.Extensions;
 using SerenityApi.AppServices;
+using SerenityApi.Lookups;
 using System.Data;
 
 namespace SerenityApi.Administration;
@@ -9,7 +10,9 @@ public sealed class AdministrationReader(IPermissionKeyLister permissionKeys, IP
     IMemoryCache memoryCache, ITypeSource types, ITextLocalizer localizer, TargetPermissionEvaluator evaluator)
 {
     private const string UserProjection = "u.UserId, u.Username, u.DisplayName, u.Email, CAST(u.IsActive AS bit) IsActive, u.Version";
-    private const string RoleProjection = "r.RoleId, r.RoleName, r.Version";
+    private const string RoleLookupProjection = $"r.{nameof(RoleRow.RoleId)}, r.{nameof(RoleRow.RoleName)}";
+    private const string RoleProjection = RoleLookupProjection + ", r.Version";
+    private const string RoleSearchSource = "dbo.Roles r WHERE (@search IS NULL OR CHARINDEX(@search, r.RoleName) > 0)";
     private static readonly HashSet<string> UserSort = new(["UserId", "Username", "DisplayName", "Email", "IsActive"], StringComparer.Ordinal);
     private static readonly HashSet<string> RoleSort = new(["RoleId", "RoleName"], StringComparer.Ordinal);
 
@@ -43,8 +46,18 @@ public sealed class AdministrationReader(IPermissionKeyLister permissionKeys, IP
     {
         var (skip, take, search) = AdminRequestLimits.Page(request.Skip, request.Take, request.Search);
         var sort = Sort(request.Sort, RoleSort, "r", "RoleName", "RoleId");
-        return ReadPageAsync<AdminRole>(connection, RoleProjection, "dbo.Roles r WHERE (@search IS NULL OR CHARINDEX(@search, r.RoleName) > 0)",
+        return ReadPageAsync<AdminRole>(connection, RoleProjection, RoleSearchSource,
             sort, new { skip, takePlusOne = take + 1, search }, skip, take, cancellationToken);
+    }
+
+    internal async Task<LookupPage<AdminRoleLookupItem>> LookupRolesAsync(IDbConnection connection, LookupQuery query,
+        CancellationToken cancellationToken)
+    {
+        var (search, skip, take) = query;
+        var sort = Sort(null, RoleSort, "r", nameof(RoleRow.RoleName), nameof(RoleRow.RoleId));
+        var rows = await ReadPageRowsAsync<AdminRoleLookupItem>(connection, RoleLookupProjection, RoleSearchSource, sort,
+            new { skip, takePlusOne = take + 1, search }, cancellationToken);
+        return new(rows.Take(take).ToArray(), skip, take, rows.Length > take);
     }
 
     internal async Task<AdminRoleRetrieveResponse> RetrieveRoleAsync(IDbConnection connection, int id, CancellationToken cancellationToken)
@@ -145,14 +158,18 @@ public sealed class AdministrationReader(IPermissionKeyLister permissionKeys, IP
     private static async Task<AdminPage<T>> ReadPageAsync<T>(IDbConnection connection, string projection, string source,
         string sort, object parameters, int skip, int take, CancellationToken cancellationToken)
     {
-        var rows = (await SqlMapper.QueryAsync<T>(connection, $"""
-            SELECT {projection} FROM {source}
-            ORDER BY {sort} OFFSET @skip ROWS FETCH NEXT @takePlusOne ROWS ONLY;
-            """, parameters, cancellationToken: cancellationToken)).ToArray();
+        var rows = await ReadPageRowsAsync<T>(connection, projection, source, sort, parameters, cancellationToken);
         var count = (await SqlMapper.QueryAsync<int>(connection, $"SELECT COUNT(*) FROM {source}",
             parameters, cancellationToken: cancellationToken)).Single();
         return new(rows.Take(take).ToArray(), skip, take, rows.Length > take, count);
     }
+
+    private static async Task<T[]> ReadPageRowsAsync<T>(IDbConnection connection, string projection, string source,
+        string sort, object parameters, CancellationToken cancellationToken) =>
+        (await SqlMapper.QueryAsync<T>(connection, $"""
+            SELECT {projection} FROM {source}
+            ORDER BY {sort} OFFSET @skip ROWS FETCH NEXT @takePlusOne ROWS ONLY;
+            """, parameters, cancellationToken: cancellationToken)).ToArray();
 
     private static async Task<AssociationRow[]> ReadAssociationAsync(IDbConnection connection, int id, string query,
         CancellationToken cancellationToken)
